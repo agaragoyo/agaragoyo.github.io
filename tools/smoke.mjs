@@ -678,6 +678,11 @@ async function ownerScene() {
   const tag = document.querySelector('#wallpaper .room-owner-name');
   return `${owner ? `주인 ${shirt(owner)} ${tag?.textContent ?? '이름표 없음'}` : '주인 없음'}, 나 ${shirt(document.querySelector('#wallpaper .room-avatar:not(.room-owner)'))}`;
 }
+// 주인 아바타의 말풍선(이름표 바로 뒤의 말풍선)에 text가 떠 있는지
+function ownerSays(text) {
+  const b = document.querySelector('#wallpaper .room-owner-name + .room-avatar-say');
+  return !!b && !b.hidden && b.textContent === text;
+}
 
 // 내 아바타가 주인 아바타의 바로 옆 칸에 서 있는지. 한 칸 옆이면 그림이 가로로 36px(TW의 절반), 세로로 18px(TH의 절반) 떨어진다
 function nextToOwner() {
@@ -3151,7 +3156,7 @@ async function walk(page, base) {
         const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
         return window.__cloudSent.length > n && decodeHome(window.__cloudSent.at(-1))?.owner === '서버 이름';
       }, 6000, sentBefore));
-      check('공유하기 창을 연 채 이름을 바꾸면 인사말 칸의 이름도 바뀐다', await page.run(() => document.querySelector('#windows input[aria-label="화면 보호기 인사말"]')?.placeholder === '서버 이름의 컴퓨터'));
+      check('공유하기 창을 연 채 이름을 바꾸면 인사말 칸의 이름도 바뀐다', await page.run(() => document.querySelector('#windows input[aria-label="인사말"]')?.placeholder === '서버 이름의 컴퓨터'));
       await page.run(clickOnce, '.start-btn');
       await page.run(clickOnce, '#start-menu .start-name');
       await until(page, () => !!document.querySelector('#windows .name-app'), 3000);
@@ -4288,8 +4293,10 @@ async function walk(page, base) {
   await page.run(() => localStorage.removeItem('agarago.said'));
   await page.run(clickText, '.users .user', '손님으로 구경하기');
   check('손님으로 들어가면 친구 방이 바탕화면에 뜬다', await desktop());
+  check('인사말이 빈 친구 집에 들어가면 주인 아바타가 기본 인사 "어서 와!"를 말풍선으로 말한다', await until(page, ownerSays, 3000, '어서 와!'),
+    String(await page.run(() => document.querySelector('#wallpaper .room-owner-name + .room-avatar-say')?.textContent)));
   check('말해 본 적 없는 손님의 아바타 머리 위에도 말하기 표시가 뜬다', await until(page, sayCue, 2000, '머리 위'), await page.run(sayCue));
-  // 2026-11-17부터 친구 집에는 실험실을 켜지 않아도 주인 아바타가 서 있다(F8). 이 링크의 집은 인사말이 없어 말풍선은 뜨지 않는다
+  // 2026-11-17부터 친구 집에는 실험실을 켜지 않아도 주인 아바타가 서 있다(F8)
   check('친구 집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 손님 옷이다', (await page.run(ownerScene)) === '주인 기본 옷 친구, 나 손님 옷', await page.run(ownerScene));
   await sleep(500);
   await probe('손님 바탕화면');
@@ -4724,13 +4731,13 @@ async function walk(page, base) {
     });
     check('주인 아바타가 선 칸을 누르면 내 아바타는 그 바로 옆 칸에 멈춘다', await until(page, nextToOwner, 6000));
   }
-  const greeter = await page.run(linkOf, { ...HOME, greeting: '어서 와' }, '인사');
+  const greeter = await page.run(linkOf, { ...HOME, greeting: '밥은 먹었어?' }, '인사'); // 기본 인사("어서 와!")와 다른 글
   await open(`#r=${greeter}`);
   await powerOn();
   await page.run(clickText, '.users .user', '손님으로 구경하기');
   await desktop();
-  check('주인 아바타는 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말한다', await until(page, () => [...document.querySelectorAll('#wallpaper .room-avatar-say')]
-    .some(b => !b.hidden && b.textContent === '어서 와'), 3000) && (await page.run(ownerScene)) === '주인 기본 옷 인사, 나 손님 옷', await page.run(ownerScene));
+  check('주인 아바타는 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말한다', await until(page, ownerSays, 3000, '밥은 먹었어?')
+    && (await page.run(ownerScene)) === '주인 기본 옷 인사, 나 손님 옷', await page.run(ownerScene));
   check('실험실: 내 집으로 돌아온다', await enterMine());
   await openIcon('labs');
   await until(page, () => !!document.querySelector('.labs-app .btn'), 3000);
