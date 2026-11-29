@@ -423,7 +423,8 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     if (commit && result?.action === 'remove') {
       app.room.items = app.room.items.filter(o => !group.includes(o));
     } else if (commit && result?.action === 'place') {
-      play(lead.placeSound || 'furniture'); // 나무 가구는 나무 소리(data/furniture.js의 placeSound)
+      // 놓는 소리는 끌어 옮기는 가구인 바닥 가구에만 낸다. 책상 위 물건(바닥에 내려놓아도)과 벽 가구는 소리가 없다
+      if (lead.zone === 'floor') play(lead.placeSound || 'furniture'); // 나무 가구는 나무 소리(data/furniture.js의 placeSound)
       if (item) {
         group.forEach((g, i) => {
           Object.assign(g, result.moved[i]);

@@ -35,7 +35,8 @@
 //          줄을 꺼내는 곳은 src/furniture-line.js의 furnitureLine(def). 옷장, 디카, 다이어리, 냉장고, 화분, 포스터는 인터랙션이 생기기 전까지 쓰는 임시 줄이다
 // sound:   바탕화면에서 아바타가 이 가구를 쓸 때(두 번 누르기와 오른쪽 단추 메뉴의 사용하기) 내는 효과음. src/sound.js의 EFFECTS 이름이다(tools/check.py가 본다).
 //          불빛 가구('night')는 sound 없이 불 끄고 켜는 소리를 낸다
-// placeSound: 방 꾸미기에서 이 가구를 놓을 때 내는 효과음. 없으면 'furniture'(가구 놓는 소리)이고, 나무로 된 가구는 'furniture-wood'다
+// placeSound: 방 꾸미기에서 이 가구를 놓을 때 내는 효과음. 바닥 가구(zone 'floor')만 소리를 낸다. 없으면 'furniture'(가구 놓는 소리)이고, 나무로 된 가구는
+//          'furniture-wood'다. 책상 위 물건(바닥에 내려놓아도)과 벽 가구는 놓아도 소리가 없어서 이 칸을 쓰지 않는다
 export const FURNITURE = [
   // 내 방: 바닥
   { id: 'study-desk', scene: 'room', name: '책상',    zone: 'floor', size: [2, 1], height: 38, bleed: 4, surface: true, tabletop: [0.15, -0.08, 1.96, 1.12], perch: 38, color: '#ede8da', say: '숙제는 내일 해야지.', placeSound: 'furniture-wood' },
