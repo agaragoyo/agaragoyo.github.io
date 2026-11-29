@@ -4697,7 +4697,7 @@ async function walk(page, base) {
     await until(page, () => !!document.querySelector('.users .user.neighbor:not([disabled])'), 3000);
     await page.run(clickOnce, '.users .user.neighbor:not([disabled])');
     check('이웃집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 손님 옷이다', (await desktop()) && /^주인 기본 옷 .+, 나 손님 옷$/.test(await page.run(ownerScene)), await page.run(ownerScene));
-    // 주인이 선 칸의 바닥을 누르면 손님은 그 칸에 들어가지 않고 바로 옆 칸에 멈춘다(주인 칸은 지나갈 수 없다)
+    // 주인이 선 칸의 바닥을 누르면 손님은 그 칸에 들어가지 않고 바로 옆 칸에 멈춘다(주인 칸에는 멈추지 않는다)
     await page.run(() => {
       const r = document.querySelector('#wallpaper .room-owner').getBoundingClientRect();
       const p = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + (r.height * 100) / 104 };
@@ -4823,7 +4823,7 @@ async function walk(page, base) {
   // 고르기 전에는 내 집의 방에만 기본 펫(회색 고양이)이 빈 바닥 칸에 앉는다(src/pet.js). 시작 메뉴의 "펫"이나 바탕화면의 펫 아이콘을 누르면 펫 창(src/apps/pet-app.js)이 열려
   // 지금 펫과 하는 일, 쓰다듬은 횟수, 성격 한 줄을 보이고, 창의 쓰다듬기 단추는 방의 펫에게 닿는다. 종류와 색을 누르면 바로 저장되고 방의 펫이 바뀐다.
   // "없음"을 누르면 펫이 사라지고, 종류를 다시 누르면 돌아온다.
-  // 두 번 누르면 내 아바타가 바로 옆 칸으로 와서 쓰다듬고, 펫은 눈을 감고 하트가 뜬다. 내 아바타는 펫이 앉은 칸에 들어가지 못한다.
+  // 두 번 누르면 내 아바타가 바로 옆 칸으로 와서 쓰다듬고, 펫은 눈을 감고 하트가 뜬다. 내 아바타는 펫이 앉은 칸에 멈추지 않고, 돌아갈 길이 없을 때만 그 칸을 지나간다.
   // 병아리는 쓰다듬은 횟수가 열 번이 되면 같은 색의 닭이 되고, 펫 창의 이름과 큰 그림, 병아리 단추도 닭으로 바뀐다.
   // 친구 집에는 펫도 펫 창도 없다. 10~20초마다 걷는 것은 기다리지 않는다(쓰다듬은 뒤 10초는 걷지 않는다).
   // 펫에게 시키는 단추와 메뉴 줄은 없고(2026-11-24에 뺐다) 종류마다의 성격대로 움직인다. 강아지와 병아리는 처음부터 아바타를 따라다니고(바로 뒤 칸까지 같은 빠르기로,
@@ -4967,6 +4967,50 @@ async function walk(page, base) {
     JSON.stringify(await page.run(petWindow)));
   await closeWindows();
   await page.send('Emulation.setEmulatedMedia', { media: '', features: [] });
+  // 길목에 앉은 고양이(known-issues 135). 돌려 놓은 소파(2×3칸)를 오른쪽 위 구석 (10, 0)에 두고 둘레를 가구로 막아, 아바타가 설 소파 옆 칸은 (11, 3) 하나이고
+  // 그 칸에는 (11, 4)로만 드나든다. 고양이가 뛰어내릴 소파 둘레 칸도 (11, 3)뿐이라, 아바타가 소파를 쓰러 오면 고양이는 방에서 소파에 가장 가까운 빈칸인
+  // (11, 4)로 뛰어 아바타가 나갈 길을 막는다. 아바타는 돌아갈 길이 없으므로 방향키로 고양이 쪽을 누르면 고양이를 지나 너머 칸으로 나가고,
+  // 소파를 다시 두 번 누르면 고양이를 지나 소파 옆 칸으로 돌아가며, 그 칸에서 침대를 두 번 누르면 선 자리에서 쓰지 않고 고양이를 지나 침대 옆까지 걸어가 쓴다
+  const NOOK = {
+    owner: '점검',
+    scenes: {
+      room: [
+        { id: 'sofa', x: 10, y: 0, r: 1 }, { id: 'big-plant', x: 9, y: 0 }, { id: 'fridge', x: 9, y: 1 }, { id: 'lamp', x: 9, y: 2 },
+        { id: 'audio', x: 10, y: 3 }, { id: 'dining-chair', x: 8, y: 1 }, { id: 'bed', x: 3, y: 3 },
+      ],
+    },
+  };
+  // 침대((3, 3)에서 2×3칸) 둘레의 바닥 칸인지(모서리의 대각선 칸은 빼고)
+  const nextToBed = c => !!c && Math.max(3 - c.x, 0, c.x - 4) + Math.max(3 - c.y, 0, c.y - 5) === 1;
+  const cellIs = (c, x, y) => c?.x === x && c?.y === y;
+  check('길목 점검의 집이 검사를 통과한다', (await page.run(plantHome, NOOK)) === NOOK.scenes.room.length);
+  await open();
+  await powerOn();
+  await page.run(async () => {
+    (await import(new URL('src/config.js', document.baseURI).href)).PERCH.start = 1;
+    (await import(new URL('data/furniture.js', document.baseURI).href)).BY_ID.bed.perch = 0; // 고양이가 소파에만 올라가 있게 한다
+  });
+  await setRest('cat', 60000);
+  await page.run(clickOnce, '.users .user:not(.neighbor)');
+  await desktop();
+  await closeWindows();
+  check('길목 점검: 고양이가 소파 위에서 시작한다', await until(page, () => !!document.querySelector('#wallpaper .room-pet[data-perch="sofa"]'), 3000));
+  await page.run(clickTwice, '#wallpaper .furn[data-id="sofa"]');
+  const nook = await waitPet(s => !s.perch && s.floor && !/^walk/.test(s.frame) && cellIs(s.me, 11, 3), 8000);
+  check('아바타가 소파를 쓰러 오면 고양이가 아바타가 지나온 칸 (11, 4)로 뛰어내려 소파 옆 칸 (11, 3)의 아바타가 나갈 길을 막는다',
+    cellIs(nook.pet, 11, 4) && cellIs(nook.me, 11, 3), JSON.stringify(nook));
+  await press(page, 'ArrowDown');
+  const pushed = await waitPet(s => cellIs(s.me, 11, 5), 3000);
+  check('돌아갈 길이 없으면 방향키로 고양이 쪽을 눌렀을 때 아바타가 고양이를 지나 너머 칸 (11, 5)로 나간다', cellIs(pushed.me, 11, 5) && cellIs(pushed.pet, 11, 4), JSON.stringify(pushed));
+  await page.run(clickTwice, '#wallpaper .furn[data-id="sofa"]');
+  const back = await waitPet(s => cellIs(s.me, 11, 3), 4000);
+  const sofaWords = await page.run(avatarSays);
+  check('소파를 다시 두 번 누르면 아바타가 고양이를 지나 소파 옆 칸으로 돌아가 소파를 쓴다', cellIs(back.me, 11, 3) && sofaWords === '푹 파묻히고 싶다.', JSON.stringify({ back, sofaWords }));
+  await page.run(clickTwice, '#wallpaper .furn[data-id="bed"]');
+  const bedLine = await until(page, () => { const s = document.querySelector('#wallpaper .room-avatar-say:not(.room-pet-say)'); return !!s && !s.hidden && s.textContent === '눕자마자 잠들겠다.'; }, 6000);
+  const atBed = await page.run(petScene);
+  check('갇힌 자리에서 침대를 두 번 누르면 선 자리에서 쓰지 않고 고양이를 지나 침대 옆 칸까지 걸어가 쓴다', bedLine && nextToBed(atBed.me), JSON.stringify(atBed));
+  await page.run(home => localStorage.setItem('agarago.home.v3', home), perchHome);
   check('가구 확인을 마치고 바닥에서 시작하는 고양이로 다시 들어간다', await enterPerch(0));
   check('펫 그림은 폭 34~68px이다(한 칸 2px 안팎, 24칸)', cat.width >= 34 && cat.width <= 68, `${cat.width}`);
   // 펫 창(src/apps/pet-app.js). 바탕화면의 펫 아이콘과 시작 메뉴 앱 줄의 "펫"으로 연다. 2026-11-18까지 시작 메뉴 아래쪽에 있던 "펫 바꾸기" 줄은 없다

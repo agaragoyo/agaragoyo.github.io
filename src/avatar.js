@@ -203,7 +203,7 @@ export function avatarStill(items, spot, avatarId = 'basic') {
 //   active()       키를 받아도 되는지(앞에 있는 창이 없을 때)
 //   onSay(text)    사용자가 말하기 칸에 쳐서 말했을 때(앞뒤 공백을 뺀 글). 가구가 시킨 혼잣말(say)에는 부르지 않는다
 //   others()       같은 공간에 있는 다른 그림 목록(친구 집의 주인 mountOwner, 내 방의 펫 src/pet.js의 mountPet). 저마다 cells()로 차지한 칸을,
-//                  order()로 앞뒤를 알려 준다. 그 칸은 지나가지 못하고, 그림이 겹치면 앞뒤를 맞춘다. 펫은 걸어 다니므로 칸은 그때그때 묻는다. 없어도 된다
+//                  order()로 앞뒤를 알려 준다. 그 칸은 돌아서 가고(돌아갈 길이 없을 때만 지나간다), 그림이 겹치면 앞뒤를 맞춘다. 펫은 걸어 다니므로 칸은 그때그때 묻는다. 없어도 된다
 // guest: true이면 손님 그림(data/avatars.js의 guestSheet, 모자가 빨강)을 쓴다. 주인 아바타가 서 있는 친구 집에서 주인과 구분하려고 쓴다
 // 돌려주는 것: attach(다시 그린 뒤), spot(지금 선 칸), openSay, typing, approachCell, stepsTo, behind, lookAt, halt, restack, destroy
 export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
@@ -240,10 +240,22 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
   // 다른 그림(친구 집의 주인, 내 방의 펫)이 차지한 칸. 펫은 걸어 다니므로 attach 때 적어 두지 않고 그때그때 묻는다
   const taken = (x, y) => (host.others?.() || []).some(o => o.cells().some(c => c.x === x && c.y === y));
   const free = (x, y) => inRoom(x, y) && !blocked.has(key(x, y)) && !taken(x, y);
+  // 가구가 없는 방 안의 칸(다른 그림이 선 칸도 든다). 다른 그림을 돌아갈 길이 없을 때만 이 칸들로 그 그림을 지나가고, 멈추는 칸은 늘 빈칸(free)이다.
+  // 소파에서 뛰어내린 고양이가 아바타가 지나온 칸에 앉아 아바타가 갇히고, 그동안 누른 가구는 선 자리에서 쓰였다(known-issues 135)
+  const passable = (x, y) => inRoom(x, y) && !blocked.has(key(x, y));
 
   // 지금 칸에서 갈 수 있는 칸을 가까운 순서로 훑어, to에 가장 가까운 칸까지의 길을 돌려준다(지금 칸은 빼고).
-  // to가 가구에 막혀 있거나 갈 수 없으면 그 근처까지 간다. 바닥이 144칸뿐이라 매번 새로 훑어도 순식간이다.
+  // to가 가구에 막혀 있거나 갈 수 없으면 그 근처까지 간다. 다른 그림을 지나야만 더 가까이 갈 수 있으면 그 그림을 지나간다.
+  // 바닥이 144칸뿐이라 매번 새로 훑어도 순식간이다.
   function findPath(to) {
+    const near = nearest(to, free);
+    if (near.d === 0) return near.path;
+    const past = nearest(to, passable);
+    return past.d < near.d ? past.path : near.path;
+  }
+
+  // findPath가 한 번 훑는 일. ok(x, y)인 칸만 지나가며, to에 가장 가까운 빈칸까지의 길(path)과 그 칸에서 to까지의 거리(d)를 돌려준다
+  function nearest(to, ok) {
     const from = { ...me };
     const prev = new Map([[key(from.x, from.y), null]]);
     const queue = [from];
@@ -252,21 +264,27 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
     for (let i = 0; i < queue.length && bestD > 0; i++) {
       const c = queue[i];
       const d = Math.abs(c.x - to.x) + Math.abs(c.y - to.y);
-      if (d < bestD) { best = c; bestD = d; }
+      if (d < bestD && free(c.x, c.y)) { best = c; bestD = d; }
       for (const [dx, dy] of DIRS) {
         const n = { x: c.x + dx, y: c.y + dy };
-        if (!free(n.x, n.y) || prev.has(key(n.x, n.y))) continue;
+        if (!ok(n.x, n.y) || prev.has(key(n.x, n.y))) continue;
         prev.set(key(n.x, n.y), c);
         queue.push(n);
       }
     }
-    const out = [];
-    for (let c = best; c && c !== from; c = prev.get(key(c.x, c.y))) out.unshift(c);
-    return out;
+    const path = [];
+    for (let c = best; c && c !== from; c = prev.get(key(c.x, c.y))) path.unshift(c);
+    return { path, d: bestD };
   }
 
   // 지금 칸에서 넓이 우선으로 훑어 goal(x, y)을 처음 만족하는 빈칸까지의 길. 지금 칸이 goal이면 [], 갈 수 없으면 null.
+  // 다른 그림이 길을 막아 갈 수 없으면 그 그림을 지나가는 길이다
   function pathTo(goal) {
+    return search(goal, free) || search(goal, passable);
+  }
+
+  // pathTo가 한 번 훑는 일. ok(x, y)인 칸만 지나간다
+  function search(goal, ok) {
     const from = { ...me };
     if (goal(from.x, from.y)) return [];
     const prev = new Map([[key(from.x, from.y), null]]);
@@ -275,9 +293,9 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
       const c = queue[i];
       for (const [dx, dy] of DIRS) {
         const n = { x: c.x + dx, y: c.y + dy };
-        if (!free(n.x, n.y) || prev.has(key(n.x, n.y))) continue;
+        if (!ok(n.x, n.y) || prev.has(key(n.x, n.y))) continue;
         prev.set(key(n.x, n.y), c);
-        if (goal(n.x, n.y)) {
+        if (goal(n.x, n.y) && free(n.x, n.y)) {
           const out = [n];
           for (let p = c; p && p !== from; p = prev.get(key(p.x, p.y))) out.unshift(p);
           return out;
@@ -332,7 +350,8 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
     go((x, y) => Math.abs(x - c.x) + Math.abs(y - c.y) === 1, face, then);
   }
 
-  // goal(x, y)를 만족하는 가장 가까운 빈칸까지 걸어가 face()쪽을 본 뒤 then을 부른다. 갈 수 있는 칸이 없으면 그 자리에서 바로 부른다.
+  // goal(x, y)를 만족하는 가장 가까운 빈칸까지 걸어가 face()쪽을 본 뒤 then을 부른다. 가구에 막혀 갈 수 있는 칸이 없으면 그 자리에서 바로 부른다
+  // (다른 그림만 길을 막고 있으면 그 그림을 지나간다, pathTo).
   function go(goal, face, then) {
     held.length = 0;
     const route = pathTo(goal);
@@ -373,15 +392,25 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
     col = 0;
   }
 
-  // 한 칸 걷는다. 클릭으로 정한 길이 없으면 누르고 있는 방향키 쪽으로 간다(막혀 있으면 그쪽을 보기만 한다).
+  // 방향키로 다른 그림이 선 칸 n에 들어가려 할 때 걸을 길. 그 너머 칸이 비었고 그림을 지나지 않고는 너머 칸에 갈 수 없으면
+  // 그림을 지나 너머 칸까지 간다(길목에 앉은 고양이에게 갇혔을 때 방향키로도 나간다). 돌아갈 길이 있으면 지금처럼 막혀 빈 길이다.
+  // 그림이 선 칸으로 들어가는 길은 nextStep이 target으로 다시 찾으므로 너머 칸을 target에 적어 둔다
+  function pushPast(n, [dx, dy]) {
+    const past = { x: n.x + dx, y: n.y + dy };
+    if (!passable(n.x, n.y) || !free(past.x, past.y) || search((x, y) => x === past.x && y === past.y, free)) return [];
+    target = past;
+    return [n, past];
+  }
+
+  // 한 칸 걷는다. 클릭으로 정한 길이 없으면 누르고 있는 방향키 쪽으로 간다(막혀 있으면 그쪽을 보기만 하고, 돌아갈 길이 없는 다른 그림은 지나간다).
   function nextStep() {
     const held1 = active() && held.length ? KEYS[held[held.length - 1]] : null;
     if (!path.length && held1) {
       facing = FACING[key(...held1)];
       const n = { x: me.x + held1[0], y: me.y + held1[1] };
-      if (free(n.x, n.y)) path = [n];
+      path = free(n.x, n.y) ? [n] : pushPast(n, held1);
     }
-    // 걸어가던 길에 펫이 들어와 있으면 그 칸을 피해 같은 곳으로 길을 다시 찾는다
+    // 걸어가던 길에 펫이 들어와 있으면 그 칸을 피해 같은 곳으로 길을 다시 찾는다(돌아갈 길이 없으면 펫을 지나는 길이다)
     if (path.length && !free(path[0].x, path[0].y)) path = arrive ? pathTo(arrive.goal) || [] : target ? findPath(target) : [];
     if (!path.length) {
       walking = false;
@@ -655,7 +684,7 @@ function ownerCell(items, arrivals) {
 
 // 친구 집을 구경할 때 방에 서 있는 주인 아바타. 걷지 않고 한 칸(ownerCell)에 서서
 // 머리 위에 주인 이름표를 달고, 손님이 방에 들어오면 주인이 적어 둔 인사말을 말풍선으로 한 번 말한다.
-// 손님 아바타는 주인이 선 칸을 지나가지 못하고(mountAvatar의 host.others), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
+// 손님 아바타는 주인이 선 칸을 돌아서 가고(돌아갈 길이 없을 때만 지나간다, mountAvatar의 host.others), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
 // 누르기는 받지 않는다. 한 자리에 계속 서 있어서, 받으면 뒤에 가려진 가구를 두 번 눌러 쓸 수 없다.
 // host: { layer, items() }(mountAvatar와 같다). name: 이름표에 쓸 주인 이름
 export function mountOwner(host, name, avatarId = 'basic') {
@@ -693,7 +722,7 @@ export function mountOwner(host, name, avatarId = 'basic') {
   };
 
   return {
-    cells: () => (cell ? [cell] : []), // 차지한 칸. 손님 아바타가 이 칸을 지나가지 못한다(mountAvatar의 host.others)
+    cells: () => (cell ? [cell] : []), // 차지한 칸. 손님 아바타가 이 칸을 돌아서 간다(mountAvatar의 host.others)
     // 방을 다시 그린 뒤, 손님 아바타보다 먼저 부른다(손님이 주인이 선 칸을 피해 서야 한다).
     // here: 주인이 서 있는 공간인지. door: 손님이 문으로 들어와 서는 칸. 주인은 그 칸과 그림이 겹치지 않는 곳에 선다
     attach(here, door) {
