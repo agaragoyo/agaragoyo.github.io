@@ -551,6 +551,29 @@ function radioErrorShows(pattern) {
     return range.getClientRects().length === 1;
   });
 }
+// 바탕화면 방의 라디오 위 음표(src/radio-notes.js). 음표가 없으면 null이고, loaded면 음표 그림을 다 받기 전에도 null이다(until로 기다릴 때).
+// placed는 음표 상자가 라디오 상자 바로 뒤에 같은 자리, 같은 크기, 같은 앞뒤 순서로 붙었다는 것이고,
+// crisp는 한 점이 정수 화면 픽셀로 그려진다는 것이다(known-issues 67). at은 상자의 자리다
+function radioNotes(loaded = false) {
+  const box = document.querySelector('#wallpaper .radio-notes');
+  if (!box) return null;
+  const radio = box.previousElementSibling;
+  const notes = [...box.querySelectorAll('.radio-note')];
+  const dots = notes.map(n => (n.naturalWidth ? n.getBoundingClientRect().width * devicePixelRatio / n.naturalWidth : 0));
+  if (loaded && !dots.every(d => d > 0)) return null;
+  return {
+    count: notes.length,
+    boxes: document.querySelectorAll('#wallpaper .radio-notes').length,
+    still: box.classList.contains('still'),
+    placed: !!radio?.matches('.furn.static[data-id="radio"]') && ['left', 'top', 'width', 'height', 'zIndex'].every(k => radio.style[k] === box.style[k]),
+    at: `${box.style.left} ${box.style.top}`,
+    crisp: dots.length > 0 && dots.every(d => d >= 1 && Math.abs(d - Math.round(d)) < 0.02),
+    dots: dots.map(d => d.toFixed(2)),
+    anim: notes.map(n => getComputedStyle(n).animationName),
+    delays: notes.map(n => getComputedStyle(n).animationDelay),
+    shown: notes.map(n => getComputedStyle(n).opacity),
+  };
+}
 
 // 게임 폴더의 우리 게임(apps/ 아래)과 새 탭으로 여는 앱의 id
 async function gameIds() {
@@ -3676,6 +3699,18 @@ async function walk(page, base) {
   check('움직임 줄이기를 켠 사람에게는 비둘기가 날지 않고 내려앉을 칸에 바로 나타났다가 그 자리에서 사라진다',
     (await pigeonGone(8000)) && !(await page.run(() => window.__pigeonFlew)));
   await page.run(() => clearInterval(window.__flockTimer));
+  // 움직임 줄이기를 켠 사람에게는 라디오 위에 움직이지 않는 음표 하나만 뜬다(src/radio-notes.js). 음악 창을 띄우는 길은 라디오 점검이 보므로 음표만 붙여 본다
+  await page.run(async () => {
+    (await import(new URL('src/radio-notes.js', document.baseURI).href)).placeRadioNotes(document.getElementById('wallpaper'), true);
+    return true;
+  });
+  const stillNotes = await until(page, radioNotes, 3000, true);
+  check('움직임 줄이기를 켠 사람에게는 라디오 위에 움직이지 않는 음표 하나만 뜬다',
+    stillNotes?.still && stillNotes.count === 1 && stillNotes.placed && stillNotes.crisp && stillNotes.anim.join() === 'none' && stillNotes.shown.join() === '1', JSON.stringify(stillNotes));
+  await page.run(async () => {
+    (await import(new URL('src/radio-notes.js', document.baseURI).href)).placeRadioNotes(document.getElementById('wallpaper'), false);
+    return true;
+  });
   await page.run(home => localStorage.setItem('agarago.home.v3', home), pigeonHome);
   await page.send('Emulation.setEmulatedMedia', { media: '', features: [] });
   await open();
@@ -4090,13 +4125,100 @@ async function walk(page, base) {
   check('API 스크립트를 받지 못하면 재생목록 CD에서도 단추를 거둔다', await until(page, () => getComputedStyle(document.querySelector('#windows .radio-player-skips')).display === 'none', 4000));
   tr = await trackNow();
   check('API 스크립트를 받지 못하면 이름 줄도 거둔다', !tr.shown && tr.namesH === 0 && !tr.open, JSON.stringify({ ...tr, rowNames: 0, rowH: 0 }));
+  // 라디오 음표(src/radio-notes.js): 음악 창의 음악이 나오는 동안 바탕화면 방의 라디오(책상 위) 위로 음표 세 개가 번갈아 떠오른다.
+  // 음악이 나오는지는 src/apps/radio-app.js의 hearing이 정한다. 바로 앞의 재생목록 CD는 API 스크립트를 받지 못해 재생 상태를 알 수 없으므로 나온다고 본다
+  let notes = await until(page, radioNotes, 3000, true);
+  check('재생 상태를 알 수 없는 유튜브 음악 창이 열려 있으면 방의 라디오 위에 음표 세 개가 라디오와 같은 자리, 같은 앞뒤 순서로 뜬다',
+    notes?.count === 3 && notes.boxes === 1 && notes.placed && !notes.still, JSON.stringify(notes));
+  check('음표는 한 점이 정수 화면 픽셀인 도트 그림이고 0.8초씩 어긋나게 떠오른다',
+    notes?.crisp && notes.anim.every(a => a === 'radio-note') && notes.delays.join() === '0s,0.8s,1.6s', JSON.stringify(notes));
+  // 유튜브는 플레이어가 알리는 재생 상태를 따른다. 재생이면 뜨고 멈춤과 끝이면 사라지며, 받는 중이면 앞의 상태를 그대로 둔다
+  await page.run(fakePlayer);
+  await playCd('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'embed/dQw4w9WgXcQ');
+  await until(page, () => window.__yt.length > 0, 3000);
+  const ytSays = async state => {
+    await page.run(s => { window.__yt.at(-1).state(s); return true; }, state);
+    return !!(await page.run(radioNotes));
+  };
+  check('다른 CD로 바꾸면 새 플레이어가 재생을 알리기 전까지 음표가 없다', !(await page.run(radioNotes)));
+  await page.run(() => { window.__yt.at(-1).ready(); return true; });
+  check('플레이어가 준비되어도 재생을 시작하기 전에는 음표가 없다', !(await page.run(radioNotes)));
+  check('재생을 시작하기 전에 받는 중이라고 알려도 음표가 없다(자동 재생이 막힌 플레이어)', !(await ytSays(3)));
+  check('플레이어가 재생을 알리면 음표가 뜬다', await ytSays(1));
+  check('재생하다 받는 중이 되어도(곡이 넘어갈 때) 음표는 그대로다', await ytSays(3));
+  check('플레이어에서 멈추면 음표가 사라진다', !(await ytSays(2)));
+  check('멈춘 뒤에 받는 중이 되어도 음표가 없다', !(await ytSays(3)));
+  check('다시 재생하면 음표가 다시 뜬다', await ytSays(1));
+  check('곡이 끝나면 음표가 사라진다', !(await ytSays(0)));
+  // 스포티파이와 애플 뮤직은 재생 상태를 알려 주지 않고, 플레이어 안을 누르기 전에는 재생되지 않는다. 플레이어 안을 누른 뒤부터 나온다고 본다
+  await playCd('https://music.apple.com/kr/playlist/x/pl.u-abcdefgh', 'embed.music.apple.com');
+  check('애플 뮤직 CD로 바꾸면 플레이어 안을 누르기 전에는 음표가 없다', !(await page.run(radioNotes)));
+  await tap(page, await page.run(centreOf, '#windows .radio-player iframe'));
+  check('애플 뮤직 플레이어 안을 누르면 음표가 뜬다', !!(await until(page, radioNotes, 3000)), await page.run(() => document.activeElement?.tagName));
+  // 라디오를 치운 방에는 음표를 붙이지 않고, 붙어 있던 음표는 거둔다. 바탕화면 방을 흉내 낸 상자로 본다
+  check('라디오가 없는 방에는 음표가 없고, 라디오를 치우면 붙어 있던 음표도 사라진다', await page.run(async () => {
+    const { placeRadioNotes } = await import(new URL('src/radio-notes.js', document.baseURI).href);
+    const wall = document.createElement('div');
+    wall.innerHTML = '<div class="furn static" data-id="study-desk"></div><div class="furn static" data-id="radio" style="left: 10px; top: 20px; width: 72px; height: 60px; z-index: 130"></div>';
+    placeRadioNotes(wall, true);
+    const had = wall.querySelector('.furn + .radio-notes')?.style.left === '10px';
+    wall.querySelector('[data-id="radio"]').remove();
+    placeRadioNotes(wall, true);
+    return had && !wall.querySelector('.radio-notes');
+  }));
   check('단추를 누르거나 쉬게 하는 동안 페이지 오류가 나지 않는다', page.pageErrors.length === errorsBefore, page.pageErrors.slice(errorsBefore).join(' | '));
   await page.run(() => document.querySelector('#windows .radio-player')?.closest('.win')?.querySelector('.win-close')?.click());
+  check('음악 창을 닫으면 음표가 사라진다', !(await page.run(radioNotes)));
   await page.run(() => document.activeElement?.blur());
   // 라디오는 판 없이 서서 CD 옆의 빈 곳이 바깥이다
-  await tap(page, await page.run(() => { const p = document.querySelector('.closeup-panel').getBoundingClientRect(); const f = document.querySelector('.closeup .radio-fan').getBoundingClientRect(); return { x: (p.left + f.left) / 2, y: f.top + 20 }; }));
+  const besideCds = () => { const p = document.querySelector('.closeup-panel').getBoundingClientRect(); const f = document.querySelector('.closeup .radio-fan').getBoundingClientRect(); return { x: (p.left + f.left) / 2, y: f.top + 20 }; };
+  await tap(page, await page.run(besideCds));
   check('라디오의 CD 옆 빈 곳을 누르면 닫힌다', await page.run(closed));
   await press(page, 'Escape');
+  // 라디오 가까이 보기를 닫아도 음악 창은 남아, 음악이 나오는 동안 음표도 남는다. 밤낮을 바꿔도 그 자리에 있고,
+  // 방 꾸미기에서 라디오를 옮겨 방을 다시 그리면 옮긴 라디오 위에 다시 붙는다
+  await page.run(clickOnce, '#wallpaper .furn[data-id="radio"]');
+  await until(page, () => !!document.querySelector('.closeup .radio-fan'), 15000);
+  await sleep(300);
+  const players = await page.run(() => window.__yt.length);
+  await playCd('https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'embed/dQw4w9WgXcQ');
+  await until(page, n => window.__yt.length > n, 3000, players);
+  await page.run(() => { const p = window.__yt.at(-1); p.ready(); p.state(1); return true; });
+  check('라디오에서 CD를 틀어 음악이 나오면 음표가 뜬다', !!(await until(page, radioNotes, 3000, true)));
+  await tap(page, await page.run(besideCds));
+  check('라디오 가까이 보기를 닫아도 음악 창이 남아 있는 동안 음표가 남는다', !!(await until(page, closed, 3000)) && (await page.run(radioNotes))?.placed, JSON.stringify(await page.run(radioNotes)));
+  const notesAt = (await page.run(radioNotes))?.at;
+  await page.run(clickOnce, '.start-btn');
+  await page.run(clickText, '.start-item', '불 끄기');
+  check('밤으로 바꿔도 음표는 라디오 위에 그대로 있다', (await until(page, () => document.getElementById('stage').dataset.theme === 'night', 2000)) && (await page.run(radioNotes))?.at === notesAt);
+  await page.run(clickOnce, '.start-btn');
+  await page.run(clickText, '.start-item', '불 켜기');
+  await until(page, () => document.getElementById('stage').dataset.theme === 'day', 2000);
+  await openIcon('room');
+  await until(page, () => !!document.querySelector('.room-app .items .furn[data-id="radio"] .hit'), 5000);
+  await sleep(600);
+  // 책상 위의 라디오를 빈 바닥(아래 책장 점검이 쓰는 자리)으로 끌어 옮기고, 다 보면 처음 자리로 끌어 돌려놓는다
+  const dragRadio = async to => {
+    const at = await page.run(centreOf, '.room-app .items .furn[data-id="radio"] .hit');
+    await mouse(page, 'mousePressed', at);
+    await mouse(page, 'mouseMoved', { x: at.x + 4, y: at.y + 2 });
+    await mouse(page, 'mouseMoved', to);
+    await sleep(80);
+    await mouse(page, 'mouseReleased', to);
+    await sleep(250);
+    return JSON.stringify((await page.run(savedHome)).scenes.room.find(i => i.id === 'radio'));
+  };
+  const radioStart = JSON.stringify((await page.run(savedHome)).scenes.room.find(i => i.id === 'radio'));
+  const radioHere = await page.run(centreOf, '.room-app .items .furn[data-id="radio"] .hit');
+  const radioMoved = await dragRadio(await page.run(roomPoint, 0.55, 0.7));
+  notes = await until(page, radioNotes, 3000, true);
+  check('방 꾸미기에서 라디오를 옮기면 음표가 옮긴 라디오 위에 다시 붙는다', radioMoved !== radioStart && notes?.placed && notes.boxes === 1 && notes.at !== notesAt,
+    `${radioStart} -> ${radioMoved} ${JSON.stringify(notes)}`);
+  const radioBack = await dragRadio(radioHere);
+  check('라디오를 처음 자리로 돌려놓으면 음표도 처음 자리로 돌아온다', radioBack === radioStart && (await page.run(radioNotes))?.at === notesAt, `${radioBack} ${notesAt}`);
+  await page.run(() => document.querySelector('.room-app')?.closest('.win')?.querySelector('.win-close')?.click());
+  await page.run(() => document.querySelector('#windows .radio-player')?.closest('.win')?.querySelector('.win-close')?.click());
+  check('방 꾸미기 창과 음악 창을 닫으면 음표가 사라진다', !(await page.run(radioNotes)));
 
   await use('corkboard', () => !!document.querySelector('.closeup .cork-card'), '짧은 링크가 없는 코르크 보드는 안내가 열린다');
   await press(page, 'Escape');

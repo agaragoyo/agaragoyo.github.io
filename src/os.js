@@ -13,6 +13,7 @@ import { mountPet, NO_PET, patted, petChoice } from './pet.js';
 import { visitFlock } from './pigeon.js';
 import { BUILTIN_APPS, openFrameApp, openLinkApp } from './apps/index.js';
 import { startHomeMusic, syncHomeMusic } from './apps/radio-app.js';
+import { placeRadioNotes } from './radio-notes.js';
 import { openLinkLost } from './apps/share-app.js';
 import { createSdkHost } from './sdk-host.js';
 import { createScreensaver } from './screensaver.js';
@@ -78,6 +79,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   let ownerAvatar = null; // 친구 집을 구경할 때 방에 서 있는 주인 아바타(src/avatar.js의 mountOwner). 그 밖에는 null
   let pet = null; // 내 집의 방에 사는 펫(src/pet.js). 내 바탕화면에 있고 펫 설정이 "없음"이 아닐 때만 있다(syncPet)
   let flock = null; // 말풍선에 999999999를 말하면 날아오는 비둘기 떼(src/pigeon.js, F32). 다녀가는 동안만 있다(callPigeon)
+  let radioOn = false; // 라디오의 음악 창에서 음악이 나오는 중이다(os.radioPlaying). 바탕화면 방의 라디오 위에 음표를 띄운다
   // 말풍선 암호로 여는 숨은 기능(분신사바, 비둘기)이 켜지는 곳. 내 컴퓨터의 진짜 집 바탕화면에서만 켠다.
   // 손님 화면, 친구 집과 이웃집, 튜토리얼과 그 연습 방에서는 켜지 않는다
   const ownRoom = () => os.mode === 'edit' && !os.realHome && !os.tutorial.active && !el.desktop.hidden && !!walker;
@@ -437,6 +439,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     petChanged(); // 방이 가구로 꽉 차 펫이 앉을 칸이 없으면 펫 창이 그렇다고 쓴다
     flock?.attach(scene.id === SCENES[0].id); // 날아온 비둘기들은 펫 둘레를 피해 앉도록 펫 다음에 세운다
     markLiked();
+    placeRadioNotes(el.wallpaper, radioOn); // 음악이 나오는 동안 라디오 위의 음표도 옮긴 라디오를 따라 다시 붙인다(src/radio-notes.js)
     horror.attach(); // 공포 모드의 어둠과 기운 벽 가구도 다시 붙인다
   }
 
@@ -856,6 +859,12 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   os.showingVideo = on => {
     os.videoOn = on;
     stage.closest('#screen').classList.toggle('video-on', on); // 화면 효과는 무대 바깥(#screen)에 있다
+  };
+
+  // 라디오의 음악 창에서 음악이 나오는지(src/apps/radio-app.js가 알린다). 나오는 동안 바탕화면 방의 라디오 위로 음표가 떠오른다(src/radio-notes.js)
+  os.radioPlaying = on => {
+    radioOn = on;
+    placeRadioNotes(el.wallpaper, on);
   };
 
   // 화면 보호기(src/screensaver.js). 바탕화면을 그냥 둘 때만 돈다. 앞에 고른 창이 있거나(음악, 영상, 게임을 쓰는 중)
