@@ -33,6 +33,7 @@ import { withRecords } from './records.js';
 import { withPet } from './pet-link.js';
 import { createHomeSync } from './home-sync.js';
 import { openNameWindow } from './user-name.js';
+import { openGreetingWindow } from './user-greeting.js';
 import { openAccountWindow, openLoginNews, newsDue } from './user-account.js';
 import { h, wait, reduceMotion, saveJSON, doubleClick, isField } from './util.js';
 import { furnitureLine } from './furniture-line.js';
@@ -302,7 +303,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     runOf: () => run,
     isCurrent: my => my === run,
     redraw() { // 방이 바뀌었으면 예전 방을 보던 창을 닫고 바탕화면 방을 다시 그린다. 게임 같은 다른 창은 둔다
-      for (const key of ['room', 'share', 'user-name', 'user-picture']) os.wm.get(key)?.close();
+      for (const key of ['room', 'share', 'user-name', 'user-greeting', 'user-picture']) os.wm.get(key)?.close();
       renderWallpaper();
       for (const w of os.wm.all()) w.refreshOwner?.();
     },
@@ -735,9 +736,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       ...(os.mode === 'edit' && !os.realHome ? [item(os.tutorial.app, '튜토리얼 다시 보기', os.tutorial.restart)] : []),
       // 2026-11-18까지 여기 있던 "펫 바꾸기" 줄은 펫 창(src/apps/pet-app.js)으로 합쳤다. 펫 창은 위의 앱 줄에 "펫"으로 나온다(known-issues 80)
       // 이름 바꾸기는 맨 위의 이름 말고도 글자로 된 줄로 둔다. 이름만 누르게 했을 때는 그냥 글자처럼 보여 찾기 어려웠다(known-issues 80).
-      // 윈도우 10의 아바타 메뉴가 로그아웃 옆에 계정 설정을 두는 것처럼 로그아웃 바로 위에 둔다. 아이디와 비밀번호(F36, src/user-account.js)는 그 아래다
+      // 윈도우 10의 아바타 메뉴가 로그아웃 옆에 계정 설정을 두는 것처럼 로그아웃 바로 위에 둔다. 인사말 바꾸기(src/user-greeting.js)도 공유하기에서만
+      // 정하게 두면 있는 줄 몰라 같은 줄로 둔다. 아이디와 비밀번호(F36, src/user-account.js)는 그 아래다
       ...(editable ? [
         item({ title: '이름 바꾸기', icon: 'builtin:rename' }, '이름 바꾸기', () => openNameWindow(os)),
+        item({ title: '인사말 바꾸기', icon: 'builtin:greeting' }, '인사말 바꾸기', () => openGreetingWindow(os)),
         item({ title: '아이디와 비밀번호', icon: 'builtin:key' }, '아이디와 비밀번호', () => openAccountWindow(os)),
       ] : []),
       item({ title: '로그아웃', icon: 'builtin:logout' }, os.mode === 'visit' ? '구경 마치기' : '로그아웃', showLogin),

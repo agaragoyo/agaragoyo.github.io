@@ -5,7 +5,7 @@
 //
 // 필요한 것: Node 22 이상, 크롬이나 엣지, 파이썬, git. 서버와 크롬을 띄우는 부분은 tools/headless.mjs에 있다.
 //
-// 하는 일: 화면 없는 크롬으로 사이트의 화면 180가지(꺼진 화면, 부팅, 로그인, 바탕화면, 창과 시작 메뉴와 오른쪽 단추 메뉴,
+// 하는 일: 화면 없는 크롬으로 사이트의 화면 182가지(꺼진 화면, 부팅, 로그인, 바탕화면, 창과 시작 메뉴와 오른쪽 단추 메뉴,
 // 가구 화면과 넣는 칸, 튜토리얼 카드, 손님 화면, 단추에 마우스를 올리거나 누른 상태)를 차례로 연다. 화면마다 같은 페이지에서 스타일시트만
 // 옛것으로 바꿔 끼워, 모든 요소(::before, ::after 포함)의 계산된 속성을 낮과 밤에서 견주고 다른 요소와 속성을 적는다.
 // 모양을 바꾸지 않는 정리(규칙 합치기, 순서 바꾸기, 쓰지 않는 규칙 지우기)라면 "다른 곳 0개"가 나와야 한다.
@@ -418,6 +418,11 @@ async function main() {
   await sleep(300);
   await page.run(() => { const f = document.querySelector('.name-app form'); f.querySelector('input').value = ''; f.requestSubmit(); });
   await check('이름 바꾸기와 오류');
+  await closeWindows();
+  await page.run(() => document.querySelector('.start-btn').click());
+  await clickText('.start-item', '인사말 바꾸기');
+  await sleep(300);
+  await check('인사말 바꾸기');
   await closeWindows();
   if (!(await page.run(openTwoRoomsWindow))) lost('두 곳에서 고친 방 창');
   await sleep(300);

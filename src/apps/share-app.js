@@ -10,8 +10,8 @@ import { SCENES } from '../config.js';
 import { sharedId, share, unshare, syncNow, myHandle, claimHandle, dropHandle, normalHandle, handleFrom, HANDLE_RE, markLostTold, hasPassword } from '../cloud.js';
 import { openAccountWindow } from '../user-account.js';
 import { pinnedHere } from '../neighbors.js';
-import { line } from '../likes.js';
 import { renderRoomImage, IMAGE_W, IMAGE_H } from '../room-image.js';
+import { greetingField } from '../user-greeting.js';
 import { GREET_DEFAULT } from '../avatar.js';
 import { h } from '../util.js';
 
@@ -72,18 +72,8 @@ export function openShareApp(os, app) {
         if (sharedId()) copy(input.value, '링크를 복사했습니다.');
       }));
       const linkSlot = h('div', {});
-      // 인사말. 친구가 놀러 오면 주인 아바타가 말풍선으로 말하고(src/avatar.js의 mountOwner, 비었으면 GREET_DEFAULT), 화면 보호기에도 흘러간다(src/screensaver.js,
-      // 비었으면 "주인 이름의 컴퓨터"). 서버의 방에 같이 담겨 친구 화면에서도 같다. 연습 방에서는 고치지 않는다.
-      const greet = h('input', {
-        type: 'text', maxLength: 30, value: home().greeting || '', placeholder: `${home().owner}의 컴퓨터`,
-        'aria-label': '인사말', disabled: !!os.realHome,
-      });
-      greet.addEventListener('input', () => {
-        os.home.greeting = line(greet.value, 30);
-        os.saveHome(false); // 링크를 만들어 둔 방이면 서버의 방도 따라 고친다
-      });
-      // 창을 연 채 이름을 바꾸면(src/user-name.js) 인사말이 빈 칸에 보이는 "주인 이름의 컴퓨터"도 새 이름으로 바꾼다
-      w.refreshOwner = () => { greet.placeholder = `${home().owner}의 컴퓨터`; };
+      // 인사말 칸은 시작 메뉴의 인사말 바꾸기 창과 같이 쓴다(src/user-greeting.js). 연 채로 이름이나 인사말을 다른 창에서 바꾸면 따라 바뀐다
+      const greet = greetingField(os, w);
       const cloudTip = h('p', { className: 'share-save-tip' });
       const cloudRow = h('div', { className: 'share-row' });
 
