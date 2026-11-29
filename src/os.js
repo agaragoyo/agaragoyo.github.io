@@ -140,7 +140,9 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     sync.prefetch(); // 비밀번호가 있는 사용자는 다른 브라우저에서 고친 내 방도 서버에서 미리 읽는다(F36)
     el.boot.querySelector('.boot-logo').hidden = reduceMotion;
     if (!reduceMotion) await wait(2000);
-    if (my === run) showLogin();
+    if (my !== run) return;
+    showLogin();
+    play('boot'); // 켤 때 소리(윈도우 XP 시작음). 전원을 누른 순간에 만들어 둔 것을 쓴다(src/main.js의 setPower)
   };
 
   os.reset = () => {

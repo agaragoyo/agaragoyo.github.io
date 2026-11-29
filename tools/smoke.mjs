@@ -28,7 +28,7 @@
 // 그래도 새는 요청이 없게 Firebase 주소와 유튜브 플레이어, API 스크립트는 크롬이 받지 않게 막는다(main의 BLOCKED).
 // 유튜브 재생목록 CD의 이전 곡, 다음 곡 단추는 유튜브 API(window.YT)를 페이지 안의 가짜로 바꿔 끼워(fakePlayer) 단추가 언제 쉬고 켜지는지와 보내는 명령을 본다.
 // 그 밖에는 짧은 링크가 없는 집과 CD가 없는 라디오로 본다.
-// 눈으로 봐야 하는 것(그림의 모양, 색, 소리)은 보지 않는다. 소리는 배경음악이 꺼지고 켜지는지와 펫과 비둘기, 가구를 쓰고 놓을 때 부르는 소리 파일의 이름만 본다. 밤 모드의 글자 대비는 tools/night-contrast.mjs가 잰다.
+// 눈으로 봐야 하는 것(그림의 모양, 색, 소리)은 보지 않는다. 소리는 배경음악이 꺼지고 켜지는지와 펫과 비둘기, 가구를 쓰고 놓을 때와 컴퓨터를 켤 때 부르는 소리 파일의 이름만 본다. 밤 모드의 글자 대비는 tools/night-contrast.mjs가 잰다.
 // 새 창이나 가구 화면을 만들면 main의 해당 자리에 한 줄을 더한다.
 // 종료 코드: 0 통과, 1 실패가 있음, 2 도구를 돌리지 못함(크롬이나 파이썬이 없음 등).
 import fs from 'node:fs';
@@ -589,7 +589,7 @@ function takePetSounds() {
   window.__made = (window.__made || []).filter(a => !isPet(a));
   return { played: pets.map(name).join(), made: made.map(name).join() };
 }
-// 이름이 prefix로 시작하는 효과음(assets/sounds/<이름>.mp3, 가구를 쓸 때의 use-와 놓을 때의 furniture)을 낸 차례대로 이름만 돌려주고 기록에서 지운다.
+// 이름이 prefix로 시작하는 효과음(assets/sounds/<이름>.mp3, 가구를 쓸 때의 use-, 놓을 때의 furniture, 켤 때의 boot)을 낸 차례대로 이름만 돌려주고 기록에서 지운다.
 // made는 그동안 만든 그 소리다(누른 순간에 미리 만드는 src/sound.js의 prime과 낼 때 새로 만드는 것)
 function takeSounds(prefix) {
   const name = a => a.src.match(/\/([a-z0-9-]+)\.mp3$/)?.[1] || '';
@@ -3640,7 +3640,11 @@ async function walk(page, base) {
   await page.run(home => localStorage.setItem('agarago.home.v3', home), pigeonHome);
   await page.send('Emulation.setEmulatedMedia', { media: '', features: [] });
   await open();
+  await page.run(catchAudio);
   await powerOn();
+  const bootSound = await page.run(takeSounds, 'boot');
+  check('전원을 누른 순간에 켤 때 소리(boot.mp3)를 만들어 두었다가 부팅 화면이 끝나고 로그인 화면이 뜰 때 한 번 낸다',
+    bootSound.made === 'boot' && bootSound.played === 'boot', JSON.stringify(bootSound));
   await page.run(clickOnce, '.users .user:not(.neighbor)');
   await desktop();
 

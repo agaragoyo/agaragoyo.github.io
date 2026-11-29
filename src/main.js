@@ -6,7 +6,7 @@ import { initCursors } from './cursors.js';
 import { createOS } from './os.js';
 import { fitPixelIcons } from './icons.js';
 import { fitUserPictures } from './user-pictures.js';
-import { play, setPlace } from './sound.js';
+import { play, prime, setPlace } from './sound.js';
 
 const $ = sel => document.querySelector(sel);
 const stage = $('#stage');
@@ -150,7 +150,9 @@ function setPower(on) {
     clearTimeout(settleTimer);
     settleTimer = setTimeout(settlePower, 2300); // 켤 때의 디가우스가 2초라 그보다 조금 길게
   }
-  if (powered) os.boot();
+  if (!powered) return;
+  prime('boot'); // 켤 때 소리는 부팅 화면이 끝난 뒤에 나므로, 사파리가 막지 않게 누른 지금 만들어 둔다(known-issues 101)
+  os.boot();
 }
 
 const os = createOS({
