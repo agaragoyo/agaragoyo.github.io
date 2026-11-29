@@ -197,11 +197,16 @@ PERCH_MAX = 75  # 펫이 올라가는 윗면의 가장 높은 값(무대 px). da
 def check_furniture(app_ids):
     items = entries(read('data/furniture.js'))
     known_scenes = scenes()
+    effects = set(re.findall(r"^  '?([a-z0-9-]+)'?: \{ files:", read('src/sound.js'), re.M))
     ids = set()
     for f in items:
         where = f"data/furniture.js '{f['id']}'"
         if f['id'] in ids:
             err(where, 'id가 겹친다')
+        # 아바타가 쓸 때의 소리(sound)와 방 꾸미기에서 놓을 때의 소리(placeSound)는 효과음 이름이다. 없는 이름이면 play가 아무 소리 없이 넘어간다
+        for key in ('sound', 'placeSound'):
+            if key in f and f[key] not in effects:
+                err(where, f"{key} '{f[key]}' 가 src/sound.js 의 효과음(EFFECTS)에 없다")
         ids.add(f['id'])
         if not KEBAB.match(f['id']):
             err(where, 'id는 영어 소문자, 숫자, 하이픈만 쓴다')

@@ -35,7 +35,7 @@ import { openNameWindow } from './user-name.js';
 import { openAccountWindow, openLoginNews, newsDue } from './user-account.js';
 import { h, wait, reduceMotion, saveJSON, doubleClick, isField } from './util.js';
 import { furnitureLine } from './furniture-line.js';
-import { play, setPlace } from './sound.js';
+import { play, prime, setPlace } from './sound.js';
 import { openMenu, closeMenu } from './context-menu.js';
 
 export function createOS({ stage, toStage, requestPowerOff, settings }) {
@@ -766,9 +766,15 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 바탕화면에서 가구를 두 번 눌렀을 때. 아바타가 그 옆으로 걸어간 뒤 기믹을 쓴다(심즈처럼 캐릭터가 가서 쓴다).
   // 그 가구 위에 고양이가 올라가 있으면 아바타가 다 왔을 때 뛰어내려 비킨다(src/pet.js의 vacate).
   // from은 그 가구의 상자다. 가까이 보기를 열면 판이 그 자리에서 커지며 다가온다(src/closeup.js가 여는 동안에만 읽는다)
+  // 쓰는 순간에 그 가구의 소리(data/furniture.js의 sound)를 낸다. 소리는 걸어간 뒤에 나지만, 사파리가 막지 않게 누른 지금 만들어 둔다(known-issues 101).
+  // 불빛 가구가 내는 불 끄고 켜는 소리(os.toggleNight)도 걸어간 뒤에 나므로 같이 만들어 둔다
   os.useFurniture = (item, from) => {
+    const def = BY_ID[item.id];
+    if (def.sound) prime(def.sound);
+    else if (def.gimmick === 'night') prime('light');
     const use = () => {
       pet?.vacate(item);
+      if (def.sound) play(def.sound);
       os.closeupFrom = from || null;
       try {
         os.openFurniture(item, from);
