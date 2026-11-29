@@ -423,7 +423,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     if (commit && result?.action === 'remove') {
       app.room.items = app.room.items.filter(o => !group.includes(o));
     } else if (commit && result?.action === 'place') {
-      play('furniture');
+      play(lead.placeSound || 'furniture'); // 나무 가구는 나무 소리(data/furniture.js의 placeSound)
       if (item) {
         group.forEach((g, i) => {
           Object.assign(g, result.moved[i]);

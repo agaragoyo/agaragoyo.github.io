@@ -28,7 +28,7 @@
 // 그래도 새는 요청이 없게 Firebase 주소와 유튜브 플레이어, API 스크립트는 크롬이 받지 않게 막는다(main의 BLOCKED).
 // 유튜브 재생목록 CD의 이전 곡, 다음 곡 단추는 유튜브 API(window.YT)를 페이지 안의 가짜로 바꿔 끼워(fakePlayer) 단추가 언제 쉬고 켜지는지와 보내는 명령을 본다.
 // 그 밖에는 짧은 링크가 없는 집과 CD가 없는 라디오로 본다.
-// 눈으로 봐야 하는 것(그림의 모양, 색, 소리)은 보지 않는다. 소리는 배경음악이 꺼지고 켜지는지와 펫과 비둘기가 부르는 소리 파일의 이름만 본다. 밤 모드의 글자 대비는 tools/night-contrast.mjs가 잰다.
+// 눈으로 봐야 하는 것(그림의 모양, 색, 소리)은 보지 않는다. 소리는 배경음악이 꺼지고 켜지는지와 펫과 비둘기, 가구를 쓰고 놓을 때 부르는 소리 파일의 이름만 본다. 밤 모드의 글자 대비는 tools/night-contrast.mjs가 잰다.
 // 새 창이나 가구 화면을 만들면 main의 해당 자리에 한 줄을 더한다.
 // 종료 코드: 0 통과, 1 실패가 있음, 2 도구를 돌리지 못함(크롬이나 파이썬이 없음 등).
 import fs from 'node:fs';
@@ -588,6 +588,17 @@ function takePetSounds() {
   const made = (window.__made || []).filter(isPet);
   window.__made = (window.__made || []).filter(a => !isPet(a));
   return { played: pets.map(name).join(), made: made.map(name).join() };
+}
+// 이름이 prefix로 시작하는 효과음(assets/sounds/<이름>.mp3, 가구를 쓸 때의 use-와 놓을 때의 furniture)을 낸 차례대로 이름만 돌려주고 기록에서 지운다.
+// made는 그동안 만든 그 소리다(누른 순간에 미리 만드는 src/sound.js의 prime과 낼 때 새로 만드는 것)
+function takeSounds(prefix) {
+  const name = a => a.src.match(/\/([a-z0-9-]+)\.mp3$/)?.[1] || '';
+  const mine = a => name(a).startsWith(prefix);
+  const played = [...(window.__audios || [])].filter(mine);
+  for (const a of played) window.__audios.delete(a);
+  const made = (window.__made || []).filter(mine);
+  window.__made = (window.__made || []).filter(a => !mine(a));
+  return { played: played.map(name).join(), made: made.map(name).join() };
 }
 // 지금까지 만든 펫 소리(지우지 않는다). 쓰다듬기를 누른 직후, 아바타가 오기 전에 부른다
 const petSoundsMade = () => (window.__made || []).filter(a => /\/pet-[a-z]+\.mp3$/.test(a.src)).map(a => a.src.match(/\/(pet-[a-z]+)\.mp3$/)[1]).join();
@@ -3635,7 +3646,11 @@ async function walk(page, base) {
 
   // ---------- 가구 가까이 보기 ----------
   const closed = () => !document.querySelector('.closeup');
+  await page.run(catchAudio);
   await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'), '책장이 열린다');
+  const bookSound = await page.run(takeSounds, 'use-');
+  check('책장을 쓰면 누른 순간에 만들어 둔 책 소리(use-book.mp3, data/furniture.js의 sound)를 아바타가 와서 쓸 때 한 번 낸다',
+    bookSound.made === 'use-book' && bookSound.played === 'use-book', JSON.stringify(bookSound));
   const title0 = await page.run(() => document.querySelector('.closeup .book-title').textContent);
   await press(page, 'ArrowRight');
   check('책장에서 방향키로 다음 책으로 넘어간다', (await page.run(() => document.querySelector('.closeup .book-title').textContent)) !== title0);
@@ -4082,10 +4097,13 @@ async function walk(page, base) {
   await tap(page, bookshelf);
   check('방 꾸미기에서 가구를 두 번 누르면 제자리에 둔 채 바탕화면에서 쓰라고 알린다', !(await page.run(carrying)) && (await shelfAt()) === shelfStart
     && await until(page, () => { const t = document.getElementById('toast'); return t.classList.contains('show') && t.textContent.includes('바탕화면에서 가구를 두 번 눌러'); }, 2000));
+  await page.run(catchAudio);
   await tap(page, bookshelf);
   await hover(page, floorSpot);
   await tap(page, floorSpot);
   const movedTo = await shelfAt();
+  const woodSound = await page.run(takeSounds, 'furniture');
+  check('나무 가구(책장)를 놓으면 나무 가구 소리(furniture-wood.mp3, data/furniture.js의 placeSound)를 낸다', woodSound.played === 'furniture-wood', JSON.stringify(woodSound));
   await tap(page, await page.run(centreOf, '.room-app .items .furn[data-id="bookshelf"] .hit'));
   await hover(page, bookshelf);
   await tap(page, bookshelf);

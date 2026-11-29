@@ -16,6 +16,14 @@ const EFFECTS = {
   light: { files: ['light.mp3'], vol: 0.6 },                           // 불 끄고 켜기
   enter: { files: ['enter.mp3'], vol: 0.5 },                           // 이웃집에 놀러 갈 때와 공간을 옮길 때(문 닫히는 소리)
   furniture: { files: ['furniture-1.mp3', 'furniture-2.mp3', 'furniture-3.mp3'], vol: 0.45 }, // 가구를 놓을 때
+  'furniture-wood': { files: ['furniture-wood.mp3'], vol: 0.46 }, // 나무 가구를 놓을 때(data/furniture.js의 placeSound). 위 가구 소리와 같은 크기
+  // 바탕화면에서 아바타가 가구를 쓸 때(src/os.js의 useFurniture). 가구마다 data/furniture.js의 sound로 고른다. 파일은 최고점을 -3dB로 맞췄고,
+  // vol은 귀가 느끼는 크기(K 가중 400ms 창의 가장 큰 값)가 -26 LUFS 안팎(펫 소리와 문 소리 사이)에 오게 정했다
+  'use-book': { files: ['use-book.mp3'], vol: 0.62 },
+  'use-camera': { files: ['use-camera.mp3'], vol: 0.52 },
+  'use-electronic': { files: ['use-electronic.mp3'], vol: 0.38 },
+  'use-console': { files: ['use-console.mp3'], vol: 0.37 },
+  'use-window': { files: ['use-window.mp3'], vol: 0.68 },
   // 내 방의 펫을 쓰다듬을 때(src/pet.js의 love). 종류마다 data/pets.js의 sound로 고른다. 파일은 최고점을 -3dB로 맞췄고,
   // vol은 귀가 느끼는 크기(K 가중 400ms 창의 가장 큰 값)가 가구 놓기, 불, 문 소리의 평균(-26.7 LUFS)에 오게 정했다.
   // pet-bird는 말풍선 암호로 날아온 비둘기가 놀라 날아갈 때도 낸다(src/pigeon.js)
@@ -34,11 +42,12 @@ export const ROOM_MUSIC = [
   { id: 'calm', name: '차분한 곡', file: 'bgm-calm.mp3' },
   { id: 'country', name: '컨트리', file: 'bgm-country.mp3' },
 ];
-const LOUD_VOL = 0.28; // 내 방 네 곡과 미니게임 두 곡은 방 꾸미기 곡보다 약 10dB 크게 만들어져 있다
+// 배경음악의 vol은 귀가 느끼는 크기(BS.1770 통합)가 모두 -25~-26 LUFS에 오게 정했다. 내 방 네 곡과 미니게임 두 곡은 크게 만들어져 있어 많이 줄인다
+const LOUD_VOL = 0.28;
 // 공간과 창에 붙는 음악. 이름은 공간 id와 data/apps.js의 music 값으로 쓴다(내 방 음악은 ROOM_MUSIC에서 고른다).
 // data/apps.js에서 music: 'own'인 게임은 게임 안에 음악이 있어서, 그 창이 열려 있는 동안 사이트 음악을 멈춘다.
 const MUSIC = {
-  office: { file: 'bgm-office.mp3', vol: 0.8 },          // 방 꾸미기 창(내 집을 꾸밀 때)
+  decorating: { file: 'bgm-decorating.mp3', vol: 0.5 },   // 방 꾸미기 창(내 집을 꾸밀 때)
   'tidy-up': { file: 'bgm-tidy-up.mp3', vol: LOUD_VOL },   // 짐 정리 창
   'file-ten': { file: 'bgm-file-ten.mp3', vol: LOUD_VOL }, // 파일 정리 10 창
 };

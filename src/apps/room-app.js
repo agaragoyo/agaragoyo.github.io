@@ -186,7 +186,7 @@ export function openRoomApp(os, appInfo) {
       mountShelf(ctx);
       showScene(os.place);
       // 내 집을 꾸미는 동안은 방 꾸미기 음악(친구 집 구경은 바탕화면 음악 그대로)
-      const releaseMusic = os.mode === 'edit' ? holdMusic('room-app', 'office') : null;
+      const releaseMusic = os.mode === 'edit' ? holdMusic('room-app', 'decorating') : null;
       return () => {
         ctx.stopDrag?.();
         ro.disconnect();

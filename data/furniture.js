@@ -33,41 +33,44 @@
 //          말풍선 한 줄에 들어가는 13자 이하(공백과 문장부호 포함)여야 하고 작은따옴표(')는 쓰지 않는다(tools/check.py가 본다).
 //          {시각}은 지금 시각("3시 40분")으로 바뀐다(시계). say가 없는 가구는 "옷장이네."처럼 이름을 말한다.
 //          줄을 꺼내는 곳은 src/furniture-line.js의 furnitureLine(def). 옷장, 디카, 다이어리, 냉장고, 화분, 포스터는 인터랙션이 생기기 전까지 쓰는 임시 줄이다
+// sound:   바탕화면에서 아바타가 이 가구를 쓸 때(두 번 누르기와 오른쪽 단추 메뉴의 사용하기) 내는 효과음. src/sound.js의 EFFECTS 이름이다(tools/check.py가 본다).
+//          불빛 가구('night')는 sound 없이 불 끄고 켜는 소리를 낸다
+// placeSound: 방 꾸미기에서 이 가구를 놓을 때 내는 효과음. 없으면 'furniture'(가구 놓는 소리)이고, 나무로 된 가구는 'furniture-wood'다
 export const FURNITURE = [
   // 내 방: 바닥
-  { id: 'study-desk', scene: 'room', name: '책상',    zone: 'floor', size: [2, 1], height: 38, bleed: 4, surface: true, tabletop: [0.15, -0.08, 1.96, 1.12], perch: 38, color: '#ede8da', say: '숙제는 내일 해야지.' },
-  { id: 'dining-table', scene: 'room', name: '식탁', zone: 'floor', size: [2, 2], height: 32, surface: true, tabletop: [0.19, 0.39, 1.83, 1.67], perch: 32, perchAt: [1.4, 1.3], color: '#efe7cf', say: '슬슬 밥 먹을까.' },
-  { id: 'dining-chair', scene: 'room', name: '식탁 의자', zone: 'floor', size: [1, 1], height: 44, color: '#e5b487', say: '잠깐 앉았다 갈까.' },
-  { id: 'bed',       scene: 'room', name: '침대',     zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#c4b094', say: '눕자마자 잠들겠다.' },
+  { id: 'study-desk', scene: 'room', name: '책상',    zone: 'floor', size: [2, 1], height: 38, bleed: 4, surface: true, tabletop: [0.15, -0.08, 1.96, 1.12], perch: 38, color: '#ede8da', say: '숙제는 내일 해야지.', placeSound: 'furniture-wood' },
+  { id: 'dining-table', scene: 'room', name: '식탁', zone: 'floor', size: [2, 2], height: 32, surface: true, tabletop: [0.19, 0.39, 1.83, 1.67], perch: 32, perchAt: [1.4, 1.3], color: '#efe7cf', say: '슬슬 밥 먹을까.', placeSound: 'furniture-wood' },
+  { id: 'dining-chair', scene: 'room', name: '식탁 의자', zone: 'floor', size: [1, 1], height: 44, color: '#e5b487', say: '잠깐 앉았다 갈까.', placeSound: 'furniture-wood' },
+  { id: 'bed',       scene: 'room', name: '침대',     zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#c4b094', say: '눕자마자 잠들겠다.', placeSound: 'furniture-wood' },
   { id: 'sofa',      scene: 'room', name: '소파',     zone: 'floor', size: [3, 2], height: 32, perch: 28, perchAt: [1.64, 1.66], color: '#c9766a', say: '푹 파묻히고 싶다.' },
-  { id: 'bookshelf', scene: 'room', name: '책장',     zone: 'floor', size: [2, 1], height: 98, color: '#685447', gimmick: 'app:bookshelf' },
-  { id: 'wardrobe',  scene: 'room', name: '옷장',     zone: 'floor', size: [2, 1], height: 100, bleed: 2, night: true, open: true, color: '#e0d9a1', say: '입을 옷이 없네.' },
+  { id: 'bookshelf', scene: 'room', name: '책장',     zone: 'floor', size: [2, 1], height: 98, color: '#685447', gimmick: 'app:bookshelf', sound: 'use-book', placeSound: 'furniture-wood' },
+  { id: 'wardrobe',  scene: 'room', name: '옷장',     zone: 'floor', size: [2, 1], height: 100, bleed: 2, night: true, open: true, color: '#e0d9a1', say: '입을 옷이 없네.', placeSound: 'furniture-wood' },
   { id: 'armchair',  scene: 'room', name: '1인 소파', zone: 'floor', size: [2, 2], height: 34, perch: 24, perchAt: [1.46, 1.65], color: '#cdc39e', say: '여긴 내 지정석이야.' },
   { id: 'fridge',    scene: 'room', name: '냉장고',   zone: 'floor', size: [1, 1], height: 88, color: '#eddfd0', say: '출출한데 뭐 있나.' },
   { id: 'lamp',      scene: 'room', name: '스탠드',   zone: 'floor', size: [1, 1], height: 78, color: '#d1be9a', light: true, gimmick: 'night' },
-  { id: 'audio',     scene: 'room', name: '오디오',   zone: 'floor', size: [1, 1], height: 96, color: '#5b5b66', say: '노래 듣고 싶은데.' },
+  { id: 'audio',     scene: 'room', name: '오디오',   zone: 'floor', size: [1, 1], height: 96, color: '#5b5b66', say: '노래 듣고 싶은데.', sound: 'use-electronic' },
   { id: 'big-plant', scene: 'room', name: '큰 화분',  zone: 'floor', size: [1, 1], height: 70, color: '#5c643b', say: '물을 자주 줘야겠다.' },
-  { id: 'tv',        scene: 'room', name: 'TV',       zone: 'floor', size: [2, 1], height: 46, color: '#939d8a', gimmick: 'app:tv' },
+  { id: 'tv',        scene: 'room', name: 'TV',       zone: 'floor', size: [2, 1], height: 46, color: '#939d8a', gimmick: 'app:tv', sound: 'use-electronic' },
   // 내 방: 책상이나 식탁 위 (바닥에도 놓을 수 있다)
-  { id: 'computer',  scene: 'room', name: '컴퓨터',   zone: 'top', size: [1, 1], height: 44, base: [1, 1.3], color: '#d7d3c8', gimmick: 'app:computer' },
-  { id: 'console',   scene: 'room', name: '게임기',   zone: 'top', size: [1, 1], height: 4, color: '#9895a4', gimmick: 'app:console' },
-  { id: 'camera',    scene: 'room', name: '디카',     zone: 'top', size: [1, 1], height: 12, color: '#b6b6b2', say: '메모리 카드 남았나.' },
-  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', say: '오늘은 뭘 적지.' },
+  { id: 'computer',  scene: 'room', name: '컴퓨터',   zone: 'top', size: [1, 1], height: 44, base: [1, 1.3], color: '#d7d3c8', gimmick: 'app:computer', sound: 'use-electronic' },
+  { id: 'console',   scene: 'room', name: '게임기',   zone: 'top', size: [1, 1], height: 4, color: '#9895a4', gimmick: 'app:console', sound: 'use-console' },
+  { id: 'camera',    scene: 'room', name: '디카',     zone: 'top', size: [1, 1], height: 12, color: '#b6b6b2', say: '메모리 카드 남았나.', sound: 'use-camera' },
+  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', say: '오늘은 뭘 적지.', sound: 'use-book' },
   { id: 'desk-lamp', scene: 'room', name: '초록 탁상 조명', zone: 'top', size: [1, 1], height: 29, color: '#6d825f', light: true, gimmick: 'night' },
   { id: 'desk-lamp-2', scene: 'room', name: '빨간 탁상 조명', zone: 'top', size: [1, 1], height: 32, color: '#b84d32', light: true, gimmick: 'night' },
   { id: 'mug',       scene: 'room', name: '머그컵',   zone: 'top', size: [1, 1], height: 22, color: '#f2f0ea', say: '따뜻한 차가 당기네.' },
   { id: 'plant',     scene: 'room', name: '작은 화분', zone: 'top', size: [1, 1], height: 60, color: '#8cc084', say: '꽃이 활짝 피었네.' },
-  { id: 'books',     scene: 'room', name: '책 더미',  zone: 'top', size: [1, 1], height: 11, color: '#b4b8a1', say: '언제 다 읽지.' },
+  { id: 'books',     scene: 'room', name: '책 더미',  zone: 'top', size: [1, 1], height: 11, color: '#b4b8a1', say: '언제 다 읽지.', sound: 'use-book' },
   { id: 'clock',     scene: 'room', name: '탁상시계', zone: 'top', size: [1, 1], height: 22, color: '#e07a5f', say: '벌써 {시각}이네.' },
-  { id: 'radio',     scene: 'room', name: '라디오',   zone: 'top', size: [1, 1], height: 24, color: '#e0dacc', gimmick: 'app:radio' },
+  { id: 'radio',     scene: 'room', name: '라디오',   zone: 'top', size: [1, 1], height: 24, color: '#e0dacc', gimmick: 'app:radio', sound: 'use-electronic' },
   { id: 'fishbowl',  scene: 'room', name: '어항',     zone: 'top', size: [1, 1], height: 32, color: '#9fd8e8', say: '멍하니 보게 된다.' },
   // 시험지: 주인이 낸 객관식 문제를 손님이 풀고 점수를 받는다(src/apps/test-paper-app.js). 그림이 오기 전까지는 종이색 상자로 보인다
   { id: 'test-paper', scene: 'room', name: '시험지', zone: 'top', size: [1, 1], height: 4, base: [1, 1], color: '#f3eedd', gimmick: 'app:test-paper' },
   // 내 방: 벽
-  { id: 'window',    scene: 'room', name: '창문',     zone: 'wall', size: [3, 3], color: '#c2cec8', say: '바깥 날씨는 어떨까.' },
-  { id: 'wide-window', scene: 'room', name: '넓은 창문', zone: 'wall', size: [4, 3], color: '#cdd6d1', say: '탁 트여서 시원하다.' },
-  { id: 'beads-window', scene: 'room', name: '비즈 발 창문', zone: 'wall', size: [3, 3], color: '#a7bfba', say: '바람 불면 찰랑이겠다.' },
-  { id: 'wide-beads-window', scene: 'room', name: '비즈 발 넓은 창문', zone: 'wall', size: [4, 3], color: '#b1c6c1', say: '비즈에 햇빛이 반짝이네.' },
+  { id: 'window',    scene: 'room', name: '창문',     zone: 'wall', size: [3, 3], color: '#c2cec8', say: '바깥 날씨는 어떨까.', sound: 'use-window' },
+  { id: 'wide-window', scene: 'room', name: '넓은 창문', zone: 'wall', size: [4, 3], color: '#cdd6d1', say: '탁 트여서 시원하다.', sound: 'use-window' },
+  { id: 'beads-window', scene: 'room', name: '비즈 발 창문', zone: 'wall', size: [3, 3], color: '#a7bfba', say: '바람 불면 찰랑이겠다.', sound: 'use-window' },
+  { id: 'wide-beads-window', scene: 'room', name: '비즈 발 넓은 창문', zone: 'wall', size: [4, 3], color: '#b1c6c1', say: '비즈에 햇빛이 반짝이네.', sound: 'use-window' },
   { id: 'frame',     scene: 'room', name: '액자',     zone: 'wall', size: [2, 2], color: '#c97b6b', say: '사진 잘 나왔네.' },
   { id: 'poster',    scene: 'room', name: '포스터',   zone: 'wall', size: [2, 3], color: '#8e9490', say: '볼수록 멋있어.' },
   { id: 'wall-clock', scene: 'room', name: '벽시계',  zone: 'wall', size: [1, 1], color: '#f2e6cb', say: '{시각}이구나.' },
