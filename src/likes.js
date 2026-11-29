@@ -1,7 +1,8 @@
 // 주인이 가구마다 담아 두는 좋아하는 것(F12). 집 상태의 likes에 가구 id마다 한 칸씩 들어가서,
 // 브라우저에 저장되고 공유 링크에도 담긴다(src/share.js). 주인은 내 컴퓨터에서 그 가구를 쓸 때 뜨는 화면에서 넣고 고친다.
 //
-//   computer   { url, name }    좋아하는 웹 게임 링크 하나와 게임 이름(없어도 된다)
+//   computer   [{ url, name }]   즐겨찾기에 넣은 사이트 LIMIT.sites개까지(넣은 차례). name은 주인이 붙인 이름이고 없어도 된다.
+//              2026-11-29 전에는 좋아하는 웹 게임 하나를 { url, name }으로 담았다. 그 저장본과 링크는 검사가 한 개짜리 목록으로 바꿔 연다
 //   console    ['<앱 id>']       게임 폴더의 게임(data/apps.js의 folder: 'games') 가운데 주인이 고른 추천 게임 LIMIT.games개까지(고른 차례).
 //              2026-11-18 전에는 하나만 골라 앱 id 글 하나('<앱 id>')로 담았다. 그 저장본과 링크는 검사가 한 개짜리 목록으로 바꿔 연다
 //   bookshelf  [{ title, author, note, color }]   책 5권까지. note는 좋아하는 구절이나 고른 이유(줄바꿈 가능),
@@ -22,7 +23,8 @@ import { APP_BY_ID } from '../data/apps.js';
 
 export const LIMIT = {
   url: 300,      // 주소 하나의 글자 수
-  gameName: 20,  // 컴퓨터에 넣는 게임 이름
+  sites: 6,      // 컴퓨터의 즐겨찾기 사이트 수. 모두 한도까지 채우면 꽉 채운 방이 서버 한도에 거의 닿는다(2026-11-29에 29,849자, 한도 30,000자)
+  siteName: 20,  // 즐겨찾기 사이트의 이름. 목록에는 한 줄로 쓰고 넘치면 말줄임표로 끝난다
   games: 4,      // 게임기의 추천 게임 수. 게임기 화면의 한 줄(네 칸, style.css의 .console-tiles)에 다 들어가 손님이 스크롤하지 않고 모두 본다
   books: 5,      // 책장의 책 권수
   bookTitle: 100, // 표지 이름표에는 제목이 네 줄, 작가가 두 줄까지 보이고 더 길면 말줄임표로 끝난다(src/apps/bookshelf-app.js의 cover)
@@ -128,10 +130,16 @@ export function parseMusic(value) {
 
 const SANITIZE = {
   computer(raw) {
-    const url = safeLink(raw?.url);
-    if (!url) return null;
-    const name = line(raw.name, LIMIT.gameName);
-    return name ? { url, name } : { url };
+    const list = Array.isArray(raw) ? raw : raw && typeof raw === 'object' ? [raw] : []; // 목록이 아닌 { url, name }은 2026-11-29 전의 값이다
+    const sites = [];
+    for (const s of list) {
+      const url = safeLink(s?.url);
+      if (!url) continue; // 알아보지 못한 주소는 개수에 넣지 않는다
+      const name = line(s.name, LIMIT.siteName);
+      sites.push(name ? { url, name } : { url });
+      if (sites.length === LIMIT.sites) break;
+    }
+    return sites.length ? sites : null;
   },
   console(raw) {
     const ids = typeof raw === 'string' ? [raw] : Array.isArray(raw) ? raw : []; // 글 하나는 2026-11-18 전의 값이다

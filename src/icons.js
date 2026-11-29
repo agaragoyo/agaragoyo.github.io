@@ -1,5 +1,5 @@
 // 아이콘 그림. icon: 'builtin:<이름>'은 아래 PIXEL의 픽셀 그림이고, 나머지는 앱 목록의 그림 경로를 쓴다.
-// 기본 앱, 가구 화면 앱, 추억의 플래시 게임(data/apps.js)과 시작 메뉴 아래쪽 항목(os.js), 튜토리얼과 이웃집 창, 아바타 머리 위의 말하기 표시가 PIXEL을 쓴다.
+// 기본 앱, 가구 화면 앱, 추억의 플래시 게임(data/apps.js)과 시작 메뉴 아래쪽 항목(os.js), 튜토리얼과 이웃집 창, 컴퓨터의 즐겨찾기 줄, 아바타 머리 위의 말하기 표시가 PIXEL을 쓴다.
 //
 // 픽셀 그림은 한 글자가 한 칸이고 '.'은 빈칸이다. 글자의 색은 아이콘마다 colors에 있다.
 // 바탕화면과 게임 폴더(48px), 시작 메뉴(24px)에는 24×24칸 그림을 2배와 1배로 쓰고,
@@ -1200,6 +1200,28 @@ const PIXEL = {
       '..kkkkkkkkkkkk..',
       '..kWfWfWfWfWfk..',
       '..kkkkkkkkkkkk..',
+      '................',
+    ],
+  },
+  // 컴퓨터의 즐겨찾기 줄(src/apps/computer-app.js, 16칸만): 초록 땅이 있는 파란 지구본. 사이트의 그림(파비콘)을 받아 오지 않고 모든 줄에 이 그림을 쓴다
+  site: {
+    colors: { k: '#1f4e8c', b: '#3d8ee0', B: '#2b6dbf', c: '#a8d8ff', g: '#5fbf4a' },
+    16: [
+      '................',
+      '.....kkkkkk.....',
+      '...kkccbbggkk...',
+      '..kcbbbgggggbk..',
+      '..kbbggggggbbk..',
+      '.kbbggggggbbbbk.',
+      '.kbbbggggbbbggk.',
+      '.kbbbbgggbbgggk.',
+      '.kbbbbbggbggggk.',
+      '.kbbbbbbbbgggBk.',
+      '.kbbbggbbbbggBk.',
+      '..kbbgggbbbbBk..',
+      '..kbbbggbbbBBk..',
+      '...kkbbbbBBkk...',
+      '.....kkkkkk.....',
       '................',
     ],
   },
