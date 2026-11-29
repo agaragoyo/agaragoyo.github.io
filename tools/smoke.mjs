@@ -4108,6 +4108,23 @@ async function walk(page, base) {
   const movedTo = await shelfAt();
   const woodSound = await page.run(takeSounds, 'furniture');
   check('나무 가구(책장)를 놓으면 나무 가구 소리(furniture-wood.mp3, data/furniture.js의 placeSound)를 낸다', woodSound.played === 'furniture-wood', JSON.stringify(woodSound));
+  // 놓는 소리는 바닥 가구에만 난다. 책상 위 물건(라디오)과 벽 가구(코르크 보드)를 제자리에 끌어 놓고, 바로 위에서 나무 소리를 잡은 같은 기록에 새 소리가 없는지 본다.
+  // 놓을 수 없는 자리(bad)에 놓아도 소리가 없으므로 놓기 직전에 끄는 가구와 상태(ok)를 같이 본다
+  const dropInPlace = async id => {
+    const at = await page.run(centreOf, `.room-app .items .furn[data-id="${id}"] .hit`);
+    const to = { x: at.x + 9, y: at.y + 4 };
+    await mouse(page, 'mousePressed', at);
+    await mouse(page, 'mouseMoved', { x: at.x + 4, y: at.y + 2 });
+    await mouse(page, 'mouseMoved', to);
+    await sleep(80);
+    const held = await page.run(() => { const g = document.querySelector('.ghost'); return g ? `${g.querySelector('.furn')?.dataset.id} ${g.dataset.state}` : ''; });
+    await mouse(page, 'mouseReleased', to);
+    await sleep(250);
+    return held;
+  };
+  const quietDrops = [await dropInPlace('radio'), await dropInPlace('corkboard')].join();
+  const quietSound = await page.run(takeSounds, 'furniture');
+  check('책상 위 물건(라디오)과 벽 가구(코르크 보드)를 놓으면 놓는 소리가 없다', quietDrops === 'radio ok,corkboard ok' && quietSound.played === '', `${quietDrops} ${JSON.stringify(quietSound)}`);
   await tap(page, await page.run(centreOf, '.room-app .items .furn[data-id="bookshelf"] .hit'));
   await hover(page, bookshelf);
   await tap(page, bookshelf);
