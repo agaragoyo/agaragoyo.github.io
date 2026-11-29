@@ -265,7 +265,7 @@ async function main() {
   };
   const closeWindows = () => page.run(() => { for (const b of document.querySelectorAll('#windows .win .win-close')) b.click(); });
   const use = async (id, ready) => {
-    await page.run(i => { const f = document.querySelector(`#wallpaper .furn[data-id="${i}"]`); f.click(); f.click(); }, id);
+    await page.run(i => document.querySelector(`#wallpaper .furn[data-id="${i}"]`).click(), id);
     let opened = false;
     for (let i = 0; i < 100 && !opened; i++) { opened = await page.run(ready); if (!opened) await sleep(150); }
     if (!opened) lost(`가구 화면 ${id}`);

@@ -92,7 +92,7 @@ export function openRoomApp(os, appInfo) {
         },
         // 꾸미는 화면에서는 가구를 눌러도 기믹을 쓰지 않고, 바탕화면에서 쓰라고 알려 준다.
         pressItem() {
-          os.toast('바탕화면에서 가구를 두 번 눌러 사용해 보세요.');
+          os.toast('바탕화면에서 가구를 눌러 사용해 보세요.');
         },
       };
 
