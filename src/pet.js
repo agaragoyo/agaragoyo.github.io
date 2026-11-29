@@ -2,7 +2,7 @@
 // 종류(강아지, 고양이, 기니피그, 병아리, 비둘기, 코끼리, 코알라, 공룡)와 색은 펫 창(src/apps/pet-app.js)에서 고르고, 이 브라우저의 설정(src/settings.js의 pet)에 남는다.
 // 쓰다듬은 횟수(petPats)도 설정에 남고(patted), 병아리는 그 횟수가 GROW_PATS번이 되면 같은 색의 닭으로 자란다.
 // 링크를 만든 방이면 둘 다 방 글자에도 담긴다(src/pet-link.js, src/os.js의 roomCode). 같은 사용자가 다른 브라우저에서 로그인할 때 따라간다(F36).
-// 펫 창의 쓰다듬기 단추는 아래 mountPet이 돌려주는 pat을 부른다. 방에서 두 번 누르거나 오른쪽 단추 메뉴의 쓰다듬기를 고른 것과 같다.
+// 펫 창의 쓰다듬기 단추는 아래 mountPet이 돌려주는 pat을 부른다. 방에서 누르거나 오른쪽 단추 메뉴의 쓰다듬기를 고른 것과 같다.
 // 2026-11-15에 실험실의 '펫 데려오기'(pet)로 넣었고, 2026-11-17에 모든 사람에게 켰다. 같은 날 비둘기와 병아리를 더하고 햄스터를 기니피그로 바꿨고,
 // 종류마다의 성격을 더했다. 그림과 색, 성격(mood)은 data/pets.js에 있다. 그때 함께 넣은 할 일을 시키는 메뉴와 단추는 2026-11-24에 뺐다.
 // 펫은 아바타처럼 바닥 한 칸에 선다. 하는 일(mode)은 둘이고, 사용자가 시키지 않고 종류의 성격(mood.follow)이 정한다.
@@ -11,7 +11,7 @@
 //   따라오기(follow) 아바타와 같은 빠르기(한 칸 0.2초)로 아바타가 지나온 칸을 밟으며 바로 뒤 칸까지 따라온다(포켓몬 하트골드의 데리고 걷기).
 //                    아바타의 길을 막지 않아서, 아바타가 펫 칸으로 들어오면 서로 자리를 바꾼다. 강아지와 병아리(mood.follow)가 처음부터 이렇게 한다
 // 앉아 있는 동안에는 1초마다 숨을 쉬고(머리와 몸 윗부분이 한 칸 내려온다) 3~6초마다 0.15초 동안 눈을 감는다.
-// 두 번 누르면(오른쪽 단추 메뉴의 "쓰다듬기"와 같다) 아바타가 바로 옆 칸으로 와서 쓰다듬고, 펫은 1초 동안 눈을 감고 머리 위에 하트가 뜬다(기니피그는 폴짝 뛴다, pop).
+// 누르면(오른쪽 단추 메뉴의 "쓰다듬기"와 같다) 아바타가 바로 옆 칸으로 와서 쓰다듬고, 펫은 1초 동안 눈을 감고 머리 위에 하트가 뜬다(기니피그는 폴짝 뛴다, pop).
 // 그때 종류마다의 소리(data/pets.js의 sound)를 한 번 낸다. 소리는 아바타가 다 걸어온 뒤에 나서 누른 순간보다 늦으므로, 사파리가 막지 않게
 // 누른 순간에 소리를 만들어 둔다(pat의 prime, known-issues 101).
 // 물과 밥은 집에 저장해야 해서 넣지 않았다. 펫이 선 칸과 하는 일은 화면에만 있다(새로 고침하면 다른 칸에서 시작한다).
@@ -26,14 +26,14 @@
 // 아바타가 멈춰 서면 그 바로 뒤 칸에 나타난다. 가구 위에서 시작하거나 가구에서 내려올 때도 뛰지 않고 자리만 바뀐다.
 // 한 칸은 2px 안팎이고, src/icons.js의 fitPixelIcons가 화면 픽셀 정수 개로 맞춘 값(--pet-cell)으로 그린다(known-issues 67).
 // 말풍선에 999999999를 말하면 날아오는 비둘기 떼(src/pigeon.js)도 한 마리씩 이 코드로 걷는다(비둘기의 성격 그대로 혼자 놀되 내려앉은 칸 둘레에서만 걷는다, host.roam).
-// 그 비둘기들은 창문이나 현관문에서 날아 들어오고(flyIn) 날아 나가며(flyOut), 두 번 누르면 쓰다듬는 대신 아바타가 다가온 뒤 놀라 날아간다(host.shy). 오른쪽 단추 메뉴는 없다.
+// 그 비둘기들은 창문이나 현관문에서 날아 들어오고(flyIn) 날아 나가며(flyOut), 누르면 쓰다듬는 대신 아바타가 다가온 뒤 놀라 날아간다(host.shy). 오른쪽 단추 메뉴는 없다.
 // 내 펫과 비둘기, 비둘기끼리는 서로의 칸과 그 둘레 한 칸에 들어가지 않아(host.others) 그림이 겹치지 않는다. 따라오는 펫만은 비둘기 옆 칸을 지나갈 수 있다.
 import { N, PERCH } from './config.js';
 import { tile } from './iso.js';
 import { depthZ, blockedOf, overlaps } from './avatar.js';
 import { dims, perchesOf, supportOf } from './rules.js';
 import { zOf } from './room.js';
-import { h, clamp, doubleClick, reduceMotion } from './util.js';
+import { h, clamp, dropRepeat, reduceMotion } from './util.js';
 import { play, prime } from './sound.js';
 import { openMenu } from './context-menu.js';
 import { PET_SPECIES, DEFAULT_PET, DEFAULT_MOOD } from '../data/pets.js';
@@ -319,17 +319,17 @@ export function petPuppet(box) {
 //             펫을 여러 마리 키우게 되면 둘째부터 앞의 펫(이 함수가 돌려준 것)을 넘겨 줄지어 걷게 한다
 //   rest      앉아 있다가 다시 걷기까지 기다리는 시간의 범위 [ms, ms]. 없으면 종류의 성격(mood.rest)이다
 //   roam(x, y) 있으면 혼자 놀 때 이것이 참인 칸만 지나고 그런 칸으로만 걸어간다. 날아온 비둘기가 내려앉은 칸 둘레에 머물고 아바타 곁을 지나지 않게 한다
-//   shy()     있으면 두 번 눌렀을 때 쓰다듬는 대신, 아바타가 옆 칸까지 다가온 뒤 이것을 부른다(날아온 비둘기가 놀라 날아간다)
+//   shy()     있으면 눌렀을 때 쓰다듬는 대신, 아바타가 옆 칸까지 다가온 뒤 이것을 부른다(날아온 비둘기가 놀라 날아간다)
 //   menu      있으면 오른쪽 단추로 눌렀을 때 쓰다듬기가 든 메뉴를 띄운다. { root, toStage }: 메뉴를 넣을 무대와 화면 좌표를 무대 좌표로 바꾸는 함수.
 //             가구와 펫이 든 상자(layer)는 쌓임 맥락이 따로라 그 안에 넣으면 창 아래에 깔리므로 무대에 넣는다
-//   title     마우스를 올리면 보이는 글. 없으면 "두 번 눌러 쓰다듬기"다
+//   title     마우스를 올리면 보이는 글. 없으면 "눌러서 쓰다듬기"다
 // 돌려주는 것: attach(here), restyle(), cells(), claims(), spot(), mode(), pat(), order(at, rect, z), vacate(item), hold(on),
 // flyIn(gate, then), flyOut(gate, then), say(text, ms), destroy().
 // cells와 order는 아바타가 부른다(host.others). vacate는 아바타가 가구를 쓸 때 os.js가 부른다. pat은 펫 창의 쓰다듬기 단추가 부른다.
 // hold, flyIn, flyOut, say는 날아오는 비둘기 떼(src/pigeon.js)가 쓴다.
 // 가구 위에 웅크리고 있는 동안에는 펫 상자(.room-pet)의 data-perch에 그 가구의 id가 있다(눌러 보기 점검이 읽는다)
 export function mountPet(host) {
-  const el = h('div', { className: 'room-pet', title: host.title || '두 번 눌러 쓰다듬기' });
+  const el = h('div', { className: 'room-pet', title: host.title || '눌러서 쓰다듬기' });
   const puppet = petPuppet(el);
   const heart = h('div', { className: 'room-pet-heart', hidden: true });
   heart.innerHTML = HEART_SVG;
@@ -352,7 +352,7 @@ export function mountPet(host) {
   let movedAt = 0;      // 앞선 이가 마지막으로 옮겨 간 때(performance.now)
   let walking = false;
   let waiting = false;  // 쓰다듬으러 오는 아바타를 기다리는 중. 그동안은 걷지 않는다
-  let pending = false;  // 걷던 중에 두 번 눌렸다. 들어가던 칸까지 마저 걷고 아바타를 부른다
+  let pending = false;  // 걷던 중에 눌렸다. 들어가던 칸까지 마저 걷고 아바타를 부른다
   let blocked = new Set();
   let size = 2;         // 그림 한 칸의 크기(무대 px)
   let base = 0;         // 가구와의 앞뒤로 정한 순서(depthZ)
@@ -368,7 +368,6 @@ export function mountPet(host) {
   let peckTimer = 0;
   let popTimer = 0;
   let headRows = 0;     // 앉은 그림에서 맨 위 칠한 줄까지의 빈 줄 수. 말풍선을 머리 바로 위에 띄운다
-  const twice = doubleClick();
   const mood = () => moodOf(species);
   const leader = () => host.leader?.() || host.avatar();
 
@@ -910,7 +909,7 @@ export function mountPet(host) {
     raf = requestAnimationFrame(tick);
   }
 
-  // 걷기나 뛰기를 마치고 앉는다. 뛰어오르는 동안 아바타가 그 가구를 쓰러 왔으면 바로 뛰어내린다. 걷던 중에 두 번 눌렸으면 이제 아바타를 부른다.
+  // 걷기나 뛰기를 마치고 앉는다. 뛰어오르는 동안 아바타가 그 가구를 쓰러 왔으면 바로 뛰어내린다. 걷던 중에 눌렸으면 이제 아바타를 부른다.
   // 따라오는 중이면 지켜보기(watch)가 다음 걸음을 정하고, 아니면 하는 일을 처음부터 이어 간다
   function settle() {
     walking = false;
@@ -978,7 +977,7 @@ export function mountPet(host) {
     begin();
   }
 
-  // 두 번 누르거나 메뉴에서 "쓰다듬기"를 고르면 쓰다듬는다. 걷던 중이면 들어가던 칸까지 마저 걷고 settle에서 부른다. 나는 동안에는 받지 않는다
+  // 누르거나 메뉴에서 "쓰다듬기"를 고르면 쓰다듬는다. 걷던 중이면 들어가던 칸까지 마저 걷고 settle에서 부른다. 나는 동안에는 받지 않는다
   function pat() {
     if (!cell || waiting || pending || flying) return;
     // 소리는 아바타가 다 걸어온 뒤에 내지만, 사파리가 막지 않게 누른 지금 만들어 둔다(src/sound.js의 prime).
@@ -992,9 +991,10 @@ export function mountPet(host) {
       call();
     }
   }
-  // 한 번 누르기는 가구처럼 아무것도 하지 않는다
-  el.addEventListener('click', () => {
-    if (twice(el)) pat();
+  // 가구처럼 한 번 누르면 쓰다듬는다. 습관처럼 이어 누른 둘째 누르기는 버린다(src/util.js의 dropRepeat)
+  el.addEventListener('click', e => {
+    dropRepeat(e);
+    pat();
   });
 
   // 오른쪽 단추로 누르면 쓰다듬기가 든 메뉴를 띄운다(host.menu가 있는 내 펫만). 나는 동안에는 띄우지 않는다.
@@ -1006,7 +1006,7 @@ export function mountPet(host) {
     });
   }
 
-  // 펫의 메뉴(src/context-menu.js). 줄은 두 번 누를 때 하는 일(쓰다듬기) 하나다
+  // 펫의 메뉴(src/context-menu.js). 줄은 누를 때 하는 일(쓰다듬기) 하나다
   function showMenu(e) {
     menu = openMenu(host.menu, e, [{ label: '쓰다듬기', main: true, run: pat }], `${species.name} 메뉴`);
   }
@@ -1126,7 +1126,7 @@ export function mountPet(host) {
     spot: () => (cell && el.isConnected ? { x: cell.x, y: cell.y } : null),
     // 지금 하는 일('free', 'follow'). 펫 창이 문장으로 쓴다
     mode: () => mode,
-    // 펫 창(src/apps/pet-app.js)의 쓰다듬기 단추. 두 번 누르기와 오른쪽 단추 메뉴의 쓰다듬기와 같다
+    // 펫 창(src/apps/pet-app.js)의 쓰다듬기 단추. 방에서 누르기와 오른쪽 단추 메뉴의 쓰다듬기와 같다
     pat,
     // 아바타가 가구 item을 쓰러 왔다(src/os.js의 useFurniture). 그 가구(책상 위 물건이면 그 책상) 위에 있으면 뛰어내려 비킨다.
     // 뛰어오르던 중이면 다 오른 뒤 바로 내려오고(settle), 그 가구로 걸어가던 중이면 올라가지 않는다. 쓰다듬으러 오던 아바타는 기다리지 않는다

@@ -1,5 +1,5 @@
 // 여러 파일이 같이 쓰는 작은 도구.
-import { DOUBLE_CLICK_MS } from './config.js';
+import { DOUBLE_CLICK_MS, DRAG_THRESHOLD } from './config.js';
 
 export const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -9,7 +9,8 @@ export const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
 export const isField = el => el instanceof HTMLElement && (el.matches('input, textarea, select') || el.isContentEditable);
 
 // 두 번 누르기 판정기. 같은 것(what)을 DOUBLE_CLICK_MS 안에 다시 누르면 true를 돌려준다.
-// 바탕화면 아이콘, 바탕화면의 가구와 문, 창 제목 줄이 같이 쓴다. 한 번 누르기와 헷갈리지 않게 브라우저의 dblclick 대신 클릭 간격을 직접 잰다.
+// 바탕화면 아이콘과 창 제목 줄이 같이 쓴다. 한 번 누르기와 헷갈리지 않게 브라우저의 dblclick 대신 클릭 간격을 직접 잰다.
+// 바탕화면 방의 가구와 현관문, 펫은 한 번 눌러 쓴다(아래 dropRepeat).
 //   const twice = doubleClick();
 //   onclick: () => { if (twice(app.id)) open(app.id); }
 export function doubleClick() {
@@ -25,6 +26,36 @@ export function doubleClick() {
     at = now;
     return false;
   };
+}
+
+// 한 번 눌러 쓰는 것(바탕화면 방의 가구와 현관문, 펫)을 누르면 부른다. 그 바로 뒤에 같은 자리로 이어 온 누르기를 버린다(known-issues 138).
+// 웹 링크도 습관처럼 두 번 누르는 사람이 많다(Baymard 조사에서 40대 이상은 절반이 넘었다). 둘째 누르기를 그대로 두면 켠 스탠드가 바로 꺼지고,
+// 첫 누르기가 연 가까이 보기는 그 자리에 깔린 어두운 바깥이 눌려 닫힌다. 둘째 누르기는 첫 누르기가 그 자리에 띄운 것이 받으므로 받는 것은 따지지 않는다.
+// 뗀 때부터 DOUBLE_CLICK_MS 안에 DRAG_THRESHOLD 안쪽에서 시작한 왼쪽 단추 누르기를 pointerdown부터 click까지 window에서 먼저 받아 버리고,
+// 그 누르기를 뗀 때부터 다시 잰다(세 번 누르기). 사람이 누른 것만 보므로 키보드로 누른 단추와 스크립트가 보낸 click은 그대로 간다.
+//   el.addEventListener('click', e => { dropRepeat(e); use(); });
+let repeat = null;  // 방금 한 번 눌러 쓴 자리와 뗀 때 { x, y, t }
+let eating = false; // 버리는 누르기가 이어지는 중
+let hooked = false;
+function eatRepeat(e) {
+  if (e.type === 'pointerdown' && e.isTrusted) {
+    const r = repeat;
+    eating = !!r && e.button === 0 && e.timeStamp - r.t < DOUBLE_CLICK_MS && Math.hypot(e.clientX - r.x, e.clientY - r.y) < DRAG_THRESHOLD;
+    repeat = eating ? r : null;
+  }
+  if (!eating) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  if (e.type !== 'pointerup' && e.type !== 'pointercancel') return;
+  if (repeat) repeat.t = e.timeStamp;
+  setTimeout(() => { eating = false; }); // 뗀 뒤에 이어 오는 click과 dblclick까지 버리고 그친다
+}
+export function dropRepeat(e) {
+  if (!e.isTrusted) return;
+  repeat = { x: e.clientX, y: e.clientY, t: e.timeStamp };
+  if (hooked) return;
+  hooked = true;
+  for (const type of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'pointercancel', 'click', 'dblclick']) window.addEventListener(type, eatRepeat, true);
 }
 
 // 낱말 끝 글자에 받침이 있는지(조사 고르기: 옷장이네, 소파네). 한글이 아니면 없는 것으로 본다.

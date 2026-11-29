@@ -5,7 +5,7 @@
 // 창 층(z-index 20)보다 아래에 깔아서 라디오의 음악 창처럼 옆에 띄우는 OS 창은 그 위에 뜬다.
 // 열려 있는 동안 아바타는 키를 받지 않는다(os.js의 active). 바탕화면을 떠나거나 공간을 옮기면 os.js가 바로 닫는다(close(true)).
 //
-// 가구를 두 번 눌러 열면 판이 그 가구 자리에서 커지며 화면 가운데로 다가오고(0.4초), 닫으면 그 자리로 줄어 돌아간다(0.2초).
+// 가구를 눌러 열면 판이 그 가구 자리에서 커지며 화면 가운데로 다가오고(0.4초), 닫으면 그 자리로 줄어 돌아간다(0.2초).
 // 눌린 것이 그대로 커져 새 화면이 되는 머티리얼 디자인의 컨테이너 변형과, 포인트 앤 클릭 게임이 물건을 확대할 때 작은 그림에서
 // 큰 화면으로 넘겨주는 방식을 따랐다. 처음 0.15초는 방의 가구 그림이 판과 같은 길로 커지다 사라지고, 열려 있는 동안 방의 그 가구는 숨긴다.
 // 시간과 곡선은 머티리얼 3의 강조 곡선이다. 열기는 화면 안에서 시작해 화면 안에서 끝나는 움직임의 곡선(천천히 출발해 빨라졌다가 길게 멈춘다)이고,
@@ -26,7 +26,7 @@ const DIM = '#0d0b14b3'; // style.css의 .closeup 바탕과 같은 색
 
 export function openCloseup(os, { key, title, className = '', closeLabel = '닫기', closeTip = '바깥을 누르면 닫힙니다.', lift = false, build }) {
   os.closeup?.close(true);
-  // 가구를 두 번 눌러 열었으면 그 가구의 상자(os.js의 useFurniture가 열기 직전에 넣는다)
+  // 가구를 눌러 열었으면 그 가구의 상자(os.js의 useFurniture가 열기 직전에 넣는다)
   const from = os.closeupFrom?.isConnected ? os.closeupFrom : null;
   os.closeupFrom = null;
   const zoom = !!from && !reduceMotion;
@@ -125,7 +125,7 @@ export function openCloseup(os, { key, title, className = '', closeLabel = '닫�
   window.addEventListener('keydown', onKey);
   os.wm.blur(); // 창을 앞에 두지 않아야 키가 이 화면으로 온다
   // 떠 있던 알림은 걷는다. 알림은 화면 아래 가운데에 떠서 이 화면의 아래쪽 단추 줄을 가린다. 손님으로 들어온 직후의
-  // "가구를 두 번 눌러 사용해 보세요"(6초)가 바로 그 가구 화면을 가렸다. 이 화면 안에서 띄우는 알림(지우지 못했습니다 등)은 그 뒤에 뜬다
+  // "가구를 눌러 사용해 보세요"(6초)가 바로 그 가구 화면을 가렸다. 이 화면 안에서 띄우는 알림(지우지 못했습니다 등)은 그 뒤에 뜬다
   os.hideToast();
   os.closeup = cu;
   os.stage.querySelector('#desktop').append(el);

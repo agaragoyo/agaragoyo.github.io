@@ -16,7 +16,7 @@ export const STAGE_H = ROOM_H + SHELF_H;
 export const DRAG_THRESHOLD = 5;     // 이만큼(px) 움직여야 클릭이 아니라 드래그로 본다
 export const DESK_W = STAGE_W;       // 바탕화면(창이 움직이는 곳) 크기. 아래 40px은 작업 표시줄이다
 export const DESK_H = STAGE_H - 40;
-export const DOUBLE_CLICK_MS = 400;  // 이 시간 안에 두 번 누르면 더블클릭(예전 볼록 화면이 dblclick을 넘기지 못해 직접 재게 만들었다)
+export const DOUBLE_CLICK_MS = 400;  // 이 시간 안에 두 번 누르면 더블클릭(예전 볼록 화면이 dblclick을 넘기지 못해 직접 재게 만들었다). 한 번 눌러 쓰는 방의 가구와 현관문, 펫은 이 시간 안에 이어 누른 것을 버린다(util.js의 dropRepeat)
 export const SAVER_MS = 120000;      // 바탕화면을 이만큼(2분) 그냥 두면 화면 보호기가 돈다(src/screensaver.js)
 export const SAVER_FAST_MS = 20000;  // 실험실의 '화면 보호기 빨리 보기'를 켜면 SAVER_MS 대신 쓴다(src/labs.js)
 // 실험실의 '심심할 때 혼잣말'(src/idle-talk.js). 바탕화면을 first(30초) 동안 그냥 두면 아바타가 가구로 가서 혼잣말을 하고,
@@ -61,7 +61,7 @@ export const PERCH = {
 // 집 안의 공간들. 지금은 내 방 하나이고, kind 'indoor'는 벽과 바닥이 있는 방이다.
 // 새 공간을 넣으려면 여기에 한 줄, 가구 목록의 scene 에 그 id를 쓴다. 바탕화면은 첫 공간(내 방)에서 시작한다.
 // door: 방의 현관문. 벽 wall('L'|'R')의 칸 x부터 w칸, 바닥에서 h줄 높이다.
-//       가구가 아니라 방 그림의 일부라 늘 있다. 두 번 누르면 아바타가 걸어간 뒤 이웃집 목록 창이 뜬다(src/neighbors.js의 openNeighbors).
+//       가구가 아니라 방 그림의 일부라 늘 있다. 누르면 아바타가 걸어간 뒤 이웃집 목록 창이 뜬다(src/neighbors.js의 openNeighbors).
 //       방 꾸미기에서는 이 자리에 벽 가구를 걸 수 없다(예전에 걸어 둔 가구는 그대로 둔다, src/rules.js의 coversDoor).
 export const SCENES = [
   { id: 'room', name: '내 방', kind: 'indoor', door: { wall: 'L', x: 9, w: 2, h: 4 } },
