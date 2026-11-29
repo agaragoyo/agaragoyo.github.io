@@ -218,7 +218,7 @@ export function openShareApp(os, app) {
         const handle = myHandle() || '';
         handleInput.readOnly = !!handle;
         if (handle) {
-          handleTip.replaceChildren('친구는 방의 현관문을 두 번 눌러 ', nw('이 아이디로 찾아옵니다.'));
+          handleTip.replaceChildren('친구는 방의 현관문을 눌러 ', nw('이 아이디로 찾아옵니다.'));
           handleInput.value = handle;
           handleRow.replaceChildren(handleInput, button('아이디 지우기', askDrop));
         } else {

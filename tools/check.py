@@ -304,7 +304,7 @@ def check_furniture(app_ids):
 
 
 # ---------- 가구의 혼잣말(say) ----------
-# 기믹이 없는 가구를 두 번 누르면 아바타가 data/furniture.js 의 say 를 말풍선으로 말한다(src/furniture-line.js 의 furnitureLine).
+# 기믹이 없는 가구를 누르면 아바타가 data/furniture.js 의 say 를 말풍선으로 말한다(src/furniture-line.js 의 furnitureLine).
 # 말풍선(style.css 의 .room-avatar-say)의 안쪽 폭은 212px(max-width 240px에서 안쪽 여백 24px와 테두리 4px를 뺀 값)이고,
 # 글꼴(갈무리11)에서 한글 한 자는 16px, 공백은 8px다. 한글만 13자(208px)가 한 줄의 끝이라, 공백과 문장부호도 한 자로 세어 13자까지 허용한다(2026-11-15에 실제 폭을 쟀다).
 SAY_MAX = 13
@@ -321,7 +321,7 @@ def check_furniture_say():
             continue
         if not say:
             if not f.get('gimmick'):
-                err(where, f"기믹이 없는 가구는 두 번 눌렀을 때 아바타가 하는 혼잣말 say 가 있어야 한다(반말 한 줄, {SAY_MAX}자 이하). 없으면 이름만 되풀이한다")
+                err(where, f"기믹이 없는 가구는 눌렀을 때 아바타가 하는 혼잣말 say 가 있어야 한다(반말 한 줄, {SAY_MAX}자 이하). 없으면 이름만 되풀이한다")
             continue
         text = say.replace('{시각}', SAY_CLOCK)
         if len(text) > SAY_MAX:
@@ -338,7 +338,7 @@ def check_furniture_say():
 
 
 # ---------- 분신사바의 혼잣말 ----------
-# 말풍선에 분신사바를 말하면 켜지는 공포 모드(src/horror.js)에서는 가구를 두 번 누르면 아바타가 LINES 의 줄을 말한다.
+# 말풍선에 분신사바를 말하면 켜지는 공포 모드(src/horror.js)에서는 가구를 누르면 아바타가 LINES 의 줄을 말한다.
 # 가구 혼잣말과 같은 말풍선이라 같은 13자까지이고, 키는 data/furniture.js 의 가구 id 여야 한다(틀린 id면 그 가구는 줄 없이 OTHER 만 말한다).
 # 줄이 없는 가구는 OTHER 를 말하므로 새 가구에 줄을 꼭 더하지 않아도 된다.
 # 시간이 지나면 빈칸에서 뜨는 말풍선(HERE, BEHIND)과 아바타의 대꾸(HEARD)도 같은 말풍선이라 같이 본다.

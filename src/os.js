@@ -60,7 +60,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     home: null,
     realHome: null, // 튜토리얼 연습 중이면 저장된 진짜 집. 그동안 os.home은 빈 연습 방이다
     closeup: null, // 가구를 가까이 보는 화면(src/closeup.js)이 열려 있으면 그 화면
-    closeupFrom: null, // 가구를 두 번 눌러 가까이 보기를 여는 동안만 그 가구의 상자. 판이 그 자리에서 커지며 다가온다(src/closeup.js)
+    closeupFrom: null, // 가구를 눌러 가까이 보기를 여는 동안만 그 가구의 상자. 판이 그 자리에서 커지며 다가온다(src/closeup.js)
     noteDraft: null, // 미니게임의 쪽지 단추로 코르크 보드를 여는 동안만 쪽지 칸에 넣어 둘 글(os.openNoteDraft, F34)
     mode: null,
     hasOwnHome: false, // 이 컴퓨터에 저장된 내 집이 있는지. 손님 바탕화면에서 나도 만들기와 내 컴퓨터로 가운데 무엇을 보일지 정한다
@@ -400,7 +400,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     greetGuest();
     // 친구 집도 바탕화면에서 시작한다. 친구 방이 배경이 되고, 손님은 내 아바타로 걸으며 가구를 써 본다.
     if (os.mode === 'visit') {
-      toast(`${os.home.owner}의 집에 놀러 왔습니다. 바닥을 눌러 걷고, 가구를 두 번 눌러 사용해 보세요.`, 6000);
+      toast(`${os.home.owner}의 집에 놀러 왔습니다. 바닥을 눌러 걷고, 가구를 눌러 사용해 보세요.`, 6000);
     } else if (!walkTipShown && !os.tutorial.active) { // 튜토리얼을 하는 동안에는 걷는 법을 튜토리얼 끝에서 알려 준다
       walkTipShown = true;
       toast('방 바닥을 누르거나 방향키로 걷고, Enter로 말할 수 있습니다.', 5000);
@@ -552,7 +552,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 튜토리얼 연습 방을 걷는 동안에는 그림에 담는 집(저장된 집)과 가구가 달라서 들어갈 때 서는 칸을 쓴다.
   os.avatarSpot = scene => (!os.realHome && scene.id === os.place && walker?.spot()) || doorstep(scene) || null;
 
-  // 방의 현관문을 두 번 눌렀을 때. 아바타가 문 앞까지 걸어간 뒤 이웃집 목록 창을 띄우고, 그 창에서 갈 집을 고른다(src/neighbors.js).
+  // 방의 현관문을 눌렀을 때. 아바타가 문 앞까지 걸어간 뒤 이웃집 목록 창을 띄우고, 그 창에서 갈 집을 고른다(src/neighbors.js).
   // 지금 바탕화면에 있는 집은 목록에 넣지 않는다.
   os.useDoor = door => {
     const list = () => openNeighbors(os);
@@ -590,7 +590,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
 
   // ---------- 오른쪽 단추 메뉴 ----------
   // 화면 안에서는 브라우저의 메뉴 대신 그 자리의 메뉴(src/context-menu.js)를 띄운다. 윈도우 XP의 바로 가기 메뉴처럼 자리마다
-  // 이 사이트에 이미 있는 일 가운데 그 자리에서 할 수 있는 것만 담고, 맨 위의 굵은 줄은 그 자리를 두 번 누를 때 하는 일이다.
+  // 이 사이트에 이미 있는 일 가운데 그 자리에서 할 수 있는 것만 담고, 맨 위의 굵은 줄은 그 자리를 누를 때(아이콘은 두 번 누를 때) 하는 일이다.
   // 친구 집의 손님에게는 손님이 할 수 있는 줄만 보인다(방 꾸미기는 os.canSee가 가린다).
   // 메뉴가 없는 자리(창 안, 작업 표시줄의 빈 곳과 시작 단추, 시작 메뉴, 로그인 화면)에서는 아무것도 띄우지 않는다. 윈도우도 대화 상자의 빈 곳처럼
   // 할 일이 없는 자리에서는 메뉴를 띄우지 않았다.
@@ -634,7 +634,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       const door = SCENES.find(s => s.id === os.place)?.door;
       return door ? { label: '현관문 메뉴', lines: [{ label: '이웃집 놀러 가기', main: true, run: () => os.useDoor(door) }] } : null;
     }
-    // 방의 가구는 두 번 누를 때처럼 아바타가 가서 쓴다. 불빛 가구는 쓰면 무슨 일이 생기는지 시작 메뉴와 같은 말로 적는다
+    // 방의 가구는 누를 때처럼 아바타가 가서 쓴다. 불빛 가구는 쓰면 무슨 일이 생기는지 시작 메뉴와 같은 말로 적는다
     const furn = t.closest('.item.static');
     const item = furn && staticItem(furn);
     if (item) {
@@ -768,7 +768,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     if (app.href) return openLinkApp(os, app);
   };
 
-  // 바탕화면에서 가구를 두 번 눌렀을 때. 아바타가 그 옆으로 걸어간 뒤 기믹을 쓴다(심즈처럼 캐릭터가 가서 쓴다).
+  // 바탕화면에서 가구를 눌렀을 때. 아바타가 그 옆으로 걸어간 뒤 기믹을 쓴다(심즈처럼 캐릭터가 가서 쓴다).
   // 그 가구 위에 고양이가 올라가 있으면 아바타가 다 왔을 때 뛰어내려 비킨다(src/pet.js의 vacate).
   // from은 그 가구의 상자다. 가까이 보기를 열면 판이 그 자리에서 커지며 다가온다(src/closeup.js가 여는 동안에만 읽는다)
   // 쓰는 순간에 그 가구의 소리(data/furniture.js의 sound)를 낸다. 소리는 걸어간 뒤에 나지만, 사파리가 막지 않게 누른 지금 만들어 둔다(known-issues 101).
@@ -881,7 +881,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   createIdleTalk({
     avatar: () => walker,
     items: () => (os.home?.scenes[os.place] || []).filter(item => BY_ID[item.id]),
-    line: item => (horror.on() ? horror.line(item) : furnitureLine(BY_ID[item.id])), // 공포 모드에서는 가구를 두 번 누를 때와 같은 공포 모드의 줄
+    line: item => (horror.on() ? horror.line(item) : furnitureLine(BY_ID[item.id])), // 공포 모드에서는 가구를 누를 때와 같은 공포 모드의 줄
     canRun: () => !!os.mode && !el.desktop.hidden && !os.closeup && !os.tutorial?.active && !os.realHome && !os.saver.showing()
       && !walker?.typing() && document.visibilityState === 'visible' && !os.wm.get('room') && os.wm.all().every(w => w.minimized),
   });

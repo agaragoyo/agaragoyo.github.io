@@ -328,7 +328,7 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
     };
   }
 
-  // 가구 옆까지 걸어가 가구 쪽을 본 뒤 then을 부른다(바탕화면에서 가구를 두 번 눌렀을 때).
+  // 가구 옆까지 걸어가 가구 쪽을 본 뒤 then을 부른다(바탕화면에서 가구를 눌렀을 때).
   function approach(item, then) {
     const { goal, face } = besideOf(item);
     go(goal, face, then);
@@ -686,7 +686,7 @@ function ownerCell(items, arrivals) {
 // 친구 집을 구경할 때 방에 서 있는 주인 아바타. 걷지 않고 한 칸(ownerCell)에 서서
 // 머리 위에 주인 이름표를 달고, 손님이 방에 들어오면 주인이 적어 둔 인사말(적지 않았으면 GREET_DEFAULT)을 말풍선으로 한 번 말한다.
 // 손님 아바타는 주인이 선 칸을 돌아서 가고(돌아갈 길이 없을 때만 지나간다, mountAvatar의 host.others), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
-// 누르기는 받지 않는다. 한 자리에 계속 서 있어서, 받으면 뒤에 가려진 가구를 두 번 눌러 쓸 수 없다.
+// 누르기는 받지 않는다. 한 자리에 계속 서 있어서, 받으면 뒤에 가려진 가구를 눌러 쓸 수 없다.
 // host: { layer, items() }(mountAvatar와 같다). name: 이름표에 쓸 주인 이름
 export function mountOwner(host, name, avatarId = 'basic') {
   const el = avatarEl(avatarId);
