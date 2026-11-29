@@ -26,6 +26,7 @@ const HEAD_TOP = 16;  // 그림 상자 위 끝에서 머리 꼭대기(모자 단
 const TAG_H = 18;     // 주인 아바타의 이름표 높이(style.css의 .room-owner-name). 말풍선은 이름표 위에 띄운다
 const TAG_DROP = HEAD_TOP - 1; // 이름표 아래 끝이 그림 상자 위 끝보다 내려오는 만큼. 머리 꼭대기 1px 위에 닿는다
 const GREET_MS = 600; // 손님이 방에 들어온 뒤 주인 아바타가 인사말을 하기까지 기다리는 시간
+export const GREET_DEFAULT = '어서 와!'; // 주인이 인사말을 적지 않은 집에서 주인 아바타가 하는 인사(AGENTS.md의 "말투" 표). 공유하기 창도 이 글을 보인다
 const CUE_GAP = 8;    // 말하기 표시(16×16px 말풍선 그림)의 아래 끝과 머리 꼭대기 사이
 const SAY_GAP = 13;   // 말풍선 꼬리 끝과 머리 꼭대기 사이
 
@@ -683,7 +684,7 @@ function ownerCell(items, arrivals) {
 }
 
 // 친구 집을 구경할 때 방에 서 있는 주인 아바타. 걷지 않고 한 칸(ownerCell)에 서서
-// 머리 위에 주인 이름표를 달고, 손님이 방에 들어오면 주인이 적어 둔 인사말을 말풍선으로 한 번 말한다.
+// 머리 위에 주인 이름표를 달고, 손님이 방에 들어오면 주인이 적어 둔 인사말(적지 않았으면 GREET_DEFAULT)을 말풍선으로 한 번 말한다.
 // 손님 아바타는 주인이 선 칸을 돌아서 가고(돌아갈 길이 없을 때만 지나간다, mountAvatar의 host.others), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
 // 누르기는 받지 않는다. 한 자리에 계속 서 있어서, 받으면 뒤에 가려진 가구를 두 번 눌러 쓸 수 없다.
 // host: { layer, items() }(mountAvatar와 같다). name: 이름표에 쓸 주인 이름
@@ -747,10 +748,10 @@ export function mountOwner(host, name, avatarId = 'basic') {
       el.style.zIndex = mine;
       return z;
     },
-    // 손님이 방에 들어왔을 때 부른다. 잠깐 뒤에 손님(칸 guest) 쪽을 보고 인사말 text를 한 번 말한다. 인사말이 비었으면 말하지 않는다
+    // 손님이 방에 들어왔을 때 부른다. 잠깐 뒤에 손님(칸 guest) 쪽을 보고 인사말 text를 한 번 말한다. 인사말이 비었으면 GREET_DEFAULT를 말한다
     greet(text, guest) {
-      const t = (text || '').trim();
-      if (!cell || !t) return;
+      if (!cell) return;
+      const t = (text || '').trim() || GREET_DEFAULT;
       clearTimeout(greetTimer);
       greetTimer = setTimeout(() => {
         // 얼굴이 보이게 앞모습 두 방향(왼쪽 아래, 오른쪽 아래) 가운데 손님이 화면에서 있는 쪽을 본다
