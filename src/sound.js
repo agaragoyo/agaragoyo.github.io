@@ -21,7 +21,8 @@ const EFFECTS = {
   // vol은 귀가 느끼는 크기(K 가중 400ms 창의 가장 큰 값)가 -26 LUFS 안팎(펫 소리와 문 소리 사이)에 오게 정했다
   'use-book': { files: ['use-book.mp3'], vol: 0.62 },
   'use-camera': { files: ['use-camera.mp3'], vol: 0.52 },
-  'use-electronic': { files: ['use-electronic.mp3'], vol: 0.38 },
+  // 전자 제품 소리는 레이저를 쏘는 게임 효과음처럼 들려서 다른 쓰는 소리보다 6dB 작게 둔다(-32 LUFS). 다른 소리로 바꿀지는 팀에서 정한다
+  'use-electronic': { files: ['use-electronic.mp3'], vol: 0.19 },
   'use-console': { files: ['use-console.mp3'], vol: 0.37 },
   'use-window': { files: ['use-window.mp3'], vol: 0.68 },
   // 내 방의 펫을 쓰다듬을 때(src/pet.js의 love). 종류마다 data/pets.js의 sound로 고른다. 파일은 최고점을 -3dB로 맞췄고,
