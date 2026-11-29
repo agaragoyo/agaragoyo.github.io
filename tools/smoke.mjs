@@ -7,7 +7,7 @@
 // 서버와 크롬을 띄우는 부분은 tools/headless.mjs에 있고 tools/night-contrast.mjs와 같이 쓴다.
 //
 // 하는 일: 화면 없는 크롬으로 전원, 새 사용자 만들기(사진 고르기, 그림 파일 찾아보기), 튜토리얼 건너뛰기를 지나고, 가구와 담아 둔 것이 있는 점검용 집(tools/headless.mjs의 TEST_HOME)을
-// 내 집으로 심어 다시 들어간다. 그 뒤 아이콘과 창 제목 줄과 가구의 두 번 누르기, 아바타의 키, 현관문, 자리마다의 오른쪽 단추 메뉴(손님 화면 포함), 기본 앱 창, 시작 메뉴의 사진 바꾸기(내 그림)와 이름 바꾸기,
+// 내 집으로 심어 다시 들어간다. 그 뒤 아이콘과 창 제목 줄과 가구의 두 번 누르기, 아바타의 키, 현관문, 자리마다의 오른쪽 단추 메뉴(손님 화면 포함), 기본 앱 창, 시작 메뉴의 사진 바꾸기(내 그림)와 이름 바꾸기와 인사말 바꾸기,
 // 미니게임 창(친구 집의 주인 기록과 겨루기와 쪽지 단추 포함), 창이 뒤로 갈 때 소리 끄기, 말풍선 암호 분신사바의 공포 모드와 스탠드로 풀기, 말풍선 암호 999999999로 부르는 비둘기 떼(현관문과 창문, 서로 띄워 앉기, 차례로 우는 구구, 다가가면 모두 날아가기, 움직임 줄이기),
 // 내 방의 펫(펫 창의 상태와 성격 한 줄, 종류와 색 고르기, 쓰다듬기와 그때 부르는 종류마다의 소리 파일, 종류마다의 움직임(따라다니는 강아지와 병아리, 걷는 칸 수), 병아리가 닭으로 자라기, 오른쪽 단추 메뉴),
 // 가구 가까이 보기(TV의 소문 띠, 시험지의 문제 내기와 손님의 채점 포함), 방 꾸미기의 끌기와 돌리기와 눌러서 집고 놓기, 연습 방에서 튜토리얼을 첫 단계부터 끝까지 하기(말하기 단계를 아바타 누르기와 Enter로 열어 보고, 그때 말한 암호가 숨은 기능을 열지 않는지 포함),
@@ -1022,8 +1022,35 @@ function pickOther(scope, avoid = null) {
 const shownPic = sel => document.querySelector(`${sel} .user-pic`)?.dataset.pic ?? null;
 const clickOnce = sel => { const el = document.querySelector(sel); if (!el) return false; el.dispatchEvent(new MouseEvent('click', { bubbles: true })); return true; };
 const clickText = (sel, text) => { const el = [...document.querySelectorAll(sel)].find(b => b.textContent.includes(text)); if (!el) return false; el.click(); return true; };
+// 인사말 바꾸기 창(src/user-greeting.js): 창 안의 칸과 단추의 수, 칸의 글자 수 한도, 안내가 한 줄인지, 스크롤 없이 다 보이는지, 칸의 글과 빈 칸 자리 글. 창이 없으면 null
+function greetingWindow() {
+  const w = [...document.querySelectorAll('#windows .win')].find(x => x.querySelector('.win-title')?.textContent === '인사말 바꾸기');
+  if (!w) return null;
+  const body = w.querySelector('.win-body');
+  const help = body.querySelector('p');
+  const input = body.querySelector('input');
+  return {
+    controls: body.querySelectorAll('input, textarea, select, button').length, max: input?.maxLength, help: help?.textContent,
+    oneLine: !!help && help.offsetHeight < 2 * parseFloat(getComputedStyle(help).lineHeight), fits: body.scrollHeight <= body.clientHeight,
+    value: input?.value, placeholder: input?.placeholder,
+  };
+}
+// 제목이 title인 창의 인사말 칸에 친 것처럼 v를 넣는다. 칸의 글과 저장된 인사말도 읽는다
+function typeGreeting(title, v) {
+  const w = [...document.querySelectorAll('#windows .win')].find(x => x.querySelector('.win-title')?.textContent === title);
+  const input = w?.querySelector('input[aria-label="인사말"]');
+  if (!input) return false;
+  input.value = v;
+  input.dispatchEvent(new Event('input', { bubbles: true }));
+  return true;
+}
+function greetingValue(title) {
+  const w = [...document.querySelectorAll('#windows .win')].find(x => x.querySelector('.win-title')?.textContent === title);
+  return w?.querySelector('input[aria-label="인사말"]')?.value ?? null;
+}
+const savedGreeting = () => JSON.parse(localStorage.getItem('agarago.home.v3') || 'null')?.greeting ?? null;
 // 이름 바꾸기 창(src/user-name.js)의 입력 칸에 v를 넣고 이름 바꾸기를 누른다. 입력 칸은 순서 대신 종류로 찾는다(known-issues 72)
-const nameSubmit = v => { const f = document.querySelector('#windows .name-app form'); if (!f) return false; f.querySelector('input[type="text"]').value = v; f.requestSubmit(); return true; };
+const nameSubmit =v => { const f = document.querySelector('#windows .name-app form'); if (!f) return false; f.querySelector('input[type="text"]').value = v; f.requestSubmit(); return true; };
 // 저장된 내 집의 주인 이름(src/login.js의 로그인 화면과 os.saveHome이 쓰는 값)
 const savedOwner = () => JSON.parse(localStorage.getItem('agarago.home.v3') || 'null')?.owner ?? null;
 // 최근에 놀러 간 집의 기억(agarago.recent, src/neighbors.js의 recentVisits). recentAt(i): i번째 집이나 null, recentIds(): 방 번호들
@@ -1434,10 +1461,14 @@ async function walk(page, base) {
 
     // --- 앉아 있는 동안 거절됨 ---
     await enterWith({ sent: base });
+    await page.run(clickOnce, '.start-btn');
+    await page.run(clickText, '#start-menu .start-item', '인사말 바꾸기'); // 예전 방을 보는 창은 서버의 방으로 바꿀 때 닫는다
+    await until(page, () => !!document.querySelector('#windows input[aria-label="인사말"]'), 3000);
     await page.run((id, code) => window.__otherEdits(id, code), SYNC_ID, theirsCode);
     await page.run(setSettings, { pet: 'cat/gray', petPats: 2 });
     check('앉아 있는 동안 서버만 바뀌었으면 방을 다시 그리고 알린다', await until(page, () => document.getElementById('toast').textContent === '다른 브라우저에서 고친 방으로 바꿨습니다.', 9000)
       && ids(await page.run(savedHome)) === ids(THEIRS) && await page.run(() => !document.querySelector('#wallpaper .furn[data-id="tv"]') && !!document.querySelector('#wallpaper .furn[data-id="console"]')), JSON.stringify([await page.run(toastText), await page.run(() => document.querySelectorAll('#wallpaper .furn').length)]));
+    check('앉아 있는 동안 서버의 방으로 바꾸면 예전 방을 보던 인사말 바꾸기 창을 닫는다', await page.run(() => !document.querySelector('#windows input[aria-label="인사말"]')));
     check('앉아 있는 동안 서버의 방으로 바꿔도 고른 펫은 남고 서버에 올라간다', await until(page, async () => {
       const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
       return decodeHome(window.__cloudSent.at(-1) || '')?.pet?.id === 'cat/gray' && decodeHome(window.__cloudSent.at(-1)).scenes.room.length === 8;
@@ -1825,7 +1856,7 @@ async function walk(page, base) {
     check('내 사용자 아래에 다른 아이디로 로그인, 새 사용자 만들기, 이 컴퓨터 초기화가 있다', (await links()) === '다른 아이디로 로그인,새 사용자 만들기,이 컴퓨터 초기화', await links());
     await enterOwn();
     await page.run(clickOnce, '.start-btn');
-    check('시작 메뉴의 이름 바꾸기와 로그아웃 사이에 아이디와 비밀번호가 있다', await page.run(() => [...document.querySelectorAll('#start-menu .start-item')].map(b => b.textContent).join().includes('이름 바꾸기,아이디와 비밀번호,로그아웃')));
+    check('시작 메뉴의 이름 바꾸기와 로그아웃 사이에 인사말 바꾸기와 아이디와 비밀번호가 있다', await page.run(() => [...document.querySelectorAll('#start-menu .start-item')].map(b => b.textContent).join().includes('이름 바꾸기,인사말 바꾸기,아이디와 비밀번호,로그아웃')));
     await page.run(clickOnce, '.start-btn');
     check('아이디와 비밀번호를 누르면 창이 뜬다', await openAccount());
     const made = await page.run(accountWindow);
@@ -3162,6 +3193,19 @@ async function walk(page, base) {
       await until(page, () => !!document.querySelector('#windows .name-app'), 3000);
       await page.run(nameSubmit, '점검');
       await until(page, () => !document.querySelector('#windows .name-app'), 3000);
+      // 인사말 바꾸기 창에서 고친 인사말도 3초 뒤 서버의 방에 담긴다(src/user-greeting.js). 끝에 비워서 올리고 창을 닫는다
+      const sentGreeting = want => until(page, async greeting => {
+        const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
+        return decodeHome(window.__cloudSent.at(-1) || '')?.greeting === greeting;
+      }, 6000, want);
+      await page.run(clickOnce, '.start-btn');
+      await page.run(clickText, '#start-menu .start-item', '인사말 바꾸기');
+      await until(page, title => [...document.querySelectorAll('#windows .win-title')].some(t => t.textContent === title), 3000, '인사말 바꾸기');
+      await page.run(typeGreeting, '인사말 바꾸기', '서버 인사');
+      check('링크를 만든 방은 인사말 바꾸기 창에서 인사말을 고치면 3초 뒤 서버의 방에도 담긴다', await sentGreeting('서버 인사'));
+      await page.run(typeGreeting, '인사말 바꾸기', '');
+      await sentGreeting('');
+      await page.run(() => { for (const w of document.querySelectorAll('#windows .win')) if (w.querySelector('.win-title')?.textContent === '인사말 바꾸기') w.querySelector('.win-close').click(); });
       // 게임 기록(F34): 링크를 만든 방은 미니게임에서 최고 기록을 새로 세우면 3초 뒤 서버의 방에도 그 기록이 담긴다(src/os.js의 recordChanged)
       const sentBeforeBest = await page.run(() => window.__cloudSent.length);
       await page.run(() => { localStorage.setItem('tidy-up.best', '0'); localStorage.setItem('tidy-up.tutored', 'true'); });
@@ -3326,10 +3370,10 @@ async function walk(page, base) {
   check('취소를 누르면 창이 닫히고 이름은 그대로다', (await page.run(() => !document.querySelector('#windows .name-app'))) && (await page.run(savedOwner)) === '점검');
   // 시작 메뉴의 로그아웃 바로 위에 글자로 된 "이름 바꾸기" 줄이 있다. 맨 위의 이름은 그냥 글자처럼 보여 찾기 어려웠다(known-issues 80)
   await page.run(clickOnce, '.start-btn');
-  check('시작 메뉴의 로그아웃 위에 이름 바꾸기와 아이디와 비밀번호 줄이 있다', await page.run(() => {
+  check('시작 메뉴의 로그아웃 위에 이름 바꾸기, 인사말 바꾸기, 아이디와 비밀번호 줄이 있다', await page.run(() => {
     const items = [...document.querySelectorAll('#start-menu .start-item')].map(b => b.textContent);
     const i = items.findIndex(t => t.includes('이름 바꾸기'));
-    return i >= 0 && items[i + 1] === '아이디와 비밀번호' && !!items[i + 2]?.includes('로그아웃');
+    return i >= 0 && items[i + 1] === '인사말 바꾸기' && items[i + 2] === '아이디와 비밀번호' && !!items[i + 3]?.includes('로그아웃');
   }));
   await page.run(clickText, '#start-menu .start-item', '이름 바꾸기');
   check('시작 메뉴의 이름 바꾸기 줄을 누르면 시작 메뉴가 닫히고 이름 바꾸기 창이 열린다', await until(page, () => document.getElementById('start-menu').hidden && !!document.querySelector('#windows .name-app'), 3000));
@@ -3359,6 +3403,42 @@ async function walk(page, base) {
   await until(page, () => !document.querySelector('#windows .name-app'), 3000);
   await page.run(p => localStorage.setItem('agarago.picture', JSON.stringify(p)), nextPic); // 뒤의 손님 점검이 내 사진(nextPic)과 다른 사진을 친구 사진으로 고른다
   check('이름을 다시 바꾸면 처음 이름으로 돌아간다', (await page.run(savedOwner)) === '점검');
+
+  // ---------- 인사말 바꾸기 ----------
+  // 시작 메뉴의 이름 바꾸기 아래 줄이 인사말 칸 하나와 안내 한 줄만 있는 창을 연다(src/user-greeting.js, F8, F20). 칸은 치는 대로 저장하고
+  // 공유하기 창의 칸과 서로 따라 바뀌며, 이름을 바꾸면 빈 칸 자리 글도 따라 바뀐다. 끝에 인사말을 지운다
+  await page.run(clickOnce, '.start-btn');
+  await page.run(clickText, '#start-menu .start-item', '인사말 바꾸기');
+  check('시작 메뉴의 인사말 바꾸기 줄을 누르면 시작 메뉴가 닫히고 칸에 초점이 간 인사말 바꾸기 창이 열린다', await until(page, () => document.getElementById('start-menu').hidden
+    && document.activeElement?.matches('#windows input[aria-label="인사말"]'), 3000));
+  await sleep(200);
+  await probe('인사말 바꾸기 창');
+  const greetWin = await page.run(greetingWindow);
+  check('인사말 바꾸기 창은 빈 칸 하나와 한 줄로 보이는 안내만 있고 스크롤 없이 다 보인다', greetWin?.controls === 1 && greetWin.oneLine && greetWin.fits && greetWin.max === 30
+    && greetWin.value === '' && greetWin.placeholder === '점검의 컴퓨터', JSON.stringify(greetWin));
+  await page.run(typeGreeting, '인사말 바꾸기', '  반가워, 놀러 와  ');
+  check('인사말 바꾸기 창에 치면 앞뒤 공백을 지운 인사말이 집에 저장된다', (await page.run(savedGreeting)) === '반가워, 놀러 와', String(await page.run(savedGreeting)));
+  await openIcon('share');
+  await until(page, () => document.querySelectorAll('#windows input[aria-label="인사말"]').length === 2, 3000);
+  check('공유하기 창의 인사말 칸은 인사말 바꾸기 창에서 친 인사말을 보인다', (await page.run(greetingValue, '공유하기')) === '반가워, 놀러 와', String(await page.run(greetingValue, '공유하기')));
+  await page.run(typeGreeting, '공유하기', '밥은 먹었어?');
+  check('공유하기 창에서 인사말을 고치면 인사말 바꾸기 창의 칸도 따라 바뀌고 저장된다', (await page.run(greetingValue, '인사말 바꾸기')) === '밥은 먹었어?'
+    && (await page.run(savedGreeting)) === '밥은 먹었어?', String(await page.run(greetingValue, '인사말 바꾸기')));
+  await page.run(clickOnce, '.start-btn');
+  await page.run(clickOnce, '#start-menu .start-name');
+  await until(page, () => !!document.querySelector('#windows .name-app'), 3000);
+  await page.run(nameSubmit, '새 이름');
+  check('인사말 바꾸기 창을 연 채 이름을 바꾸면 빈 칸 자리 글도 새 이름이다', await until(page, () => !document.querySelector('#windows .name-app'), 3000)
+    && (await page.run(greetingWindow))?.placeholder === '새 이름의 컴퓨터', JSON.stringify(await page.run(greetingWindow)));
+  await page.run(clickOnce, '.start-btn');
+  await page.run(clickOnce, '#start-menu .start-name');
+  await until(page, () => !!document.querySelector('#windows .name-app'), 3000);
+  await page.run(nameSubmit, '점검');
+  await until(page, () => !document.querySelector('#windows .name-app'), 3000);
+  await page.run(typeGreeting, '인사말 바꾸기', '');
+  check('인사말 칸을 비우면 빈 인사말이 저장되고 두 창의 칸이 모두 빈다', (await page.run(savedGreeting)) === '' && (await page.run(greetingValue, '공유하기')) === '', String(await page.run(savedGreeting)));
+  await page.run(p => localStorage.setItem('agarago.picture', JSON.stringify(p)), nextPic); // 이름을 바꾸면 지금 사진을 저장하므로 위의 점검처럼 되돌린다
+  await closeWindows();
 
   // ---------- 기믹이 없는 가구의 혼잣말 ----------
   // 점검용 집의 침대에는 기믹이 없다. 두 번 누르면 아바타가 걸어가 data/furniture.js의 say를 말풍선 한 줄로 말한다(src/furniture-line.js)
@@ -4182,8 +4262,8 @@ async function walk(page, base) {
   check('연습 방은 가구가 없는 빈 방이다', (await page.run(() => document.querySelectorAll('#wallpaper .furn').length)) === 0);
   await probe('연습 방');
   await page.run(clickOnce, '.start-btn');
-  check('연습 방의 시작 메뉴에는 내 사진과 이름이 보이기만 하고 바꾸는 단추와 이름 바꾸기 줄은 없다', await page.run(() => !document.querySelector('#start-menu .start-pic, #start-menu .start-name')
-    && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent.includes('이름 바꾸기'))
+  check('연습 방의 시작 메뉴에는 내 사진과 이름이 보이기만 하고 바꾸는 단추와 이름 바꾸기, 인사말 바꾸기 줄은 없다', await page.run(() => !document.querySelector('#start-menu .start-pic, #start-menu .start-name')
+    && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent.includes('이름 바꾸기') || b.textContent.includes('인사말'))
     && !!document.querySelector('#start-menu .start-head .user-pic') && document.querySelector('#start-menu .start-head').textContent === '점검'));
   check('연습 방에는 펫이 없어서 바탕화면의 펫 아이콘과 시작 메뉴의 "펫" 줄도 없다(data/apps.js의 noPractice)', await page.run(() => !document.querySelector('#icons .desk-icon[data-app="pet"]')
     && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent === '펫')));
@@ -4303,9 +4383,9 @@ async function walk(page, base) {
   check('손님에게는 방 꾸미기와 공유하기 대신 내 컴퓨터로가 보인다', await page.run(() => !document.querySelector('#icons [data-app="room"]') && !document.querySelector('#icons [data-app="share"]') && !!document.querySelector('#icons [data-app="my-computer"]')));
   check('손님으로 들어오면 걷고 쓰는 법을 알림으로 알려 준다', await page.run(() => document.getElementById('toast').classList.contains('show')));
   await page.run(clickOnce, '.start-btn');
-  check('손님의 시작 메뉴에는 내 사진 대신 링크에 담긴 주인 사진이 보이고 사진과 이름을 바꾸는 단추와 줄은 없다', (await page.run(shownPic, '#start-menu .start-head')) === friendPic
+  check('손님의 시작 메뉴에는 내 사진 대신 링크에 담긴 주인 사진이 보이고 사진과 이름, 인사말을 바꾸는 단추와 줄은 없다', (await page.run(shownPic, '#start-menu .start-head')) === friendPic
     && await page.run(() => !document.querySelector('#start-menu .start-pic, #start-menu .start-name')
-      && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent.includes('이름 바꾸기'))));
+      && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent.includes('이름 바꾸기') || b.textContent.includes('인사말'))));
   await page.run(clickOnce, '.start-btn');
   // 손님의 오른쪽 단추 메뉴에는 손님이 할 수 있는 줄만 있다. 방 꾸미기는 손님에게 없는 앱이라 빠진다
   check('손님이 바탕화면의 빈 곳을 오른쪽 단추로 누르면 방 꾸미기 없이 불 끄기만 뜬다', (await page.run(rightClick, '#desktop')) === true

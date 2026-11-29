@@ -30,7 +30,7 @@ const ERAS = ['2005'];
 // shu-ramen은 게임 폴더 창 안의 새 탭 앱이라 누르면 새 탭 확인 창이 열린다.
 // labs(실험실)는 암호를 말해야 아이콘이 생기므로, 열기 전에 설정으로 실험실을 연다(openLabs).
 // pet(펫 창)은 새 사용자라 기본 펫(회색 고양이)이 있어 큰 그림, 쓰다듬기 단추와 성격 한 줄, 색 묶음이 다 보인다. 2026-11-18까지는 시작 메뉴의 펫 바꾸기 창을 따로 열었다.
-// 아이콘이 아닌 곳에서 여는 창(사진 바꾸기, 이름 바꾸기, 이웃집 목록)은 main에서 여는 함수(openUserWindow, openNeighborList)로 차례로 연다.
+// 아이콘이 아닌 곳에서 여는 창(사진 바꾸기, 이름 바꾸기, 인사말 바꾸기, 아이디와 비밀번호, 이웃집 목록)은 main에서 여는 함수(openUserWindow, openNeighborList)로 차례로 연다.
 const OPEN = ['games', 'room', 'share', 'music', 'labs', 'shu-ramen', 'pet'];
 // 가구를 두 번 눌러 여는 화면(가구 가까이 보기와 가구 창). 점검용 집의 가구로 연다.
 // [이름, 가구 id, 다 열렸는지 보는 선택자, 그 화면에서 차례로 눌러 더 열어 볼 단추의 글자]
@@ -156,7 +156,7 @@ function openWindowMenu() {
 }
 
 // 시작 메뉴를 열어 맨 위의 내 사진(sel이 .start-pic)이나 내 이름(.start-name), 글자가 text인 줄을 누른다.
-// 사진 바꾸기 창(src/user-pictures.js)이나 이름 바꾸기 창(src/user-name.js), 아이디와 비밀번호 창(src/user-account.js)이 열리고 시작 메뉴는 닫힌다
+// 사진 바꾸기 창(src/user-pictures.js)이나 이름 바꾸기 창(src/user-name.js), 인사말 바꾸기 창(src/user-greeting.js), 아이디와 비밀번호 창(src/user-account.js)이 열리고 시작 메뉴는 닫힌다
 function openUserWindow(sel, text = null) {
   if (document.getElementById('start-menu').hidden) document.querySelector('#taskbar .start-btn').click();
   const btn = [...document.querySelectorAll(`#start-menu ${sel}`)].find(b => text === null || b.textContent === text);
@@ -410,11 +410,13 @@ async function main() {
   await until(page, s => s.windows >= OPEN.length + 1, '사진 바꾸기 창이 열리지 않았다', 5000);
   if (!(await page.run(openUserWindow, '.start-name'))) throw new Stop('시작 메뉴 맨 위에 내 이름 단추(.start-name)가 없다. 바뀌었으면 tools/night-contrast.mjs의 openUserWindow도 고친다.');
   await until(page, s => s.windows >= OPEN.length + 2, '이름 바꾸기 창이 열리지 않았다', 5000);
+  if (!(await page.run(openUserWindow, '.start-item', '인사말 바꾸기'))) throw new Stop('시작 메뉴에 인사말 바꾸기 줄이 없다. 바뀌었으면 tools/night-contrast.mjs도 고친다.');
+  await until(page, s => s.windows >= OPEN.length + 3, '인사말 바꾸기 창이 열리지 않았다', 5000);
   if (!(await page.run(openUserWindow, '.start-item', '아이디와 비밀번호'))) throw new Stop('시작 메뉴에 아이디와 비밀번호 줄이 없다. 바뀌었으면 tools/night-contrast.mjs의 openUserWindow도 고친다.');
-  await until(page, s => s.windows >= OPEN.length + 3, '아이디와 비밀번호 창이 열리지 않았다', 5000);
+  await until(page, s => s.windows >= OPEN.length + 4, '아이디와 비밀번호 창이 열리지 않았다', 5000);
   if (!(await page.run(showAccountError))) throw new Stop('아이디와 비밀번호 창을 빈 채로 보내도 오류가 뜨지 않았다. 바뀌었으면 tools/night-contrast.mjs의 showAccountError도 고친다.');
   if (!(await page.run(openNeighborList))) throw new Stop('방의 현관문(.door-hit)이 없다. 바뀌었으면 tools/night-contrast.mjs의 openNeighborList도 고친다.');
-  await until(page, s => s.windows >= OPEN.length + 4, '이웃집 목록 창이 열리지 않았다', 10000);
+  await until(page, s => s.windows >= OPEN.length + 5, '이웃집 목록 창이 열리지 않았다', 10000);
   await sleep(1500); // 서버에서 이웃집을 받는 중이던 줄이 바뀔 틈
   if (!(await page.run(showHandleError))) throw new Stop('이웃집 목록 창에 아이디 칸(.handle-form)이 없거나 빈 칸을 보내도 오류가 뜨지 않았다. 바뀌었으면 tools/night-contrast.mjs의 showHandleError도 고친다.');
 
