@@ -475,6 +475,48 @@ button { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .wallpaper .item.has-like::after { animation: none; }
 }
+/* 라디오 음표(src/radio-notes.js). 라디오의 음악 창에서 음악이 나오는 동안 바탕화면 방의 라디오 위로 도트 음표 세 개가 번갈아 떠오른다.
+   상자(.radio-notes)는 라디오 상자와 같은 자리, 같은 크기, 같은 앞뒤 순서라서 라디오 앞에 선 아바타와 앞쪽 가구가 음표를 가린다. 누르기는 받지 않는다.
+   음표 그림(assets/radio-notes/)은 한 점이 1픽셀이고 화면에서는 한 점을 펫과 같은 --pet-cell로 키운다. --pet-cell은 무대 2px에 가장 가까운
+   정수 화면 픽셀(src/icons.js의 fitPixelIcons)이라 점의 크기가 방의 픽셀 가구(한 점이 무대 2px)에 가깝고, 오르는 걸음도 한 점씩이라 점이 번지지 않는다(known-issues 67).
+   1366×768(무대 0.72배)처럼 가까운 정수가 한참 큰 화면에서는 가구보다 1.4배쯤 굵다(펫과 반짝임 별도 같다).
+   --w와 --h는 그림의 점 수다(받은 그림에서 읽는다). 음표는 라디오의 왼쪽 스피커, 가운데, 오른쪽 스피커 위에서 0.8초씩 어긋나게 나와
+   2.4초 동안 한 점씩 14점을 오르며 좌우로 한 점씩 흔들리고, 끝의 0.7초 동안 옅어진다. 가운데 음표는 반대쪽으로 흔들린다(--sway).
+   겉선은 가구 그림과 같은 짙은 보라이고 속은 밝은 색이라 낮과 밤의 벽에서 모두 보인다. 밤 그늘(.night-shade)은 가구보다 아래 층이라 음표를 덮지 않는다.
+   움직임 줄이기를 켠 사람에게는 src/radio-notes.js가 움직이지 않는 ♫ 하나만 넣는다(.still) */
+.radio-notes { position: absolute; pointer-events: none; }
+.radio-note {
+  --cell: var(--pet-cell, 2px);
+  position: absolute;
+  bottom: 80%;
+  width: calc(var(--cell) * var(--w, 0));
+  height: calc(var(--cell) * var(--h, 0));
+  margin-left: calc(var(--cell) * var(--w, 0) / -2);
+  image-rendering: pixelated;
+  opacity: 0;
+  animation: radio-note 2.4s step-end infinite;
+}
+.radio-note:nth-child(1) { left: 29%; }
+.radio-note:nth-child(2) { left: 50%; --sway: -1; animation-delay: 0.8s; }
+.radio-note:nth-child(3) { left: 71%; animation-delay: 1.6s; }
+.radio-notes.still .radio-note { left: 50%; opacity: 1; animation: none; transform: translateY(calc(var(--cell) * -4)); }
+@keyframes radio-note {
+  0% { opacity: 1; transform: translate(0, 0); }
+  7.143% { transform: translate(0, calc(var(--cell) * -1)); }
+  14.286% { transform: translate(0, calc(var(--cell) * -2)); }
+  21.429% { transform: translate(calc(var(--cell) * var(--sway, 1)), calc(var(--cell) * -3)); }
+  28.571% { transform: translate(calc(var(--cell) * var(--sway, 1)), calc(var(--cell) * -4)); }
+  35.714% { transform: translate(calc(var(--cell) * var(--sway, 1)), calc(var(--cell) * -5)); }
+  42.857% { transform: translate(0, calc(var(--cell) * -6)); }
+  50% { transform: translate(0, calc(var(--cell) * -7)); }
+  57.143% { transform: translate(calc(var(--cell) * var(--sway, 1) * -1), calc(var(--cell) * -8)); }
+  64.286% { transform: translate(calc(var(--cell) * var(--sway, 1) * -1), calc(var(--cell) * -9)); }
+  71.429% { opacity: 1; transform: translate(calc(var(--cell) * var(--sway, 1) * -1), calc(var(--cell) * -10)); }
+  78.571% { opacity: 0.75; transform: translate(0, calc(var(--cell) * -11)); }
+  85.714% { opacity: 0.5; transform: translate(0, calc(var(--cell) * -12)); }
+  92.857% { opacity: 0.25; transform: translate(calc(var(--cell) * var(--sway, 1)), calc(var(--cell) * -13)); }
+  100% { opacity: 0; transform: translate(calc(var(--cell) * var(--sway, 1)), calc(var(--cell) * -14)); }
+}
 /* 내 방의 펫(F30, src/pet.js). 아바타처럼 가구와 같은 상자(.wallpaper)에서 앞뒤 순서를 맞춘다.
    상자의 자리(left, top)가 발끝(바닥 칸 가운데)이라 그림의 아래 가운데를 그 자리에 맞춘다.
    그림은 24칸 × 20칸이고 한 칸은 2px 안팎이다(--pet-cell, src/icons.js의 fitPixelIcons가 화면 픽셀 정수 개로 맞춘 값, known-issues 67).
