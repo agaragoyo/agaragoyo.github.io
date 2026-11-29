@@ -159,8 +159,9 @@ function playerSrc(m) {
 // 문서는 100(없거나 비공개)과 101, 150(다른 사이트에서 재생을 막음)을 나누지만, 2026-11-14에 재 보니 없는 영상도 150으로 왔다.
 // 라벨이 막아 둔 공식 뮤직비디오(릭 애슬리, 데스파시토)는 127.0.0.1에서 띄우면 150이고 localhost에서는 재생된다(사이트마다 막는다).
 // 재생목록 안의 막힌 곡은 유튜브가 목록에서 빼고 틀어서 오류가 오지 않는다.
-// onReady(yt)는 플레이어가 명령(소리 끄기와 켜기, 곡 넘기기)을 받을 수 있게 되면 불린다. onState는 재생 상태가 바뀔 때마다 불리고,
-// 재생목록에서는 곡이 바뀔 때(단추를 눌렀을 때와 저절로 넘어갈 때)마다 상태가 바뀐다. onLost는 API 스크립트를 받지 못해 명령을 보낼 길이 없을 때 불린다
+// onReady(yt)는 플레이어가 명령(소리 끄기와 켜기, 곡 넘기기)을 받을 수 있게 되면 불린다. onState(상태 번호)는 재생 상태가 바뀔 때마다 불리고,
+// 재생목록에서는 곡이 바뀔 때(단추를 눌렀을 때와 저절로 넘어갈 때)마다 상태가 바뀐다. 상태 번호는 YT.PlayerState(1 재생, 2 멈춤, 3 받는 중, 0 끝)다.
+// onLost는 API 스크립트를 받지 못해 명령을 보낼 길이 없을 때 불린다
 function watchYouTube(frame, { onError, onReady, onState, onLost }) {
   let yt = null;
   let gone = false;
@@ -168,7 +169,7 @@ function watchYouTube(frame, { onError, onReady, onState, onLost }) {
     if (!gone) {
       yt = new YT.Player(frame, {
         host: 'https://www.youtube-nocookie.com',
-        events: { onError: e => onError(e.data), onReady: () => !gone && onReady(yt), onStateChange: () => !gone && onState() },
+        events: { onError: e => onError(e.data), onReady: () => !gone && onReady(yt), onStateChange: e => !gone && onState(e?.data) },
       });
     }
   }).catch(() => { if (!gone) onLost?.(); });
@@ -193,8 +194,17 @@ const cdsOf = os => (os.home.likes.radio || []).map(c => {
 }).filter(Boolean);
 
 // 음악 창은 라디오 화면보다 오래 산다(라디오를 내려놓아도 남는다)
-let player = null;   // { win, frame, note, m, stop, load, yt, failed, auto, keep } 열려 있는 음악 창. failed는 플레이어가 오류를 알렸다는 것
+let player = null;   // { win, frame, note, m, stop, load, yt, failed, heard, auto, keep } 열려 있는 음악 창. failed는 플레이어가 오류를 알렸다는 것, heard는 음악이 나오는 중이라는 것(아래 hearing)
 let onPlayerGone = null; // 열려 있는 라디오 화면이 음악 창이 닫힌 것을 알 때 부를 함수
+
+// 음악 창의 음악이 실제로 나오는지 알아내는 방법(방의 라디오 위 음표, src/radio-notes.js). 플레이어마다 알 수 있는 것이 다르다.
+// 유튜브는 플레이어가 알리는 재생 상태(onState)로 안다. 재생이면 나오고, 멈춤과 끝이면 나오지 않으며, 받는 중이면 앞의 상태를 그대로 둔다
+// (곡이 넘어갈 때마다 받는 중을 거쳐서 음표가 깜박이지 않게, 자동 재생이 막혀 시작하지 못한 플레이어에는 음표가 뜨지 않게).
+// API 스크립트를 받지 못해 상태를 모르면(onLost) 자동 재생을 켜 두고 틀었으니 나온다고 본다.
+// 스포티파이와 애플 뮤직은 재생 상태를 알려 주지 않고, 플레이어 안을 누르기 전에는 재생되지 않는다(맨 아래 설명).
+// 그래서 플레이어 안을 누르면(이 문서의 window에 blur가 오고 초점이 플레이어로 간다, known-issues 36) 그때부터 나온다고 본다.
+// 플레이어 안의 멈춤 단추로 멈춘 것은 알 수 없어서, 그 뒤로는 창을 닫거나 다른 CD로 바꿀 때까지 나온다고 본다
+const hearing = (state, was) => state === 1 || (state === 3 && was);
 
 // auto: 친구 집 배경음악(맨 아래 startHomeMusic)으로 저절로 연 창. 손님이 라디오에서 CD를 고르면 보통 음악 창이 된다(keep)
 function openPlayer(os, app, m, auto = false) {
@@ -208,6 +218,14 @@ function openPlayer(os, app, m, auto = false) {
   let release = null;
   let quiet = null; // 저절로 튼 음악이 사이트 배경음악처럼 소리를 끄고 켜는 동안, 그만 듣는 함수(watchMusic)
   let muted = false;
+  // 음악이 나오는지 방에 알린다(src/os.js의 radioPlaying). 오류가 났거나 저절로 튼 음악의 소리를 끈 동안은 나오지 않는다
+  const tell = () => os.radioPlaying(!!player?.heard && !player.failed && !muted);
+  // 스포티파이와 애플 뮤직의 플레이어 안을 누른 것(위 hearing의 설명). 초점이 옮겨 간 뒤에 보려고 잠깐 기다린다(src/win.js와 같다)
+  const touched = () => setTimeout(() => {
+    if (!player || player.heard || player.m.service === 'youtube' || document.activeElement !== player.frame) return;
+    player.heard = true;
+    tell();
+  });
   const owner = isOwner(os);
   const win = os.wm.open({
     key: 'radio-player',
@@ -253,7 +271,7 @@ function openPlayer(os, app, m, auto = false) {
         if (player.frame) player.frame.replaceWith(frame);
         else body.prepend(frame);
         player.stop?.(); // 앞 CD의 플레이어에 이어 붙인 API를 뗀다(새 iframe을 넣은 뒤에 떼야 새것이 빠지지 않는다)
-        Object.assign(player, { frame, m: cd, stop: null, yt: null, failed: false });
+        Object.assign(player, { frame, m: cd, stop: null, yt: null, failed: false, heard: false }); // 새 플레이어는 틀기 시작할 때까지 음악이 나오지 않는다(hearing)
         note.textContent = NOTE[cd.service];
         skips.hidden = !hasTracks(cd);
         tracks.reset(cd); // 이름 줄도 재생목록 CD에서만 보이고, 열려 있던 곡 목록 창은 다른 재생목록이면 그 목록으로 바뀌고 아니면 닫힌다
@@ -271,6 +289,7 @@ function openPlayer(os, app, m, auto = false) {
               tracks.stop(); // 재생하지 못하는 재생목록의 곡 정보는 거둔다
               syncSkips();
               fit();
+              tell();
             },
             onReady: yt => {
               if (player?.frame !== frame) return;
@@ -278,19 +297,32 @@ function openPlayer(os, app, m, auto = false) {
               tracks.ready(yt);
               syncSkips();
               if (muted) yt.mute();
+              // 플레이어가 API보다 먼저 재생을 시작했으면 상태가 바뀌었다는 알림이 오지 않으므로 지금 상태를 한 번 읽는다
+              let state;
+              try { state = yt.getPlayerState?.(); } catch { /* 이미 떼어진 플레이어 */ }
+              if (typeof state === 'number') player.heard = hearing(state, player.heard);
+              tell();
             },
-            onState: () => { if (player?.frame === frame) tracks.refresh(); },
+            onState: state => {
+              if (player?.frame !== frame) return;
+              tracks.refresh();
+              player.heard = hearing(state, player.heard);
+              tell();
+            },
             onLost: () => {
               // API 스크립트를 받지 못했다(막았거나 연결이 끊겼다). 플레이어는 돌지만 명령을 보낼 길이 없어 곡 넘기기 단추와 곡 이름은 거둔다
               if (player?.frame !== frame) return;
               skips.hidden = true;
               tracks.stop();
               fit();
+              player.heard = true; // 재생 상태도 알 수 없다. 자동 재생을 켜 두고 틀었으니 나온다고 본다(hearing)
+              tell();
             },
           });
         }
         os.showingVideo(cd.service === 'youtube');
         fit();
+        tell();
       };
       // 저절로 튼 음악의 소리를 끄고 켠다. 유튜브 플레이어만 명령을 받는다(맨 아래 설명). 명령을 받기 전이면 받을 수 있게 될 때 끈다(load의 onReady)
       const mute = on => {
@@ -299,6 +331,7 @@ function openPlayer(os, app, m, auto = false) {
           if (on) player.yt?.mute();
           else player.yt?.unMute();
         } catch { /* 이미 떼어진 플레이어 */ }
+        tell();
       };
       // 손님이 라디오에서 CD를 고르면 그때부터는 보통 음악 창이다(창이 뒤로 가도 소리를 끄지 않는다, F27)
       const keep = () => {
@@ -308,15 +341,18 @@ function openPlayer(os, app, m, auto = false) {
         quiet = null;
         if (muted) mute(false);
       };
-      player = { win: null, frame: null, note, m, stop: null, load, yt: null, failed: false, auto, keep };
+      player = { win: null, frame: null, note, m, stop: null, load, yt: null, failed: false, heard: false, auto, keep };
       release = holdMusic('radio', 'own'); // 사이트 배경음악과 겹치지 않게 멈춘다
       if (auto) quiet = watchMusic('radio', on => mute(!on)); // 사이트 배경음악이 날 자리에서만 들린다(src/sound.js)
+      window.addEventListener('blur', touched);
       return () => {
         quiet?.();
         release?.();
         player.stop?.();
         tracks.destroy(); // 곡 목록 창도 같이 닫는다
         os.showingVideo(false);
+        window.removeEventListener('blur', touched);
+        os.radioPlaying(false); // 방의 라디오 위 음표를 거둔다
         player = null;
         onPlayerGone?.();
       };
