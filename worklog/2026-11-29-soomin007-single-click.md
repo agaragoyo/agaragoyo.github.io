@@ -12,7 +12,7 @@
 - 그 밖의 `src/`, `data/`의 주석, `apps/README.md`, `README.md`, `AGENTS.md`의 말투 예시, `docs/guide.md`, `docs/file-map.md`, `docs/requirements.md`, `docs/checklists.md`, `docs/tasks.md`: 같은 말을 고침
 - `tools/smoke.mjs`: 가구, 현관문, 펫을 한 번 누르기로 누르고, 진짜 마우스로 이어 두 번 누르는 확인 넷을 더함(스탠드, 책장의 가까이 보기)
 - `tools/night-contrast.mjs`, `tools/css-diff.mjs`, `tools/check.py`: 가구와 현관문을 한 번 누르고 설명을 고침
-- `known-issues.md`: 137번
+- `known-issues.md`: 138번
 
 ## 정한 것과 이유
 - 베타 테스트에서 두 번 누르기를 어려워했다. 첫 누르기에는 아무 반응이 없었고, 0.4초(`DOUBLE_CLICK_MS`) 안에 한 번 더 눌러야 해서 터치패드에서 놓치기 쉬웠다.

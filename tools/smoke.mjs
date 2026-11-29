@@ -678,6 +678,11 @@ async function ownerScene() {
   const tag = document.querySelector('#wallpaper .room-owner-name');
   return `${owner ? `주인 ${shirt(owner)} ${tag?.textContent ?? '이름표 없음'}` : '주인 없음'}, 나 ${shirt(document.querySelector('#wallpaper .room-avatar:not(.room-owner)'))}`;
 }
+// 주인 아바타의 말풍선(이름표 바로 뒤의 말풍선)에 text가 떠 있는지
+function ownerSays(text) {
+  const b = document.querySelector('#wallpaper .room-owner-name + .room-avatar-say');
+  return !!b && !b.hidden && b.textContent === text;
+}
 
 // 내 아바타가 주인 아바타의 바로 옆 칸에 서 있는지. 한 칸 옆이면 그림이 가로로 36px(TW의 절반), 세로로 18px(TH의 절반) 떨어진다
 function nextToOwner() {
@@ -3007,7 +3012,7 @@ async function walk(page, base) {
   check('스탠드를 한 번 누르면 아바타가 걸어가 밤으로 바꾼다', await until(page, () => document.getElementById('stage').dataset.theme === 'night', 15000));
   await probe('밤의 바탕화면');
   // 이제 아바타가 스탠드 옆에 서 있어 누르자마자 쓴다. 습관처럼 이어 두 번 눌러도 한 번만 쓴다.
-  // 둘째 누르기를 버리지 않으면 켠 불이 바로 다시 꺼진다(src/util.js의 dropRepeat, known-issues 137)
+  // 둘째 누르기를 버리지 않으면 켠 불이 바로 다시 꺼진다(src/util.js의 dropRepeat, known-issues 138)
   await doubleTap(page, await pointOn(page, '#wallpaper .furn[data-id="lamp"]'));
   await sleep(800);
   check('스탠드 옆에서 스탠드를 이어 두 번 누르면 한 번만 써서 낮으로 돌아온다', (await page.run(theme)) === 'day', await page.run(theme));
@@ -3185,7 +3190,7 @@ async function walk(page, base) {
         const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
         return window.__cloudSent.length > n && decodeHome(window.__cloudSent.at(-1))?.owner === '서버 이름';
       }, 6000, sentBefore));
-      check('공유하기 창을 연 채 이름을 바꾸면 인사말 칸의 이름도 바뀐다', await page.run(() => document.querySelector('#windows input[aria-label="화면 보호기 인사말"]')?.placeholder === '서버 이름의 컴퓨터'));
+      check('공유하기 창을 연 채 이름을 바꾸면 인사말 칸의 이름도 바뀐다', await page.run(() => document.querySelector('#windows input[aria-label="인사말"]')?.placeholder === '서버 이름의 컴퓨터'));
       await page.run(clickOnce, '.start-btn');
       await page.run(clickOnce, '#start-menu .start-name');
       await until(page, () => !!document.querySelector('#windows .name-app'), 3000);
@@ -3710,7 +3715,7 @@ async function walk(page, base) {
   await press(page, 'Escape');
   check('한 번 더 누르면 책장이 닫힌다', await page.run(closed));
   // 책장 옆에 선 채 책장을 습관처럼 이어 두 번 누른다. 첫 누르기에 가까이 보기가 바로 열리고, 둘째 누르기는 그 자리에 뜬 판이나 어두운 바깥에 떨어진다.
-  // 버리지 않으면 판 안의 것(게임기는 게임 칸)이 눌리거나 바깥이 눌려 닫힌다. 버린 누르기는 window에서 멈춰 판에 닿지 않는다(src/util.js의 dropRepeat, known-issues 137).
+  // 버리지 않으면 판 안의 것(게임기는 게임 칸)이 눌리거나 바깥이 눌려 닫힌다. 버린 누르기는 window에서 멈춰 판에 닿지 않는다(src/util.js의 dropRepeat, known-issues 138).
   // 닫히는 0.2초 동안은 방의 책장이 아직 숨어 있으므로 닫히는 화면(.closeup-out)이 걷힐 때까지 기다린다
   await until(page, () => !document.querySelector('.closeup-out'), 2000);
   const shelfPoint = await pointOn(page, '#wallpaper .furn[data-id="bookshelf"]');
@@ -4336,8 +4341,10 @@ async function walk(page, base) {
   await page.run(() => localStorage.removeItem('agarago.said'));
   await page.run(clickText, '.users .user', '손님으로 구경하기');
   check('손님으로 들어가면 친구 방이 바탕화면에 뜬다', await desktop());
+  check('인사말이 빈 친구 집에 들어가면 주인 아바타가 기본 인사 "어서 와!"를 말풍선으로 말한다', await until(page, ownerSays, 3000, '어서 와!'),
+    String(await page.run(() => document.querySelector('#wallpaper .room-owner-name + .room-avatar-say')?.textContent)));
   check('말해 본 적 없는 손님의 아바타 머리 위에도 말하기 표시가 뜬다', await until(page, sayCue, 2000, '머리 위'), await page.run(sayCue));
-  // 2026-11-17부터 친구 집에는 실험실을 켜지 않아도 주인 아바타가 서 있다(F8). 이 링크의 집은 인사말이 없어 말풍선은 뜨지 않는다
+  // 2026-11-17부터 친구 집에는 실험실을 켜지 않아도 주인 아바타가 서 있다(F8)
   check('친구 집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 손님 옷이다', (await page.run(ownerScene)) === '주인 기본 옷 친구, 나 손님 옷', await page.run(ownerScene));
   await sleep(500);
   await probe('손님 바탕화면');
@@ -4772,13 +4779,13 @@ async function walk(page, base) {
     });
     check('주인 아바타가 선 칸을 누르면 내 아바타는 그 바로 옆 칸에 멈춘다', await until(page, nextToOwner, 6000));
   }
-  const greeter = await page.run(linkOf, { ...HOME, greeting: '어서 와' }, '인사');
+  const greeter = await page.run(linkOf, { ...HOME, greeting: '밥은 먹었어?' }, '인사'); // 기본 인사("어서 와!")와 다른 글
   await open(`#r=${greeter}`);
   await powerOn();
   await page.run(clickText, '.users .user', '손님으로 구경하기');
   await desktop();
-  check('주인 아바타는 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말한다', await until(page, () => [...document.querySelectorAll('#wallpaper .room-avatar-say')]
-    .some(b => !b.hidden && b.textContent === '어서 와'), 3000) && (await page.run(ownerScene)) === '주인 기본 옷 인사, 나 손님 옷', await page.run(ownerScene));
+  check('주인 아바타는 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말한다', await until(page, ownerSays, 3000, '밥은 먹었어?')
+    && (await page.run(ownerScene)) === '주인 기본 옷 인사, 나 손님 옷', await page.run(ownerScene));
   check('실험실: 내 집으로 돌아온다', await enterMine());
   await openIcon('labs');
   await until(page, () => !!document.querySelector('.labs-app .btn'), 3000);

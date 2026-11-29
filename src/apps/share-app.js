@@ -12,6 +12,7 @@ import { openAccountWindow } from '../user-account.js';
 import { pinnedHere } from '../neighbors.js';
 import { line } from '../likes.js';
 import { renderRoomImage, IMAGE_W, IMAGE_H } from '../room-image.js';
+import { GREET_DEFAULT } from '../avatar.js';
 import { h } from '../util.js';
 
 // 줄 끝에서 끊기면 어색한 짧은 묶음("구경할 수 / 있습니다" 같은 것). 창 폭이 고정이라 줄 끝은 화면 크기와 상관없이 같다.
@@ -71,10 +72,11 @@ export function openShareApp(os, app) {
         if (sharedId()) copy(input.value, '링크를 복사했습니다.');
       }));
       const linkSlot = h('div', {});
-      // 화면 보호기 인사말(src/screensaver.js). 서버의 방에 같이 담겨 친구 화면의 화면 보호기에도 흘러간다. 연습 방에서는 고치지 않는다.
+      // 인사말. 친구가 놀러 오면 주인 아바타가 말풍선으로 말하고(src/avatar.js의 mountOwner, 비었으면 GREET_DEFAULT), 화면 보호기에도 흘러간다(src/screensaver.js,
+      // 비었으면 "주인 이름의 컴퓨터"). 서버의 방에 같이 담겨 친구 화면에서도 같다. 연습 방에서는 고치지 않는다.
       const greet = h('input', {
         type: 'text', maxLength: 30, value: home().greeting || '', placeholder: `${home().owner}의 컴퓨터`,
-        'aria-label': '화면 보호기 인사말', disabled: !!os.realHome,
+        'aria-label': '인사말', disabled: !!os.realHome,
       });
       greet.addEventListener('input', () => {
         os.home.greeting = line(greet.value, 30);
@@ -286,8 +288,8 @@ export function openShareApp(os, app) {
         cloudTip,
         cloudRow,
         handleSlot,
-        h('p', { className: 'share-save-tip' }, '바탕화면을 2분 동안 그냥 두면 화면 보호기에 인사말이 흘러갑니다. 링크를 받은 친구의 화면에도 나옵니다.'),
-        h('div', { className: 'share-row' }, greet, button('미리 보기', () => os.saver.show(true))),
+        h('p', { className: 'share-save-tip' }, `인사말은 친구가 놀러 오면 내 아바타가 말하고, 화면 보호기에도 흘러갑니다. 비워 두면 아바타는 "${GREET_DEFAULT}"라고 인사합니다.`),
+        h('div', { className: 'share-row' }, greet, button('화면 보호기 미리 보기', () => os.saver.show(true), '바탕화면을 2분 동안 그냥 두면 뜨는 화면')),
         h('p', { className: 'share-save-tip' }, '그림 한 장으로 보내려면 PNG 파일로 내려받으세요.'),
         h('div', { className: 'share-row share-save' }, ...SCENES.map(saveButton)),
       );

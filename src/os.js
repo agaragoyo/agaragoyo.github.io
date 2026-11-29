@@ -500,7 +500,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     pet?.restyle();
   });
 
-  // 손님이 방에 들어오면(친구 집에 들어올 때와 다른 공간에서 돌아올 때) 주인 아바타가 인사말을 한 번 말한다. 인사말이 비었으면 말하지 않는다
+  // 손님이 방에 들어오면(친구 집에 들어올 때와 다른 공간에서 돌아올 때) 주인 아바타가 인사말(적지 않았으면 기본 인사)을 한 번 말한다
   function greetGuest() {
     ownerAvatar?.greet(os.home.greeting, walker?.spot());
   }
