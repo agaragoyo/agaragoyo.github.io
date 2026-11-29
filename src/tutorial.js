@@ -100,7 +100,7 @@ export function createTutorial(os) {
       id: 'night',
       lesson: 1,
       use: true,
-      text: () => `${lightName} 두 번 누르면 아바타가\n걸어가서 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
+      text: () => `${lightName} 누르면 아바타가\n걸어가서 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
       done: () => false, // 쓰면 used()가 passed에 적는다
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
@@ -108,7 +108,7 @@ export function createTutorial(os) {
       id: 'day',
       lesson: 1,
       use: true,
-      text: () => `${lightName} 다시 두 번 누르면\n낮으로 돌아옵니다.`,
+      text: () => `${lightName} 다시 누르면\n낮으로 돌아옵니다.`,
       done: () => !os.settings.get('night'),
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
@@ -126,7 +126,7 @@ export function createTutorial(os) {
       lesson: 3,
       use: true,
       once: true, // 목록 창을 닫아도 되돌아가지 않는다
-      text: () => '방 벽의 현관문을 두 번 누르면\n이웃집 목록 창이 열립니다.',
+      text: () => '방 벽의 현관문을 누르면\n이웃집 목록 창이 열립니다.',
       done: () => !!os.wm.get('neighbor'),
       target: () => inWallpaper('.door-hit'),
     },

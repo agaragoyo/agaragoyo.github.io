@@ -16,7 +16,7 @@
 // 2005 화면의 낮과 밤을 바꾸며, 화면에 보이는 글자마다 글자색과 그 뒤 바탕의 WCAG 대비를 잰다.
 // 바탕이 그라데이션이면 가장 나쁜 색으로, 반투명이면 조상의 바탕과 겹친 색으로 잰다.
 // 이어서 점검용 집(tools/headless.mjs의 TEST_HOME)을 내 집으로 심어 다시 들어가, 올린 방을 잊었다고 알리는 창(공유 링크 끊김)과 두 곳에서 고친 방 창(openTwoRoomsWindow), 새 기능 안내 창(openLoginNewsWindow),
-// 공유하기 창의 비밀번호 줄과 다시 로그인하는 창(plantCloud)을 재고 가구를 두 번 눌러 여는 화면(SCREENS)마다 같은 방법으로 잰다.
+// 공유하기 창의 비밀번호 줄과 다시 로그인하는 창(plantCloud)을 재고 가구를 눌러 여는 화면(SCREENS)마다 같은 방법으로 잰다.
 // 마지막으로 오른쪽 단추 메뉴 두 가지를 잰다. 방의 펫을 눌러 뜨는 메뉴(openPetMenu, 굵은 쓰다듬기 한 줄)와 창 제목 줄을 눌러 뜨는 창 메뉴(openWindowMenu, 회색 줄이 있다)다.
 // 낮에는 4.5:1 이상인데 밤에 그 아래로 떨어지는 글자가 실패다. 낮에도 낮은 글자(창 제목줄의 흰 글자 같은 시대의 모양)는 세지 않는다.
 // 낮과 밤은 자바스크립트 한 번 안에서 바꿔 가며 잰다. 그사이에 알림이나 말풍선이 바뀌어 낮과 밤의 화면이 달라지지 않게 하려는 것이다.
@@ -32,7 +32,7 @@ const ERAS = ['2005'];
 // pet(펫 창)은 새 사용자라 기본 펫(회색 고양이)이 있어 큰 그림, 쓰다듬기 단추와 성격 한 줄, 색 묶음이 다 보인다. 2026-11-18까지는 시작 메뉴의 펫 바꾸기 창을 따로 열었다.
 // 아이콘이 아닌 곳에서 여는 창(사진 바꾸기, 이름 바꾸기, 이웃집 목록)은 main에서 여는 함수(openUserWindow, openNeighborList)로 차례로 연다.
 const OPEN = ['games', 'room', 'share', 'music', 'labs', 'shu-ramen', 'pet'];
-// 가구를 두 번 눌러 여는 화면(가구 가까이 보기와 가구 창). 점검용 집의 가구로 연다.
+// 가구를 눌러 여는 화면(가구 가까이 보기와 가구 창). 점검용 집의 가구로 연다.
 // [이름, 가구 id, 다 열렸는지 보는 선택자, 그 화면에서 차례로 눌러 더 열어 볼 단추의 글자]
 // 가구 화면을 새로 만들면 여기에 한 줄을 더하고, 그 가구가 점검용 집에 없으면 TEST_HOME에도 놓는다.
 const SCREENS = [
@@ -100,11 +100,10 @@ async function setDay() {
   settings.set({ night: false });
 }
 
-// 바탕화면의 방에서 가구를 두 번 누른다(아바타가 걸어가 화면을 연다)
+// 바탕화면의 방에서 가구를 누른다(아바타가 걸어가 화면을 연다)
 function useFurniture(id) {
   const el = document.querySelector(`#wallpaper .furn[data-id="${id}"]`);
   if (!el) return false;
-  el.click();
   el.click();
   return true;
 }
@@ -191,13 +190,13 @@ function showLoginHandleError() {
   return !form.querySelector('.name-tip').hidden;
 }
 
-// 방의 현관문을 두 번 눌러 이웃집 목록 창(src/neighbors.js의 openNeighbors)을 연다.
+// 방의 현관문을 눌러 이웃집 목록 창(src/neighbors.js의 openNeighbors)을 연다.
 // 창은 아바타가 문 앞까지 걸어간 뒤(2초쯤) 뜬다. 줄은 실제 서버에서 받은 이웃집이고, 받지 못하면 복사본으로 고정한 집만 선다.
 // 문은 SVG 도형이라 click()이 없어서 클릭 이벤트를 직접 보낸다
 async function openNeighborList() {
   const door = document.querySelector('#wallpaper .door-hit');
   if (!door) return false;
-  for (let i = 0; i < 2; i++) door.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  door.dispatchEvent(new MouseEvent('click', { bubbles: true }));
   return true;
 }
 
@@ -431,7 +430,7 @@ async function main() {
     results.push({ ...judge(era, r), label: era });
   }
 
-  // 둘째 바퀴: 가구를 두 번 눌러 여는 화면. 점검용 집을 내 집으로 심고 다시 들어가 화면마다 낮과 밤을 잰다.
+  // 둘째 바퀴: 가구를 눌러 여는 화면. 점검용 집을 내 집으로 심고 다시 들어가 화면마다 낮과 밤을 잰다.
   // 이미 떠 있는 사이트(--base)에서는 하지 않는다. 그 사이트의 저장소에 점검용 집을 심게 되기 때문이다
   if (!option('base')) {
     const era = ERAS[0];

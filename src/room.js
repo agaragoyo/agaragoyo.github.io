@@ -3,7 +3,7 @@ import { N, WALL_ROWS, ROOM_H, DRAG_THRESHOLD, DOUBLE_CLICK_MS } from './config.
 import { BY_ID } from '../data/furniture.js';
 import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, isWall } from './rules.js';
 import { toTile, fromWall, boxSize, placeEl, placeholderSVG, depthOf, sceneSVG, lightPoint } from './iso.js';
-import { clamp, doubleClick } from './util.js';
+import { clamp, dropRepeat } from './util.js';
 import { play } from './sound.js';
 
 // 가구 id마다 이미지가 있는지 한 번만 물어본다. 없으면 콘솔에 404가 가구당 한 줄 찍히는데 정상이다.
@@ -160,24 +160,23 @@ const STATIC_ITEMS = new WeakMap();
 export const staticItem = el => STATIC_ITEMS.get(el);
 
 // 바탕화면 배경의 공간 그림 한 장. container 는 1280×720 크기여야 한다. scene: config.js의 SCENES 한 줄.
-// 두 번 누르면 on에 넘긴 함수를 부른다(아바타가 그 옆으로 걸어가 쓴다).
+// 누르면 on에 넘긴 함수를 부른다(아바타가 그 옆으로 걸어가 쓴다).
 //   on.use(item, el)  가구          on.door(door)  방의 현관문(이웃집 목록 창을 띄운다)
 // on.use의 el은 그 가구의 상자다. 가까이 보기가 그 자리에서 커지며 다가온다(src/closeup.js).
-// 한 번 누르기는 바닥을 눌러 걷기와 헷갈리지 않게 아무것도 하지 않는다(바탕화면 아이콘처럼 두 번 눌러 연다).
-// 두 번 누르기는 바탕화면 아이콘과 같이 클릭 간격으로 직접 잰다(src/util.js의 doubleClick).
+// 바탕화면 아이콘과 달리 한 번 눌러 쓴다. 두 번 누르기는 베타 테스트에서 어려워했다(첫 누르기에 아무 반응이 없고 0.4초 안에 눌러야 했다).
+// 습관처럼 이어 누른 둘째 누르기는 버린다(src/util.js의 dropRepeat).
 // decor: 이 집의 방 꾸밈(벽지). 집 상태의 decor 그대로다
 export function renderStatic(container, items, scene, on = {}, decor = null) {
   container.innerHTML = sceneSVG(scene, decor);
-  const twice = doubleClick();
-  const onTwice = (what, use) => () => { if (twice(what)) use(); };
-  container.querySelector('.door-hit')?.addEventListener('click', onTwice(scene.door, () => on.door?.(scene.door)));
+  const onPress = use => e => { dropRepeat(e); use(); };
+  container.querySelector('.door-hit')?.addEventListener('click', onPress(() => on.door?.(scene.door)));
   for (const item of items) {
     const def = BY_ID[item.id];
     const el = furnitureEl(item.id, item.r);
     STATIC_ITEMS.set(el, item);
     el.classList.add('item', 'static', 'usable');
     if (def.light) el.classList.add('light');
-    el.addEventListener('click', onTwice(item, () => on.use?.(item, el)));
+    el.addEventListener('click', onPress(() => on.use?.(item, el)));
     placeEl(el, items, item);
     el.style.zIndex = zOf(items, item);
     container.append(el);
