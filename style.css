@@ -749,6 +749,33 @@ div.share-password { display: flex; align-items: center; gap: 8px; margin-top: 8
   font: 15px/1.5 var(--font);
   resize: none;
 }
+/* 컴퓨터의 즐겨찾기 목록(src/apps/computer-app.js). 줄마다 지구본 아이콘과 사이트 이름이고, 누르면 새 탭 안내로 바뀐다.
+   줄 높이 40px(ROW_H)와 머리줄 30px로 창 높이를 정한다. 이름은 한 줄로 쓰고 넘치면 말줄임표로 끝낸다(전체 이름은 줄의 title, known-issues 83).
+   새 탭으로 열리는 줄이라 오른쪽 단추 메뉴의 열기 줄처럼 이름 뒤에 바깥 화살표를 단다(known-issues 32). 고른 줄의 색은 시작 메뉴와 같다 */
+.win-body p.fav-head { margin: 0 0 6px; line-height: 24px; font-weight: 700; }
+.fav-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid #8a5a3233; }
+.fav-row { display: flex; align-items: center; gap: 8px; height: 40px; border-bottom: 1px solid #8a5a3233; }
+.fav-row .btn { flex: none; }
+.fav-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 34px;
+  padding: 0 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  line-height: 34px;
+  color: inherit;
+  text-align: left;
+  cursor: var(--cur-hand);
+}
+.fav-open::after { content: '↗'; flex: none; font-weight: 700; }
+.fav-open:hover, .fav-open:focus-visible { outline: none; background: #316ac5; color: #fff; }
+.fav-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.link-row .fav-full { align-self: center; }
 /* 가까이 보기 화면 안의 넣는 칸: 밤에도 밝은 종이 카드라 글자색을 같이 고정한다 */
 .like-card {
   width: 560px;

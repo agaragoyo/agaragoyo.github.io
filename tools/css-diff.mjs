@@ -513,10 +513,10 @@ async function main() {
   await check('시험지 문제 고치기');
   await esc(); await esc();
   await use('computer', () => !!document.querySelector('#windows .computer-app'));
-  await check('컴퓨터 창');
-  await page.run(() => document.querySelector('#windows .like-edit').click());
+  await check('컴퓨터 즐겨찾기');
+  await page.run(() => document.querySelector('#windows .fav-row .btn').click());
   await sleep(200);
-  await check('컴퓨터 게임 고치기');
+  await check('컴퓨터 사이트 고치기');
   await closeWindows();
   await page.run(() => document.querySelector('.start-btn').click());
   await clickText('.start-item', '튜토리얼');

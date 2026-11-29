@@ -73,7 +73,12 @@ function randomHome() {
     });
   }
   const likes = {};
-  if (rnd() < 0.7) likes.computer = { url: pick(['https://example.com/a?b=1', 'http://x.kr/', 'https://ko.wikipedia.org/wiki/%EC%9D%B4%EC%9B%83', 'javascript:alert(1)', 'https://user:pw@x.com/']), name: text(6) };
+  // 컴퓨터 즐겨찾기: 2026-11-29 전의 사이트 하나({ url, name })와 지금의 목록을 섞고, 받지 않는 주소와 이름 없는 사이트를 넣으며 한도보다 길게도 만든다
+  const site = () => ({
+    url: pick(['https://example.com/a?b=1', 'http://x.kr/', 'https://ko.wikipedia.org/wiki/%EC%9D%B4%EC%9B%83', 'javascript:alert(1)', 'https://user:pw@x.com/', '~h', 3, null]),
+    ...(rnd() < 0.7 ? { name: text(6) } : {}),
+  });
+  if (rnd() < 0.7) likes.computer = rnd() < 0.3 ? site() : Array.from({ length: int(9) }, site);
   // 추천 게임: 2026-11-18 전의 글 하나와 지금의 목록을 섞고, 목록에는 같은 게임, 게임이 아닌 앱, 없는 id, 글이 아닌 값을 넣으며 한도보다 길게도 만든다
   const GAMES = ['file-ten', 'tidy-up', 'mallangi', 'number-song', 'krara-room', 'room', 'nope', '__proto__', 3, null];
   if (rnd() < 0.5) likes.console = rnd() < 0.3 ? pick(GAMES) : Array.from({ length: int(8) }, () => pick(GAMES));
@@ -165,7 +170,10 @@ function invariants(home, where) {
   if (Array.from(home.owner).length > 12 || !wellFormed(home.owner)) fail(`${where}: 이름이 길거나 반쪽 글자가 있다`, home.owner);
   if (Array.from(home.greeting).length > 30 || !wellFormed(home.greeting)) fail(`${where}: 인사말이 길거나 반쪽 글자가 있다`, home.greeting);
   const l = home.likes;
-  if (l.computer && !/^https?:\/\//.test(l.computer.url)) fail(`${where}: 컴퓨터 주소`, l.computer);
+  // 즐겨찾기는 비어 있지 않은 한도 안의 목록이고, 사이트마다 http나 https 주소와, 있으면 비지 않고 길이 안이며 반쪽 글자가 없는 이름의 두 칸뿐이다(사이트 하나로 담던 예전 값도 목록이 된다)
+  const badSite = s => !/^https?:\/\//.test(s?.url) || ('name' in s && (!s.name || Array.from(s.name).length > LIMIT.siteName || !wellFormed(s.name)))
+    || Object.keys(s).some(k => k !== 'url' && k !== 'name');
+  if ('computer' in l && (!Array.isArray(l.computer) || !l.computer.length || l.computer.length > LIMIT.sites || l.computer.some(badSite))) fail(`${where}: 즐겨찾기`, l.computer);
   // 추천 게임은 게임 폴더의 게임 id를 한 번씩 담은 목록이고 비어 있지 않으며 한도 안이다(글 하나로 담던 예전 값도 목록이 된다)
   if ('console' in l && (!Array.isArray(l.console) || !l.console.length || l.console.length > LIMIT.games
     || new Set(l.console).size !== l.console.length || l.console.some(id => APP_BY_ID[id]?.folder !== 'games'))) fail(`${where}: 추천 게임`, l.console);
@@ -241,7 +249,7 @@ for (let i = 0; i < ROUNDS; i++) {
   const raw = pick([
     junk(),
     { owner: junk(), scenes: junk(), likes: junk(), greeting: junk(), decor: pick([junk(), { wall: junk() }]), picture: pick([junk(), brokenCustom()]), records: pick([junk(), { [pick(RECORD_APPS)]: junk() }]), pet: pick([junk(), { id: junk(), pats: junk() }, { id: pick(PET_CODES), pats: junk() }]) },
-    { owner: 'a', scenes: { room: Array.from({ length: int(6) }, junk), playground: junk() }, likes: { computer: junk(), console: junk(), bookshelf: [junk(), junk()], radio: junk(), tv: [junk()], 'test-paper': [junk(), { question: junk(), choices: [junk(), junk(), junk()], answer: junk() }] } },
+    { owner: 'a', scenes: { room: Array.from({ length: int(6) }, junk), playground: junk() }, likes: { computer: pick([junk(), [junk(), { url: junk(), name: junk() }]]), console: junk(), bookshelf: [junk(), junk()], radio: junk(), tv: [junk()], 'test-paper': [junk(), { question: junk(), choices: [junk(), junk(), junk()], answer: junk() }] } },
     { owner: 'a', items: [junk(), { id: pick(FURNITURE).id, x: int(14) - 1, y: int(14) - 1, wall: junk(), r: junk() }] },
   ]);
   let home = null;
@@ -262,7 +270,7 @@ let full = 0;
   const games = APPS.filter(a => a.folder === 'games').map(a => a.id).sort((a, b) => b.length - a.length);
   // 한도보다 over만큼 많이, 길게 채운다
   const fill = over => ({
-    computer: { url: address('http', 0), name: ko(LIMIT.gameName + over) },
+    computer: list(LIMIT.sites + over, i => ({ url: address('http', i), name: ko(LIMIT.siteName + over) })),
     console: games.slice(0, LIMIT.games + over),
     bookshelf: list(LIMIT.books + over, i => ({ title: ko(LIMIT.bookTitle + over), author: ko(LIMIT.bookAuthor + over), note: ko(LIMIT.bookNote + over), color: i % LIMIT.bookColors })),
     radio: list(LIMIT.cds + over, i => ({ url: `https://music.apple.com/kr/playlist/${'a'.repeat(150)}/pl.${String(i).padEnd(64, 'a')}`, name: ko(LIMIT.cdName + over), color: 1 + i % (LIMIT.cdColors - 1) })),
@@ -684,6 +692,9 @@ for (const link of OLD_DESK_LINKS) if (JSON.stringify(decodeHome(link)?.scenes.r
 // 추천 게임을 하나만 고르던 때(2026-11-18 전)의 링크: 게임기에 파일 정리 10 하나를 글로 담았다({"G":"file-ten"}). 한 개짜리 목록으로 열린다
 const OLD_CONSOLE = 'BA3smJsg6rKM7J6E6riwAAEAeyJHIjoiZmlsZS10ZW4ifQ';
 if (JSON.stringify(decodeHome(OLD_CONSOLE)?.likes) !== '{"console":["file-ten"]}') fail('추천 게임이 하나뿐인 옛 링크가 한 개짜리 목록으로 열리지 않는다', decodeHome(OLD_CONSOLE));
+// 컴퓨터에 웹 게임 하나만 담던 때(2026-11-29 전)의 링크: {"C":{"u":"~hexample.com/game","m":"좋아하는 게임"}}. 서버에 올린 방도 같은 글이다. 한 개짜리 즐겨찾기로 열린다
+const OLD_COMPUTER = 'BA3smJsg7Lu07ZOo7YSwAAEAeyJDIjp7InUiOiJ-aGV4YW1wbGUuY29tL2dhbWUiLCJtIjoi7KKL7JWE7ZWY64qUIOqyjOyehCJ9fQ';
+if (JSON.stringify(decodeHome(OLD_COMPUTER)?.likes) !== '{"computer":[{"url":"https://example.com/game","name":"좋아하는 게임"}]}') fail('웹 게임 하나를 담은 옛 링크가 한 개짜리 즐겨찾기로 열리지 않는다', decodeHome(OLD_COMPUTER));
 
 console.log(`공유 링크 무작위 점검: 왕복 ${ROUNDS}번, 망가진 링크 ${ROUNDS}번(그 가운데 ${opened}번은 집으로 열림), 아무 값 ${ROUNDS}번, 옛 책상이 든 방 ${ROUNDS / 10}개, 세 갈래 비교 ${ROUNDS / 20}번(그 가운데 ${asked}번은 물음), 가장 긴 링크 ${longest}자, 꽉 채운 방 ${full}자(서버 한도 ${MAX_CODE}자)`);
 for (const e of examples) console.log(`실패 ${e}`);

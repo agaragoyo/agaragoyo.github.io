@@ -43,10 +43,12 @@ const NOT_IMAGE = fileURLToPath(new URL('../README.md', import.meta.url));
 // 손님 화면에서 스크립트가 돌지 않는지 볼 집. 이름과 글에 HTML을, 주소에 javascript:를 넣는다
 const EVIL = {
   owner: '<img src=x>',
-  scenes: { room: [{ id: 'bookshelf', x: 2, y: 2 }, { id: 'study-desk', x: 5, y: 2 }, { id: 'radio', x: 5, y: 2 }] },
+  scenes: { room: [{ id: 'bookshelf', x: 2, y: 2 }, { id: 'study-desk', x: 5, y: 2 }, { id: 'radio', x: 5, y: 2 }, { id: 'computer', x: 6, y: 2 }] },
   likes: {
     bookshelf: [{ title: '<b>굵게</b><script>window.__xss=1</script>', note: '<img src=x onerror="window.__xss=1">' }],
-    computer: { url: 'javascript:alert(1)' },
+    // 즐겨찾기: javascript: 주소의 사이트는 빠지고, 이름에 HTML이 든 사이트는 이름이 글자로만 보인다.
+    // 이름은 20자(LIMIT.siteName)에서 잘리므로 잘려도 스크립트가 남는 20자짜리 글을 넣는다
+    computer: [{ url: 'javascript:alert(1)', name: '나쁜 주소' }, { url: 'https://example.com/', name: '<svg onload=__xss=1>' }],
     // 애플 뮤직 플레이리스트는 이름과 표지를 받으러 가지 않아 서버에 묻지 않는다. 유튜브 CD는 음악 창을 띄워 보기만 한다(재생은 보지 않는다)
     radio: [{ url: 'https://music.apple.com/kr/playlist/x/pl.u-abcdefgh', name: '<img src=x onerror=window.__xss=1>', color: 2 }, { url: 'https://youtu.be/96URE_-aj-8', name: '유튜브 CD', color: 1 }],
   },
@@ -74,7 +76,7 @@ const LONG = {
   greeting: WORST.ko,
   scenes: HOME.scenes,
   likes: {
-    computer: { url: LONG_LINK, name: WORST.emoji },
+    computer: KINDS.map(k => ({ url: LONG_LINK, name: WORST[k] })), // 즐겨찾기 여섯 개(한도)
     console: ['fireboy-watergirl', 'outlet-villains', 'avatar-star-shu', 'prison-escape'], // 추천 게임 네 개(id가 긴 것)
     bookshelf: KINDS.map((k, i) => ({ title: WORST[k], author: WORST[k], note: WORST[i === 1 ? 'lines' : k], color: i })),
     tv: KINDS.map((k, i) => ({ title: WORST[k], year: WORST[k], by: WORST[k], why: WORST[k], link: LONG_LINK, color: i })),
@@ -4048,11 +4050,44 @@ async function walk(page, base) {
   await use('corkboard', () => !!document.querySelector('.closeup .cork-card'), '짧은 링크가 없는 코르크 보드는 안내가 열린다');
   await press(page, 'Escape');
 
-  await use('computer', () => !!document.querySelector('#windows .computer-app a[target="_blank"]'), '컴퓨터가 새 탭 안내 창을 연다');
-  check('컴퓨터의 링크는 주인이 넣은 주소이고 우리 주소를 알리지 않는다', await page.run(() => { const a = document.querySelector('#windows .computer-app a[target="_blank"]'); return a.href === 'https://example.com/' && a.rel.includes('noreferrer'); }));
-  await page.run(clickOnce, '#windows .like-edit');
-  await sleep(200);
-  await probe('컴퓨터 게임 고치기');
+  // 컴퓨터 즐겨찾기. 점검용 집에는 사이트 하나를 2026-11-29 전의 모양({ url, name })으로 심었고, 심을 때 검사가 한 개짜리 목록으로 바꾼다
+  await use('computer', () => document.querySelectorAll('#windows .computer-app .fav-open').length === 1, '컴퓨터가 사이트 하나가 든 즐겨찾기 목록을 연다');
+  check('웹 게임 하나를 담던 때의 컴퓨터는 그 게임이 한 줄인 즐겨찾기로 열린다', await page.run(() => document.querySelector('#windows .fav-name').textContent === '점검용 게임'
+    && JSON.stringify(JSON.parse(localStorage.getItem('agarago.home.v3')).likes.computer) === '[{"url":"https://example.com/","name":"점검용 게임"}]'));
+  await page.run(clickOnce, '#windows .fav-open');
+  check('즐겨찾기의 줄을 누르면 새 탭 안내로 바뀌고, 링크는 주인이 넣은 주소이며 우리 주소를 알리지 않는다', await until(page, () => {
+    const a = document.querySelector('#windows .computer-app a[target="_blank"]');
+    return !!a && a.href === 'https://example.com/' && a.rel.includes('noreferrer');
+  }, 2000));
+  await probe('컴퓨터의 새 탭 안내');
+  await page.run(clickText, '#windows .btn', '취소');
+  check('새 탭 안내의 취소는 즐겨찾기 목록으로 돌아간다', await until(page, () => document.querySelectorAll('#windows .fav-open').length === 1, 2000));
+  // 주인: 알아보지 못하는 주소는 넣지 않고, https://를 빼고 적은 주소는 https로 넣으며, 여섯 개가 차면 넣기 단추 대신 한도를 알린다
+  const addSite = (url, name) => page.run((u, n) => {
+    [...document.querySelectorAll('#windows .btn')].find(b => b.textContent === '사이트 넣기')?.click();
+    const [nameIn, urlIn] = document.querySelectorAll('#windows .like-field input');
+    nameIn.value = n;
+    urlIn.value = u;
+    document.querySelector('#windows .like-form').requestSubmit();
+    return true;
+  }, url, name);
+  await addSite('javascript:alert(1)', '나쁜 주소');
+  check('알아보지 못하는 주소는 즐겨찾기에 넣지 않고 오류를 보인다', await page.run(() => !document.querySelector('#windows .like-error').hidden && !document.querySelector('#windows .fav-open')));
+  await probe('컴퓨터 사이트 넣기 오류');
+  await page.run(clickText, '#windows .btn', '취소');
+  for (const [u, n] of [['poki.com/kr', ''], ['https://b.example/', '둘'], ['https://c.example/', '셋'], ['https://d.example/', '넷'], ['https://e.example/', '다섯']]) await addSite(u, n);
+  check('즐겨찾기에 여섯 개를 넣으면 넣기 단추 대신 한도를 알리고, 이름 없는 사이트는 주소의 사이트 이름으로 보인다', await until(page, () => document.querySelectorAll('#windows .fav-open').length === 6
+    && ![...document.querySelectorAll('#windows .btn')].some(b => b.textContent === '사이트 넣기')
+    && !!document.querySelector('#windows .fav-full')
+    && document.querySelectorAll('#windows .fav-name')[1].textContent === 'poki.com', 2000));
+  check('https://를 빼고 적은 주소는 https 주소로 담긴다', await page.run(() => JSON.parse(localStorage.getItem('agarago.home.v3')).likes.computer[1].url === 'https://poki.com/kr'));
+  check('즐겨찾기 여섯 줄의 창은 스크롤하지 않아도 단추 줄까지 보인다', await page.run(() => { const b = document.querySelector('#windows .computer-app'); return b.scrollHeight <= b.clientHeight + 1; }));
+  await probe('즐겨찾기 여섯 줄');
+  await page.run(() => document.querySelectorAll('#windows .fav-row')[2].querySelector('.btn').click());
+  await sleep(100);
+  await probe('컴퓨터 사이트 고치기');
+  await page.run(clickText, '#windows .btn', '지우기');
+  check('고치는 칸의 지우기는 그 사이트만 빼고 목록으로 돌아간다', await until(page, () => [...document.querySelectorAll('#windows .fav-name')].map(s => s.textContent).join(',') === '점검용 게임,poki.com,셋,넷,다섯', 2000));
   await closeWindows();
 
   // ---------- 방 꾸미기: 끌기와 돌리기 ----------
@@ -4603,9 +4638,16 @@ async function walk(page, base) {
     && document.querySelector('.closeup .shelf-note-text').textContent.includes('<img')));
   check('javascript: 주소는 집에 담기지 않는다', await page.run(async () => {
     const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
-    return !decodeHome(location.hash.slice(3)).likes.computer;
+    return JSON.stringify(decodeHome(location.hash.slice(3)).likes.computer.map(s => s.url)) === '["https://example.com/"]';
   }));
   await press(page, 'Escape');
+  await page.run(clickTwice, '#wallpaper .furn[data-id="computer"]');
+  await until(page, () => !!document.querySelector('#windows .computer-app .fav-name'), 15000);
+  check('손님 화면의 즐겨찾기 이름도 글자로만 보이고 javascript: 주소의 사이트는 없다', await page.run(() => !window.__xss
+    && !document.querySelector('#stage img[src="x"], #stage svg[onload]')
+    && [...document.querySelectorAll('#windows .fav-name')].map(s => s.textContent).join('|') === '<svg onload=__xss=1>'),
+  await page.run(() => [...document.querySelectorAll('#windows .fav-name')].map(s => s.textContent).join('|') || '즐겨찾기 줄 없음'));
+  await page.run(() => { for (const b of document.querySelectorAll('#windows .win .win-close')) b.click(); });
   await page.run(clickTwice, '#wallpaper .furn[data-id="radio"]');
   await until(page, () => !!document.querySelector('.closeup .cd-pick'), 15000);
   check('손님 화면의 CD 이름도 글자로만 보이고 주인이 고른 색이다', await page.run(() => !window.__xss
@@ -5745,12 +5787,14 @@ async function walk(page, base) {
   check('긴 이름의 CD를 넣으면 라디오 표시창에 이름이 뜬다', await until(page, () => !!document.querySelector('.closeup .radio-lcd')?.textContent.startsWith('🎮'), 3000));
   await probe('긴 이름의 CD를 넣은 라디오');
   await shut();
-  await use('computer', () => !!document.querySelector('#windows .computer-app .link-row'), '긴 이름의 게임과 긴 주소를 넣은 옛날 컴퓨터가 열린다');
-  // 창 안은 스크롤되어 cutText가 보지 않는다. 열리는 곳이 여러 줄로 꺾여 단추 줄이 창 아래로 밀리면 스크롤해야 단추가 보인다
-  check('긴 주소를 넣은 옛날 컴퓨터 창은 스크롤하지 않아도 단추 줄까지 보인다', await page.run(() => {
-    const body = document.querySelector('#windows .computer-app');
-    return body.scrollHeight <= body.clientHeight + 1;
-  }));
+  await use('computer', () => document.querySelectorAll('#windows .computer-app .fav-open').length === 6, '긴 이름과 긴 주소의 사이트 여섯 개를 넣은 즐겨찾기가 열린다');
+  // 창 안은 스크롤되어 cutText가 보지 않는다. 이름이나 열리는 곳이 여러 줄로 꺾여 단추 줄이 창 아래로 밀리면 스크롤해야 단추가 보인다
+  const computerFits = () => { const body = document.querySelector('#windows .computer-app'); return body.scrollHeight <= body.clientHeight + 1; };
+  check('긴 이름의 즐겨찾기 창은 스크롤하지 않아도 단추 줄까지 보인다', await page.run(computerFits));
+  await page.run(n => document.querySelectorAll('#windows .fav-open')[n].click(), KINDS.indexOf('emoji'));
+  await sleep(200);
+  await probe('긴 이름과 긴 주소의 새 탭 안내');
+  check('긴 이름과 긴 주소의 새 탭 안내도 스크롤하지 않아도 단추 줄까지 보인다', await page.run(computerFits));
   await closeWindows();
   // 움직임 줄이기를 켠 사람에게는 화면 보호기가 인사말을 가운데에 멈춰 보인다. 화면보다 긴 인사말은 줄을 바꿔 화면 안에 든다
   await page.send('Emulation.setEmulatedMedia', { media: '', features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
@@ -5808,6 +5852,8 @@ async function walk(page, base) {
   check('손님의 TV에는 소문 띠가 없다', await page.run(() => !document.querySelector('.closeup .tv-hint')));
   await shut();
   await use('radio', () => document.querySelectorAll('.closeup .cd-pick').length === 6, '손님에게도 긴 이름의 CD가 펼쳐진다');
+  await shut();
+  await use('computer', () => document.querySelectorAll('#windows .computer-app .fav-open').length === 6, '손님에게도 긴 이름의 즐겨찾기 여섯 줄이 열린다');
   await shut();
   await use('console', () => document.querySelectorAll('.closeup .console-picks .console-game').length === 4, '손님에게도 추천 게임 네 개가 맨 위에 선다');
   check('손님의 게임기는 추천 게임을 고른 차례로 스크롤하지 않고 다 보여 준다', await page.run(want => {
