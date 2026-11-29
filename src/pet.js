@@ -15,7 +15,7 @@
 // 그때 종류마다의 소리(data/pets.js의 sound)를 한 번 낸다. 소리는 아바타가 다 걸어온 뒤에 나서 누른 순간보다 늦으므로, 사파리가 막지 않게
 // 누른 순간에 소리를 만들어 둔다(pat의 prime, known-issues 101).
 // 물과 밥은 집에 저장해야 해서 넣지 않았다. 펫이 선 칸과 하는 일은 화면에만 있다(새로 고침하면 다른 칸에서 시작한다).
-// 혼자 노는 펫이 차지한 칸(걷는 동안은 두 칸)은 아바타가 지나가지 못하고(src/avatar.js의 host.others가 부르는 cells), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
+// 혼자 노는 펫이 차지한 칸(걷는 동안은 두 칸)은 아바타가 돌아서 가고(src/avatar.js의 host.others가 부르는 cells. 돌아갈 길이 없을 때만 지나간다), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
 // 가구와의 앞뒤는 아바타와 같은 규칙(depthZ)이다. 혼자 놀 때는 벽에 붙은 줄(x나 y가 0)에 가지 않는다. 아바타가 벽 가구와 문을 쓰러 가서 서는 칸이라서다.
 // 가구에 올라가는 종류(mood.perch, 고양이)는 혼자 놀다 쉬고 일어날 때 가끔(src/config.js의 PERCH.odds) 바닥 대신 가구로 걸어가, 가구 옆 칸에서
 // 윗면(data/furniture.js의 perch, src/rules.js의 perchesOf)으로 뛰어올라 웅크린 그림(loaf)으로 PERCH.stay 동안 쉬다가 옆 칸으로 뛰어내린다.
@@ -1119,7 +1119,7 @@ export function mountPet(host) {
       begin();
     },
     restyle,
-    // 아바타가 지나가지 못하는 칸(src/avatar.js의 host.others). 따라오는 펫은 아바타의 길을 막지 않아 비어 있다
+    // 아바타가 돌아서 가는 칸(src/avatar.js의 host.others. 돌아갈 길이 없으면 지나간다). 따라오는 펫은 아바타의 길을 막지 않아 비어 있다
     cells: () => (mode === 'follow' ? [] : claims()),
     claims,
     // 앉은 칸(걷는 중에는 들어가는 칸). 줄지어 따라올 때 뒤의 펫이 이 펫을 앞선 이로 삼는다(host.leader). 방에 없으면 null
