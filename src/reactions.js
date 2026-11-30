@@ -197,12 +197,14 @@ export function createReactions(os, furniture) {
     const thing = thingOf(furniture, item);
     const named = h('span', {}, title);
     const head = h('p', { className: 'like-card-head react-head' }, h('b', {}, '댓글'), named);
-    const fitHead = () => { if (named.isConnected) fitText(named); }; // 긴 이름은 말줄임표로 끝내고 마우스를 올리면 전체가 보인다(창이 붙은 뒤에 잰다)
+    // 긴 이름은 말줄임표로 끝내고 마우스를 올리면 전체가 보인다. 부르는 쪽이 창을 붙인 뒤에 재야 해서, 이 함수가 돌아간 바로 뒤(마이크로태스크)에 잰다
+    const fitHead = () => { if (named.isConnected) fitText(named); };
+    queueMicrotask(fitHead);
     const box = h('div', { className: `like-card react-card ${className}`.trim() }, head);
     const done = button('돌아가기', () => back());
     if (!homeId || !THING_RE.test(thing)) {
       box.append(h('div', { className: 'react-none' }, ...unavailable()), h('div', { className: 'link-row' }, done));
-      setTimeout(() => { fitHead(); done.focus(); }, 50);
+      setTimeout(() => done.focus(), 50);
       return box;
     }
 
@@ -340,7 +342,7 @@ export function createReactions(os, furniture) {
     box.append(error, h('div', { className: 'link-row react-foot' }, pager, done));
     say(h('p', {}, '댓글을 불러오는 중'));
     show(null);
-    setTimeout(() => { fitHead(); (text || done).focus(); }, 50);
+    setTimeout(() => (text || done).focus(), 50);
     return box;
   }
 
