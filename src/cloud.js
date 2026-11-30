@@ -3,12 +3,13 @@
 //   읽기: 로그인 없이 GET 한 번. 짧은 링크로 온 손님은 이것만 한다.
 //   쓰기: 익명 로그인(가입 없이 브라우저마다 하나 생기는 사용자)의 토큰으로 한다. 서버의 규칙이 방을 처음 올린 사용자만 고치고 지우게 한다.
 // 같은 서버에 코르크 보드 방명록의 쪽지도 둔다(아래 "쪽지"). 쪽지는 짧은 링크를 만든 방에만 붙는다.
+// 친구가 주인의 책, 작품, CD에 남기는 좋아요와 댓글도 같은 방 문서 아래에 둔다(아래 "좋아요와 댓글", F38).
 // 링크를 만든 사람이 원하면 방에 아이디를 달아, 친구가 이웃집 목록 창에서 아이디를 쳐서 찾아오게 한다(아래 "아이디").
 // 아이디를 정한 사람이 원하면 비밀번호도 정해, 다른 브라우저에서 아이디와 비밀번호로 로그인해 같은 방을 고친다(아래 "비밀번호", F36).
 // 규칙은 레포 맨 위의 firestore.rules에 있고, Firebase 콘솔에 게시한 규칙과 같아야 한다(known-issues 59).
 // API_KEY는 Firebase 웹 설정의 값이라 원래 웹페이지에 공개된다. 데이터는 규칙이 지킨다(AGENTS.md의 "공개 레포").
 // 이 컴퓨터에 남기는 것: { uid, refresh: 익명 로그인, id: 올린 방의 번호, sent: 마지막으로 올린 방 글자, handle: 그 방에 단 아이디,
-//   nick: 손님으로 쪽지를 붙일 때 마지막으로 쓴 닉네임, seen: 주인이 마지막으로 본 쪽지의 시각(밀리초),
+//   nick: 손님으로 쪽지나 댓글을 남길 때 마지막으로 쓴 닉네임, seen: 주인이 마지막으로 본 쪽지의 시각(밀리초),
 //   lost: 더는 고칠 수 없어 잊은 방 { id, uid, handle, why: 잊은 까닭, at: 잊은 시각, told: 주인이 안내를 닫았는지 },
 //   pw: 비밀번호가 있는 사용자인지(F36). 아래 세 칸은 pw가 참일 때만 남긴다(아래 "겹쳐 쓰기 막기"),
 //   rev: 서버 방 문서의 마지막 updateTime, edited: 이 브라우저에서 방을 마지막으로 고친 시각(밀리초), trying: 올리는 중인 방 글자,
@@ -26,6 +27,9 @@ const PATH = `projects/${PROJECT}/databases/(default)/documents`; // 문서 이�
 const DOCS = `https://firestore.googleapis.com/v1/${PATH}`;
 const HOMES = 'homes';
 const NOTES = 'notes'; // 방 문서 아래의 쪽지(homes/{방 번호}/notes/{쪽지 번호})
+const THINGS = 'things'; // 방 문서 아래의 물건(homes/{방 번호}/things/{물건}). 좋아요나 댓글이 달린 물건의 표시다(아래 "좋아요와 댓글")
+const HEARTS = 'hearts'; // 물건 아래의 좋아요(…/things/{물건}/hearts/{누른 사람의 uid})
+const COMMENTS = 'comments'; // 물건 아래의 댓글(…/things/{물건}/comments/{댓글 번호})
 const HANDLES = 'handles'; // 아이디(handles/{아이디}, 그 아이디의 방 번호를 담는다)
 // 아이디의 글자와 길이. firestore.rules의 handle.matches와 같아야 한다(tools/check.py가 본다).
 // 영문은 소문자로만 두어 대문자와 소문자를 가리지 않고(normalHandle이 바꾼다), 한글은 완성된 글자만 받는다
@@ -37,6 +41,15 @@ export const NOTE = {
   text: 60,  // 글 글자 수
   colors: 4, // 포스트잇 색 가짓수. 규칙은 color를 0부터 colors - 1까지 받는다
   page: 12,  // 보드에 한 번에 붙이는 쪽지 수. 규칙은 한 번에 30장까지만 읽게 한다
+};
+// 좋아요와 댓글(F38)을 다는 물건의 이름: 가구 글자(책 B, 작품 T, CD R)와 열쇠 4글자(src/likes.js의 thingOf). firestore.rules의 thing.matches와 같아야 한다(tools/check.py가 본다)
+export const THING_RE = /^[BTR][0-9A-Za-z]{4}$/;
+// 댓글 한도. 쪽지와 같은 글자 수다. name, text는 firestore.rules의 validComment와, page에 하나를 더한 수와 hearts는 규칙의 읽기 한도 안이어야 한다(tools/check.py가 본다)
+export const COMMENT = {
+  name: 12,    // 닉네임
+  text: 60,    // 댓글
+  page: 8,     // 댓글 창에 한 번에 보이는 댓글 수
+  hearts: 100, // 물건 하나의 좋아요를 한 번에 받는 수. 그보다 많으면 "100개 넘게"로 센다
 };
 const ID_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
 const ID_LENGTH = 8;
@@ -432,7 +445,7 @@ async function uploadGuarded(id, code, me, stamp) {
 // 공유하기 창의 "링크 만들기". 방을 올리고 번호를 돌려준다.
 export const share = code => queueMine(stamp => upload(code, true, stamp));
 
-// 서버의 방과 그 방에 붙은 쪽지, 방에 단 아이디를 지우고 번호를 잊는다. 이미 보낸 짧은 링크는 더는 열리지 않는다.
+// 서버의 방과 그 방에 붙은 쪽지, 물건에 달린 좋아요와 댓글(F38), 방에 단 아이디를 지우고 번호를 잊는다. 이미 보낸 짧은 링크는 더는 열리지 않는다.
 // 아이디를 먼저 지운다. 방만 지우면 아이디가 없는 방을 가리킨 채 남아 다른 사람이 그 아이디를 정하지 못한다.
 // 이웃집에 고정한 방(data/neighbors.js의 keep)은 지우지 않는다. 부르는 쪽(로그인 화면의 이 컴퓨터 초기화, 공유하기의 링크 지우기)이
 // 먼저 src/neighbors.js의 pinnedHere()를 보고 막는다(이 파일이 neighbors.js를 부르면 서로 부르게 되어 여기서는 보지 않는다). tools/check.py가 부르는 파일에 pinnedHere가 있는지 본다.
@@ -445,6 +458,7 @@ export function unshare() {
     rememberFor(me, { handle: null });
     try {
       await clearNotes(id, me);
+      await clearThings(id, me);
       await request(`${DOCS}/${HOMES}/${id}?key=${API_KEY}`, { method: 'DELETE', headers: { Authorization: `Bearer ${me.token}` } });
     } catch (err) {
       if (err.reason !== 'denied') throw err; // denied: 이미 없거나 이 사용자의 방이 아니다. 어느 쪽이든 번호만 잊는다
@@ -833,6 +847,152 @@ async function clearNotes(homeId, me) {
       });
     }
     if (notes.length < 30) return;
+  }
+}
+
+// ---------- 좋아요와 댓글(F38) ----------
+// 친구가 주인의 책, 작품, CD(물건)에 좋아요와 댓글을 남긴다. 쪽지처럼 서버에 방이 있어야 해서 짧은 링크를 만든 방에서만 된다.
+// 물건마다 homes/{방 번호}/things/{물건} 아래에 hearts(좋아요)와 comments(댓글)를 둔다. 물건은 가구 글자와 열쇠다(THING_RE, src/likes.js의 thingOf).
+// 물건마다 컬렉션을 따로 두어서, 한 물건의 댓글을 최근 것부터 받는 질의가 쪽지와 같은 꼴이다(물건으로 거르면서 시각으로 줄 세우면 Firestore에 복합 색인을 따로 만들어야 한다).
+// 좋아요는 문서 번호가 누른 사람의 uid라서 한 사람이 한 물건에 한 번만 누른다. 누른 사람은 아이디(handle)나, 아이디가 없으면 이름(name)으로 보인다.
+// 아이디는 서버의 규칙이 그 계정이 정한 아이디인지 본다(firestore.rules의 validHeart). 이름은 쪽지의 닉네임처럼 확인하지 않으므로 @로 시작하지 못하게 해서
+// 화면에서 @가 붙은 것은 늘 확인된 아이디다.
+// 물건 문서(표시)는 좋아요나 댓글을 남기는 요청이 같이 쓴다. 링크를 지울 때 주인은 이 표시로 빼 둔 물건까지 찾아 모두 지운다(clearThings).
+// 받은 이름과 댓글은 누구든 쓸 수 있는 값이므로, 쓰는 쪽(src/reactions.js)이 글자 수를 다시 줄이고 h()의 자식(글자)으로만 넣는다.
+const thingPath = (homeId, thing) => `${PATH}/${HOMES}/${homeId}/${THINGS}/${thing}`;
+// 물건 표시를 쓰는 일. 문서를 통째로 { at: 서버 시각 }으로 쓴다(없으면 만들고 있으면 덮는다)
+const markThing = (homeId, thing) => ({
+  update: { name: thingPath(homeId, thing), fields: {} },
+  updateTransforms: [{ fieldPath: 'at', setToServerValue: 'REQUEST_TIME' }],
+});
+
+// 물건 아래의 한 컬렉션을 최근 것부터 limit개 받는다. after(받아 둔 문서 { id, at })를 주면 그보다 먼저 쓴 것부터 받는다. 쪽지의 queryNotes와 같은 꼴이다
+async function queryUnder(parent, collectionId, limit, after = null) {
+  const structuredQuery = {
+    from: [{ collectionId }],
+    orderBy: [
+      { field: { fieldPath: 'createdAt' }, direction: 'DESCENDING' },
+      { field: { fieldPath: '__name__' }, direction: 'DESCENDING' },
+    ],
+    limit,
+  };
+  if (after) structuredQuery.startAt = { values: [{ timestampValue: after.at }, { referenceValue: `${parent}/${collectionId}/${after.id}` }], before: false };
+  const rows = await request(`https://firestore.googleapis.com/v1/${parent}:runQuery?key=${API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ structuredQuery }),
+  });
+  return (Array.isArray(rows) ? rows : []).filter(r => r.document).map(r => r.document);
+}
+const docId = doc => doc.name.slice(doc.name.lastIndexOf('/') + 1);
+const field = (f, k) => f?.[k]?.stringValue || '';
+
+// 물건 하나의 좋아요. 최근 것부터 COMMENT.hearts개까지 { uid, handle, name, at }으로 받는다. full이면 더 있을 수 있다
+export async function fetchHearts(homeId, thing) {
+  const docs = await queryUnder(thingPath(homeId, thing), HEARTS, COMMENT.hearts);
+  const hearts = docs.map(d => ({ uid: docId(d), handle: field(d.fields, 'handle'), name: field(d.fields, 'name'), at: d.fields?.createdAt?.timestampValue || '' }));
+  return { hearts, full: hearts.length >= COMMENT.hearts };
+}
+
+// 좋아요를 누르거나(on) 취소한다. who: 누른 사람 { handle }이나 { name }(src/reactions.js의 whoAmI). 돌려주는 것은 이 브라우저의 uid다.
+// 같은 사람이 이미 누른 좋아요(다른 탭에서 눌렀다)를 다시 누르면 서버가 덮어쓰지 않고 거절한다(ALREADY_EXISTS, 규칙이 고치기를 막으면 PERMISSION_DENIED).
+// 그때는 내 좋아요 문서를 읽어 보고 있으면 이미 눌린 것이라 성공으로 본다
+export async function setHeart(homeId, thing, on, who) {
+  const me = await auth();
+  const name = `${thingPath(homeId, thing)}/${HEARTS}/${me.uid}`;
+  if (!on) {
+    await request(`https://firestore.googleapis.com/v1/${name}?key=${API_KEY}`, { method: 'DELETE', headers: { Authorization: `Bearer ${me.token}` } });
+    return me.uid;
+  }
+  const fields = who.handle ? { handle: { stringValue: who.handle } } : { name: { stringValue: who.name } };
+  try {
+    await request(`${DOCS}:commit?key=${API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${me.token}` },
+      body: JSON.stringify({
+        writes: [
+          markThing(homeId, thing),
+          { update: { name, fields }, currentDocument: { exists: false }, updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }] },
+        ],
+      }),
+    });
+  } catch (err) {
+    if (err.code !== 'ALREADY_EXISTS' && err.reason !== 'denied') throw err;
+    const there = await request(`https://firestore.googleapis.com/v1/${name}?key=${API_KEY}`).catch(() => null);
+    if (!there) throw err;
+  }
+  return me.uid;
+}
+
+// 서버 문서 하나를 댓글 { id, uid, name, text, at }으로 바꾼다. at은 남긴 시각(서버의 ISO 글자)이다
+const toComment = d => ({ id: docId(d), uid: field(d.fields, 'uid'), name: field(d.fields, 'name'), text: field(d.fields, 'text'), at: d.fields?.createdAt?.timestampValue || '' });
+
+// 물건 하나의 댓글을 최근 것부터 한 장(COMMENT.page개) 받는다. 하나를 더 받아 보고 그보다 먼저 남긴 댓글이 있는지(more) 알린다
+export async function fetchComments(homeId, thing, after = null) {
+  const docs = await queryUnder(thingPath(homeId, thing), COMMENTS, COMMENT.page + 1, after);
+  const comments = docs.map(toComment);
+  return { comments: comments.slice(0, COMMENT.page), more: comments.length > COMMENT.page };
+}
+
+// 댓글을 남기고 남긴 댓글을 돌려준다. 쪽지(postNote)처럼 createdAt은 서버 시각이고, 같은 번호의 댓글이 있으면 덮지 않고 실패한다
+export async function postComment(homeId, thing, { name, text: body }) {
+  const me = await auth();
+  const id = randomId(NOTE_ID_LENGTH);
+  const res = await request(`${DOCS}:commit?key=${API_KEY}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${me.token}` },
+    body: JSON.stringify({
+      writes: [
+        markThing(homeId, thing),
+        {
+          update: { name: `${thingPath(homeId, thing)}/${COMMENTS}/${id}`, fields: { uid: { stringValue: me.uid }, name: { stringValue: name }, text: { stringValue: body } } },
+          currentDocument: { exists: false },
+          updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+        },
+      ],
+    }),
+  });
+  rememberFor(me, { nick: name }); // 쪽지와 같은 닉네임 칸을 쓴다(lastNick)
+  const at = res?.writeResults?.[1]?.transformResults?.[0]?.timestampValue || res?.commitTime || new Date().toISOString();
+  return { id, uid: me.uid, name, text: body, at };
+}
+
+// 댓글을 지운다. 규칙이 쓴 사람과 방 주인에게만 허락한다(이미 지워진 댓글은 그대로 성공한다)
+export async function removeComment(homeId, thing, id) {
+  const me = await auth();
+  await request(`https://firestore.googleapis.com/v1/${thingPath(homeId, thing)}/${COMMENTS}/${id}?key=${API_KEY}`, { method: 'DELETE', headers: { Authorization: `Bearer ${me.token}` } });
+}
+
+// 링크를 지우기 전에(unshare) 방의 모든 물건의 좋아요와 댓글, 물건 표시를 지운다. 방 문서가 없어지면 규칙이 주인을 알아보지 못해 지울 수 없다.
+// 빼 둔 물건의 것도 표시로 찾아 지운다. 쪽지(clearNotes)처럼 한 요청에 10개씩 지운다(규칙이 문서마다 방 문서를 한 번 읽는다)
+async function clearThings(homeId, me) {
+  const drop = async names => {
+    for (let i = 0; i < names.length; i += 10) {
+      await request(`${DOCS}:commit?key=${API_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${me.token}` },
+        body: JSON.stringify({ writes: names.slice(i, i + 10).map(name => ({ delete: name })) }),
+      });
+    }
+  };
+  for (let round = 0; round < 50; round++) {
+    const things = await request(`${DOCS}/${HOMES}/${homeId}:runQuery?key=${API_KEY}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId: THINGS }], limit: 30 } }),
+    });
+    const list = (Array.isArray(things) ? things : []).filter(r => r.document).map(r => r.document.name);
+    for (const thing of list) {
+      for (const [collectionId, limit] of [[HEARTS, COMMENT.hearts], [COMMENTS, 30]]) {
+        for (let page = 0; page < 50; page++) {
+          const docs = await queryUnder(thing, collectionId, limit);
+          await drop(docs.map(d => d.name));
+          if (docs.length < limit) break;
+        }
+      }
+      await drop([thing]);
+    }
+    if (list.length < 30) return;
   }
 }
 

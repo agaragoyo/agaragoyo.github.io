@@ -2080,6 +2080,7 @@ body.grabbing .coach-ring, body.grabbing .coach-arrow { visibility: hidden; }
 .shelf-note-text { font-size: 19px; line-height: 1.7; white-space: pre-line; word-break: keep-all; overflow-wrap: anywhere; }
 .shelf-note .shelf-note-none { color: #6b4b72; }
 .shelf-tools { display: flex; gap: 8px; }
+.shelf-bar { display: flex; gap: 8px; } /* 주인의 고치기와 빼기(.shelf-tools), 친구의 좋아요와 댓글(.react-row)이 한 줄에 선다 */
 /* 안쪽 벽 색을 바탕색으로도 깔아, 그림을 못 받아도 글이 읽힌다 */
 .shelf-empty { grid-area: 2 / 2; place-self: center; display: grid; justify-items: center; gap: 14px; background: var(--inside); font-size: 18px; }
 .shelf-empty p { margin: 0; }
@@ -2595,6 +2596,99 @@ body.grabbing .coach-ring, body.grabbing .coach-arrow { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) {
   .cork-note.fresh { animation: none; }
 }
+
+/* 좋아요와 댓글(src/reactions.js, F38). 책장, TV, 라디오 가까이 보기에서 고른 물건의 단추 줄과 댓글 창이다.
+   단추 줄은 하트(손님만), 좋아요 수, 댓글 수다. 단추는 .btn이라 밤에도 밝고, 종이(누른 사람, 댓글 창)도 밤에 바탕과 글자색을 고정한다(known-issues 47) */
+.react-row { position: relative; display: flex; gap: 8px; }
+/* 하트는 작은 글꼴에 없는 글자라 도트 그림으로 그린다(7×6점, 한 점 2px). 누르기 전에는 빈 하트, 누른 뒤에는 빨간 하트다 */
+.react-heart { display: inline-flex; align-items: center; justify-content: center; min-width: 46px; }
+.react-heart::before {
+  content: '';
+  width: 14px;
+  height: 12px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%235a3a5e' fill-rule='evenodd' d='M1 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1H0V1h1zM1 1h2v1h1V1h2v2h-1v1h-1v1h-1v-1h-1v-1h-1z'/%3E%3C/svg%3E") 0 0 / 100% 100% no-repeat;
+}
+.react-heart[aria-pressed="true"]::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 7 6' shape-rendering='crispEdges'%3E%3Cpath fill='%23e0405a' d='M1 0h2v1h1V0h2v1h1v2h-1v1h-1v1h-1v1h-1v-1h-1v-1h-1v-1H0V1h1z'/%3E%3Cpath fill='%23ffb3bf' d='M1 1h1v1H1z'/%3E%3C/svg%3E");
+}
+/* 좋아요를 누른 사람: 좋아요 수 단추 위에 뜨는 작은 종이. 아이디(@)는 파란 굵은 글씨다 */
+.react-who {
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 2;
+  width: 240px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 10px 14px;
+  border: 3px solid #2f231b;
+  border-radius: 8px;
+  background: #fffaf0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink);
+  text-shadow: none;
+  scrollbar-width: thin;
+}
+.react-who p { margin: 0; }
+.react-who .react-who-head { margin-bottom: 4px; font-weight: 700; }
+.react-who ul { margin: 0; padding: 0; list-style: none; }
+.react-who li { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.react-who li.react-id { font-weight: 700; color: #1f4f9c; }
+.react-who .react-who-more { margin-top: 4px; font-size: 12px; color: #6b5a4a; }
+/* 댓글 창: 가구 화면의 넣는 칸(.like-card) 자리에 뜬다. 목록은 높이가 정해져 있고 넘치면 그 안에서 스크롤한다.
+   TV 화면(높이 448px)에 들도록 머리, 목록 176px, 쓰는 줄, 아래 줄을 합쳐 340px 남짓으로 둔다 */
+.react-card { display: flex; flex-direction: column; gap: 10px; }
+.react-head { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.react-head span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 15px; font-weight: 400; color: #6b5a4a; }
+.react-list {
+  height: 176px;
+  overflow-y: auto;
+  border: 2px solid #2f231b40;
+  border-radius: 6px;
+  background: #fffdf6;
+  scrollbar-width: thin;
+  scrollbar-color: #b9a98f transparent;
+}
+.react-comment { position: relative; padding: 7px 12px 8px; border-bottom: 1px solid #2f231b22; }
+.react-meta { display: flex; align-items: center; gap: 8px; min-height: 24px; font-size: 13px; color: #6b5a4a; }
+.react-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--ink); }
+.react-meta span { flex: none; }
+.react-remove {
+  flex: none;
+  margin-left: auto;
+  padding: 2px 6px;
+  border: 1px solid #2a1f1866;
+  border-radius: 3px;
+  background: #fff;
+  font: 12px var(--font);
+  color: #2a1f18;
+  cursor: var(--cur-hand);
+}
+.react-remove:hover, .react-remove:focus-visible { box-shadow: inset 0 0 0 2px #f8b33a; }
+.react-card p.react-text { margin-top: 2px; font-size: 15px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+/* 지우기를 누르면 그 댓글 자리에 결과를 말하는 단추가 뜬다 */
+.react-ask { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 0 12px; background: #fff1cc; font-size: 14px; }
+.react-ask-row { display: flex; flex: none; gap: 6px; }
+.react-ask .btn { padding: 4px 8px; font-size: 13px; }
+.react-empty { display: grid; place-content: center; justify-items: center; gap: 6px; height: 100%; padding: 0 16px; text-align: center; color: #6b5a4a; }
+.react-form { display: flex; align-items: center; gap: 8px; }
+.react-form input {
+  min-width: 0;
+  padding: 5px 8px;
+  border: 2px solid;
+  border-color: var(--bev-mid) var(--bev-hi) var(--bev-hi) var(--bev-mid);
+  background: #fffdf6;
+  font: 15px var(--font);
+  color: #2a1f18;
+}
+.react-form input:first-child { flex: 0 0 124px; }
+.react-form input + input { flex: 1; }
+.react-count-len { flex: none; font-size: 13px; color: #6b5a4a; }
+.react-card .react-foot { align-items: center; justify-content: space-between; margin-top: 0; }
+.react-pager { display: flex; gap: 8px; }
+.react-none { display: grid; gap: 4px; padding: 8px 0 4px; }
+.react-none .react-go { justify-content: flex-start; margin-top: 8px; }
 
 /* 시험지(src/apps/test-paper-app.js): 학교 시험지 한 장. 위 칸에 "○○ 능력고사"와 이름 줄, 오른쪽에 점수 칸이 있고
    문제마다 번호와 보기(두 칸씩 두 줄)가 이어진다. 폭 640px에 좌우 여백 42px라 본문은 556px, 보기 한 칸은 250px다(src/likes.js의 LIMIT).

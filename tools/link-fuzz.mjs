@@ -16,6 +16,7 @@
 //   4. 꽉 채운 방: 담는 칸을 모두 한도까지 채운 방의 글자가 서버 한도(src/cloud.js의 MAX_CODE) 안에 든다
 //   5. 옛 책상: 칸을 줄이기 전의 책상('desk', 3×2칸)이 든 방을 옮겨도 사라지는 가구가 없고, 저장본과 링크가 모두 같은 방이 되며, 다시 검사해도 그대로다
 //   6. 세 갈래 비교(src/room-merge.js, F36): 바탕과 이 컴퓨터의 방과 서버의 방을 견준 결론이 어느 쪽만 바뀌었는지에 맞고, 가구 차례만 다른 방은 같은 방이며, 기록은 늘 큰 쪽이다
+//   7. 물건의 열쇠(F38): 책과 작품의 열쇠가 열쇠 없는 옛 링크에서도 같게 지어지고, 제목을 고치거나 다른 물건을 빼도 그대로다
 //   규칙을 지키는 집: 가구가 제 공간에 있고 서로 겹치지 않으며, 이름과 인사말이 길이 안에 있고, 담아 둔 주소가 http(s)다
 // 2026-11-11에 이 점검이 12번째 글자에 걸친 이모지가 반으로 잘리는 버그를 찾았다(known-issues 62).
 // 종료 코드: 0 통과, 1 실패가 있음.
@@ -27,7 +28,7 @@ const { sanitizeHome, encodeHome, decodeHome, linkCode, linkId, LINK_CODES } = a
 const { canPlace, isWall, supportOf } = await load('src/rules.js');
 const { FURNITURE, BY_ID } = await load('data/furniture.js');
 const { SCENES, N, WALL_ROWS } = await load('src/config.js');
-const { safeLink, parseMusic, line, para, LIMIT } = await load('src/likes.js');
+const { safeLink, parseMusic, line, para, LIMIT, KEY_RE, keyOf } = await load('src/likes.js');
 const { APPS, APP_BY_ID } = await load('data/apps.js');
 const { WALL_PATTERNS } = await load('data/wall-patterns.js');
 const { FLOOR_PATTERNS } = await load('data/floor-patterns.js');
@@ -82,7 +83,9 @@ function randomHome() {
   // 추천 게임: 2026-11-18 전의 글 하나와 지금의 목록을 섞고, 목록에는 같은 게임, 게임이 아닌 앱, 없는 id, 글이 아닌 값을 넣으며 한도보다 길게도 만든다
   const GAMES = ['file-ten', 'tidy-up', 'mallangi', 'number-song', 'krara-room', 'room', 'nope', '__proto__', 3, null];
   if (rnd() < 0.5) likes.console = rnd() < 0.3 ? pick(GAMES) : Array.from({ length: int(8) }, () => pick(GAMES));
-  if (rnd() < 0.7) likes.bookshelf = Array.from({ length: int(7) }, () => ({ title: text(8), author: text(5), note: text(30), color: int(10) - 1 }));
+  // 책과 작품의 열쇠(F38): 없는 것(열쇠가 생기기 전), 꼴이 맞는 것, 같은 열쇠, 꼴이 틀린 값을 섞는다. 검사는 앞의 것부터 지키고 나머지는 제목으로 짓는다
+  const key = () => (rnd() < 0.4 ? {} : { key: pick(['Ab12', 'Ab12', 'zz99', '0000', text(4), 'Ab1', 'Ab12x', 'ab-1', 12, null]) });
+  if (rnd() < 0.7) likes.bookshelf = Array.from({ length: int(7) }, () => ({ title: pick([text(8), '같은 제목']), author: text(5), note: text(30), color: int(10) - 1, ...key() }));
   if (rnd() < 0.5) {
     // 이름과 색은 없을 때(이름 칸이 생기기 전의 CD)와 받지 않는 값(긴 이름, 범위 밖이나 정수가 아닌 색 번호)을 섞는다
     likes.radio = Array.from({ length: int(8) }, () => ({
@@ -102,9 +105,10 @@ function randomHome() {
   }
   if (rnd() < 0.7) {
     likes.tv = Array.from({ length: int(8) }, () => ({
-      title: text(10), year: text(3), by: text(6), why: text(20), color: int(8),
+      title: pick([text(10), '같은 제목']), year: text(3), by: text(6), why: text(20), color: int(8),
       link: pick(['https://ko.wikipedia.org/wiki/%EA%B8%B0%EC%83%9D%EC%B6%A9', 'https://www.youtube.com/watch?v=abc', '~w', 'ftp://x']),
       poster: pick(['https://img.example/p.jpg', 'http://img.example/p.jpg', '']),
+      ...key(),
     }));
   }
   // 시험지: 받지 않는 값(빈 문제, 빈 보기, 보기가 하나뿐인 문제, 정수가 아니거나 빈 보기를 가리키는 정답 번호)을 섞는다.
@@ -178,6 +182,11 @@ function invariants(home, where) {
   if ('console' in l && (!Array.isArray(l.console) || !l.console.length || l.console.length > LIMIT.games
     || new Set(l.console).size !== l.console.length || l.console.some(id => APP_BY_ID[id]?.folder !== 'games'))) fail(`${where}: 추천 게임`, l.console);
   if (l.bookshelf && (l.bookshelf.length > LIMIT.books || l.bookshelf.some(b => !b.title || !(b.color >= 0 && b.color < LIMIT.bookColors)))) fail(`${where}: 책`, l.bookshelf);
+  // 책과 작품은 모두 꼴이 맞고 서로 다른 열쇠가 있다(F38)
+  for (const id of ['bookshelf', 'tv']) {
+    if (l[id] && (l[id].some(x => !KEY_RE.test(x.key)) || new Set(l[id].map(x => x.key)).size !== l[id].length)) fail(`${where}: ${id}의 열쇠`, l[id].map(x => x.key));
+  }
+  if ('keys' in l) fail(`${where}: 링크에 이어 담는 열쇠 줄(keys)이 집 상태에 남았다`, l.keys);
   // CD: 링크는 알아보는 것만 한 번씩, 이름은 있으면 비지 않고 길이 안이며 반쪽 글자가 없고, 색은 있으면 1부터 LIMIT.cdColors - 1까지(0번 은색은 적지 않는다)
   const badCd = c => !parseMusic(c.url)
     || ('name' in c && (!c.name || Array.from(c.name).length > LIMIT.cdName || !wellFormed(c.name)))
@@ -272,9 +281,9 @@ let full = 0;
   const fill = over => ({
     computer: list(LIMIT.sites + over, i => ({ url: address('http', i), name: ko(LIMIT.siteName + over) })),
     console: games.slice(0, LIMIT.games + over),
-    bookshelf: list(LIMIT.books + over, i => ({ title: ko(LIMIT.bookTitle + over), author: ko(LIMIT.bookAuthor + over), note: ko(LIMIT.bookNote + over), color: i % LIMIT.bookColors })),
+    bookshelf: list(LIMIT.books + over, i => ({ title: ko(LIMIT.bookTitle + over), author: ko(LIMIT.bookAuthor + over), note: ko(LIMIT.bookNote + over), color: i % LIMIT.bookColors, key: `Kb0${i}` })),
     radio: list(LIMIT.cds + over, i => ({ url: `https://music.apple.com/kr/playlist/${'a'.repeat(150)}/pl.${String(i).padEnd(64, 'a')}`, name: ko(LIMIT.cdName + over), color: 1 + i % (LIMIT.cdColors - 1) })),
-    tv: list(LIMIT.works + over, i => ({ title: ko(LIMIT.workTitle + over), year: ko(LIMIT.workYear + over), by: ko(LIMIT.workBy + over), link: address('http', i), poster: address('https', i), why: ko(LIMIT.workWhy + over), color: i % LIMIT.bookColors })),
+    tv: list(LIMIT.works + over, i => ({ title: ko(LIMIT.workTitle + over), year: ko(LIMIT.workYear + over), by: ko(LIMIT.workBy + over), link: address('http', i), poster: address('https', i), why: ko(LIMIT.workWhy + over), color: i % LIMIT.bookColors, key: `Kt0${i}` })),
     'test-paper': list(LIMIT.questions + over, () => ({ question: ko(LIMIT.questionText + over), choices: list(LIMIT.choices + over, () => ko(LIMIT.choiceText + over)), answer: LIMIT.choices - 1 })),
   });
   const home = sanitizeHome({ owner: ko(99), greeting: ko(99), likes: fill(3) });
@@ -667,8 +676,9 @@ for (const input of ['http://youtu.be/dQw4w9WgXcQ', 'https://youtu.be/dQw4w9WgXc
 
 // 옛 링크: 유튜브 CD를 넣기 전(2026-11-14, ~p 표시를 더하기 전)의 코드가 만든 링크가 같은 집으로 열린다.
 // 라디오 CD 두 장(이름과 색이 없는 것, 있는 것)과 유튜브 영상, 재생목록 주소를 담은 TV 작품 두 편이다(재생목록 주소는 ~h로 담겨 있다)
+// 작품의 열쇠(key, F38)는 링크에 없어서 검사가 제목으로 짓는다. 열쇠가 생기기 전에 올린 방의 작품이 늘 같은 열쇠를 얻는지도 이 값으로 본다
 const OLD_LINK = 'BArsmJsg66eB7YGsBuyViOuFlQIAAHsiUiI6W3sidSI6In5zYWxidW0vNVY4bjZmcXlBUHh2RlRpYlBoUVZjcCJ9LHsidSI6In5ha3IvcGxheWxpc3QveC9wbC51LWFiY2RlZmdoIiwibSI6Iuy2nOq3vOq4uCIsImMiOjJ9XSwiVCI6W3sidCI6IuyYgeyDgSIsImwiOiJ-eWRRdzR3OVdnWGNRIiwiYyI6MH0seyJ0Ijoi66qp66GdIiwibCI6In5od3d3LnlvdXR1YmUuY29tL3BsYXlsaXN0P2xpc3Q9UExCQjIzMTIxMUE0RjYyMTQzIiwiYyI6MH1dfQ';
-const OLD_HOME = '{"v":3,"owner":"옛 링크","scenes":{"room":[]},"likes":{"radio":[{"url":"https://open.spotify.com/album/5V8n6fqyAPxvFTibPhQVcp"},{"url":"https://music.apple.com/kr/playlist/x/pl.u-abcdefgh","name":"출근길","color":2}],"tv":[{"title":"영상","link":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","color":0},{"title":"목록","link":"https://www.youtube.com/playlist?list=PLBB231211A4F62143","color":0}]},"greeting":"안녕"}';
+const OLD_HOME = '{"v":3,"owner":"옛 링크","scenes":{"room":[]},"likes":{"radio":[{"url":"https://open.spotify.com/album/5V8n6fqyAPxvFTibPhQVcp"},{"url":"https://music.apple.com/kr/playlist/x/pl.u-abcdefgh","name":"출근길","color":2}],"tv":[{"title":"영상","link":"https://www.youtube.com/watch?v=dQw4w9WgXcQ","color":0,"key":"XkBz"},{"title":"목록","link":"https://www.youtube.com/playlist?list=PLBB231211A4F62143","color":0,"key":"rlc3"}]},"greeting":"안녕"}';
 if (JSON.stringify(decodeHome(OLD_LINK)) !== OLD_HOME) fail('옛 링크가 다른 집으로 열린다', decodeHome(OLD_LINK));
 // 놀이터를 빼기 전(2026-11-17)의 링크: 공간이 둘(내 방, 놀이터)이고 놀이터에 가구가 있어도 내 방만 그대로 열린다.
 // 짧은 형식(4)을 손으로 만든다. [4] [주인 이름] [인사말] [공간 수 2], 내 방에 침대 하나, 놀이터에 벤치와 나무(LINK_CODES의 옛 번호)
@@ -682,6 +692,45 @@ if (JSON.stringify(decodeHome(OLD_LINK)) !== OLD_HOME) fail('옛 링크가 다�
   if (code('bench') < 0 || code('tree') < 0) fail('LINK_CODES에서 놀이터 가구의 옛 번호가 빠졌다(자리를 지켜야 옛 링크의 뒤 가구 번호가 맞는다)', LINK_CODES);
   else if (JSON.stringify(home?.scenes) !== want || home?.owner !== '놀이터 주인') fail('놀이터 가구가 든 옛 링크가 내 방만으로 열리지 않는다', home);
 }
+// 7. 물건의 열쇠(F38): 열쇠가 없는 책과 작품은 검사가 제목으로 짓는다. 열쇠가 생기기 전의 링크와 서버의 방도 주인과 손님이 같은 열쇠를 얻어야 하고,
+// 지은 열쇠는 그 물건의 제목을 고치거나 다른 물건을 빼도 그대로여야 좋아요와 댓글이 그 물건에 남는다
+let keyRounds = 0;
+{
+  const KEYED = ['bookshelf', 'tv'];
+  const keysOf = home => JSON.stringify(KEYED.map(id => (home.likes[id] || []).map(x => x.key)));
+  const strip = home => {
+    const out = structuredClone(home);
+    for (const id of KEYED) if (out.likes[id]) out.likes[id] = out.likes[id].map(({ key, ...rest }) => rest);
+    return out;
+  };
+  for (let i = 0; i < ROUNDS / 20; i++) {
+    const home = sanitizeHome(strip(sanitizeHome(randomHome())));
+    if (!home.owner || !KEYED.some(id => home.likes[id])) continue;
+    keyRounds++;
+    // 열쇠 줄이 없는 링크(열쇠가 생기기 전의 링크와 서버의 방)를 풀어도 같은 열쇠다. 열쇠가 없는 목록은 이어 담지 않으므로 지금 코드로 옛 링크를 만들 수 있다
+    const old = encodeHome(strip(home));
+    if (keysOf(decodeHome(old)) !== keysOf(home)) fail('열쇠가 없는 옛 링크를 풀면 열쇠가 달라진다', { old: keysOf(decodeHome(old)), now: keysOf(home) });
+    for (const id of KEYED) {
+      const list = home.likes[id];
+      if (!list?.length) continue;
+      const at = int(list.length);
+      // 제목을 고쳐도 열쇠는 그대로다(고치는 화면은 열쇠를 넘긴다)
+      const edited = sanitizeHome({ ...home, likes: { ...home.likes, [id]: list.map((x, j) => (j === at ? { ...x, title: `${x.title}고침` } : x)) } });
+      if (keysOf(edited) !== keysOf(home)) fail(`${id}: 제목을 고치면 열쇠가 바뀐다`, { before: keysOf(home), after: keysOf(edited) });
+      // 하나를 빼도 남은 물건의 열쇠는 그대로다
+      const left = list.filter((_, j) => j !== at);
+      const removed = sanitizeHome({ ...home, likes: { ...home.likes, [id]: left.length ? left : null } });
+      if (JSON.stringify((removed.likes[id] || []).map(x => x.key)) !== JSON.stringify(left.map(x => x.key))) fail(`${id}: 다른 물건을 빼면 열쇠가 바뀐다`, { left: left.map(x => x.key), after: removed.likes[id] });
+    }
+  }
+  // 열쇠를 짓는 셈(keyOf)을 바꾸면 열쇠가 생기기 전에 올린 방의 책과 작품이 좋아요와 댓글을 잃는다. 정해 둔 글의 열쇠가 그대로인지 본다
+  const FIXED = { '어린 왕자': 'bwi6', '기생충': 'm4Uv', 'https://open.spotify.com/album/5V8n6fqyAPxvFTibPhQVcp': 'lOVf', '어린 왕자\n1': 'BINL' };
+  for (const [text, key] of Object.entries(FIXED)) if (keyOf(text) !== key) fail('열쇠를 짓는 셈이 바뀌었다(열쇠가 생기기 전의 방에서 좋아요와 댓글이 떨어진다)', { text, key, now: keyOf(text) });
+  // 같은 제목의 책 둘은 앞의 것이 제목의 열쇠, 뒤의 것이 다시 지은 열쇠다
+  const twins = sanitizeHome({ owner: '열쇠', scenes: {}, likes: { bookshelf: [{ title: '어린 왕자' }, { title: '어린 왕자' }] } });
+  if (keysOf(twins) !== JSON.stringify([['bwi6', 'BINL'], []])) fail('같은 제목의 책 둘의 열쇠가 다르게 지어진다', keysOf(twins));
+}
+
 // 책상이 3×2칸이던 때(2026-11-24 전)의 코드가 만든 링크. 책상 두 개(하나는 돌림) 위에 물건이 네 개와 한 개, 바닥에 침대와 디카가 있다. 짧은 형식과 예전 JSON 형식이 같은 방으로 열린다
 const OLD_DESK_LINKS = [
   'BArsmJsg7LGF7IOBAAEJACCAhAIFEiALQA8xECGWlg4A',
@@ -696,7 +745,7 @@ if (JSON.stringify(decodeHome(OLD_CONSOLE)?.likes) !== '{"console":["file-ten"]}
 const OLD_COMPUTER = 'BA3smJsg7Lu07ZOo7YSwAAEAeyJDIjp7InUiOiJ-aGV4YW1wbGUuY29tL2dhbWUiLCJtIjoi7KKL7JWE7ZWY64qUIOqyjOyehCJ9fQ';
 if (JSON.stringify(decodeHome(OLD_COMPUTER)?.likes) !== '{"computer":[{"url":"https://example.com/game","name":"좋아하는 게임"}]}') fail('웹 게임 하나를 담은 옛 링크가 한 개짜리 즐겨찾기로 열리지 않는다', decodeHome(OLD_COMPUTER));
 
-console.log(`공유 링크 무작위 점검: 왕복 ${ROUNDS}번, 망가진 링크 ${ROUNDS}번(그 가운데 ${opened}번은 집으로 열림), 아무 값 ${ROUNDS}번, 옛 책상이 든 방 ${ROUNDS / 10}개, 세 갈래 비교 ${ROUNDS / 20}번(그 가운데 ${asked}번은 물음), 가장 긴 링크 ${longest}자, 꽉 채운 방 ${full}자(서버 한도 ${MAX_CODE}자)`);
+console.log(`공유 링크 무작위 점검: 왕복 ${ROUNDS}번, 망가진 링크 ${ROUNDS}번(그 가운데 ${opened}번은 집으로 열림), 아무 값 ${ROUNDS}번, 옛 책상이 든 방 ${ROUNDS / 10}개, 세 갈래 비교 ${ROUNDS / 20}번(그 가운데 ${asked}번은 물음), 물건의 열쇠 ${keyRounds}번, 가장 긴 링크 ${longest}자, 꽉 채운 방 ${full}자(서버 한도 ${MAX_CODE}자)`);
 for (const e of examples) console.log(`실패 ${e}`);
 const total = [...kinds.values()].reduce((a, b) => a + b, 0);
 if (kinds.size) console.log(`  종류별: ${[...kinds].map(([k, n]) => `${k} ${n}번`).join(', ')}`);

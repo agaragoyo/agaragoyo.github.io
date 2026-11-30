@@ -486,6 +486,12 @@ async function main() {
   await sleep(200);
   await check('책 고치기');
   await esc(); await esc();
+  // 좋아요와 댓글(F38)의 댓글 창. 점검용 집은 링크가 없어 서버에 묻지 않고 안내만 뜬다
+  await use('bookshelf', () => !!document.querySelector('.closeup .react-row'));
+  await clickText('.closeup .react-row .btn', '댓글');
+  await sleep(200);
+  await check('책장 댓글 창');
+  await esc();
   await use('tv', () => !!document.querySelector('.closeup .tv-row'));
   await check('TV');
   await clickText('.closeup .tv-tools .btn', '작품 넣기');

@@ -1173,6 +1173,47 @@ def check_cloud():
         err('src/cloud.js', f"NOTE.colors({vals['colors']})가 firestore.rules의 색 번호 한도(0~{found['colors'].group(1)})와 맞지 않다")
     if vals['page'] + 1 > int(found['page'].group(1)):
         err('src/cloud.js', f"NOTE.page({vals['page']})에 한 장을 더 받으면 firestore.rules의 읽기 한도({found['page'].group(1)}장)를 넘는다")
+    check_reactions(js, rules)
+
+
+# 좋아요와 댓글(F38): 컬렉션 이름, 물건 이름(THING_RE), 댓글 글자 수(COMMENT), 읽기 한도, 좋아요의 아이디 꼴이 규칙과 같은지 본다.
+# 다르면 화면이 보내는 좋아요나 댓글을 서버가 거절하거나, 화면이 받으려는 수가 규칙의 읽기 한도를 넘어 아무것도 받지 못한다
+def check_reactions(js, rules):
+    where = 'src/cloud.js'
+    for name in ('THINGS', 'HEARTS', 'COMMENTS'):
+        col = re.search(rf"const {name} = '(\w+)'", js)
+        if not col or not re.search(rf'match /{col.group(1)}/\{{', rules):
+            err('firestore.rules', f'src/cloud.js의 좋아요와 댓글 컬렉션 이름({name})에 맞는 match 줄이 없다')
+            return
+    pat_js = re.search(r'export const THING_RE = /\^(.+?)\$/;', js)
+    pats = set(re.findall(r"thing\.matches\('(.+?)'\)", rules))
+    if not pat_js or not pats:
+        err(where, '물건 이름(THING_RE와 firestore.rules의 thing.matches)을 찾지 못했다. 모양을 바꿨다면 tools/check.py의 check_reactions도 고친다')
+    elif pats != {pat_js.group(1)}:
+        err(where, f"THING_RE({pat_js.group(1)})가 firestore.rules의 물건 이름 규칙({', '.join(sorted(pats))})과 다르다. 규칙을 고쳤다면 콘솔에도 게시한다")
+    block = re.search(r'export const COMMENT = \{(.*?)\};', js, re.S)
+    vals = {k: int(v) for k, v in re.findall(r'(\w+):\s*(\d+)', block.group(1))} if block else {}
+    comment = re.search(r'function validComment\(\) \{(.*?)\n    \}', rules, re.S)
+    heart = re.search(r'function validHeart\(\) \{(.*?)\n    \}', rules, re.S)
+    lists = {m.group(1): int(m.group(2)) for m in re.finditer(r'match /(\w+)/\{\w+\} \{\s*allow get: if true;\s*allow list: if request\.query\.limit <= (\d+);', rules)}
+    if not block or any(k not in vals for k in ('name', 'text', 'page', 'hearts')) or not comment or not heart or not {'hearts', 'comments'} <= lists.keys():
+        err(where, '댓글 한도(COMMENT의 name, text, page, hearts와 firestore.rules의 validComment, 읽기 한도)를 찾지 못했다. 모양을 바꿨다면 tools/check.py의 check_reactions도 고친다')
+        return
+    for k in ('name', 'text'):
+        got = re.search(rf'd\.{k}\.size\(\) <= (\d+)', comment.group(1))
+        if not got or vals[k] != int(got.group(1)):
+            err(where, f"COMMENT.{k}({vals[k]})가 firestore.rules의 댓글 한도({got.group(1) if got else '없음'})와 다르다. 규칙을 고쳤다면 콘솔에도 게시한다")
+    name = re.search(r'd\.name\.size\(\) <= (\d+)', heart.group(1))
+    if not name or vals['name'] != int(name.group(1)):
+        err(where, f"COMMENT.name({vals['name']})이 firestore.rules의 좋아요 이름 한도({name.group(1) if name else '없음'})와 다르다")
+    if vals['page'] + 1 > lists['comments']:
+        err(where, f"COMMENT.page({vals['page']})에 하나를 더 받으면 firestore.rules의 댓글 읽기 한도({lists['comments']}개)를 넘는다")
+    if vals['hearts'] > lists['hearts']:
+        err(where, f"COMMENT.hearts({vals['hearts']})가 firestore.rules의 좋아요 읽기 한도({lists['hearts']}개)를 넘는다")
+    handle_js = re.search(r'export const HANDLE_RE = /\^(.+?)\$/;', js)
+    handle_rules = re.search(r"d\.handle\.matches\('(.+?)'\)", heart.group(1))
+    if not handle_js or not handle_rules or handle_js.group(1) != handle_rules.group(1):
+        err(where, '좋아요의 아이디 꼴(firestore.rules의 validHeart)이 HANDLE_RE와 다르다. 아이디를 정할 수 있는 사람이 좋아요를 누르지 못한다')
 
 
 # 관리자 도구(tools/admin-password.mjs)는 Cloud Shell에 파일 하나만 올려 돌리므로 사이트 코드를 부르지 않고 같은 줄을 따로 둔다.
