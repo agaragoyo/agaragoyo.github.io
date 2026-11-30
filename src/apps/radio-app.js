@@ -23,6 +23,7 @@
 // 주인(내 컴퓨터)에게는 CD 넣기와 고치기, 지우기 단추가 있고 손님에게는 없다. 넣은 CD는 likes.radio에 저장되고 공유 링크에도 담긴다(src/likes.js).
 // 목록에서 지우는 단추를 다른 가구처럼 "빼기"라고 하면 라디오에서 꺼내기로 읽혀서, 라디오만 "지우기"라고 쓴다.
 // 실험실의 친구 집 배경음악(home-bgm)을 켜면 친구 집에 들어올 때 누르지 않아도 음악 창이 열린다(맨 아래 startHomeMusic).
+// 라디오 아래 단추 줄에 라디오에 든 CD의 좋아요와 댓글 단추가 있다(src/reactions.js, F38). CD의 열쇠는 주소로 지어서 이름과 색을 고쳐도 그대로다.
 import { h, reduceMotion, fitText } from '../util.js';
 import { CHROME_W, CHROME_H } from '../win.js';
 import { DESK_W } from '../config.js';
@@ -31,6 +32,7 @@ import { openCloseup } from '../closeup.js';
 import { labOn } from '../labs.js';
 import { LIMIT, parseMusic, setLike, isOwner, line } from '../likes.js';
 import { createTracks, hasTracks } from './radio-tracks.js';
+import { createReactions } from '../reactions.js';
 import { APP_BY_ID } from '../../data/apps.js';
 import { BY_ID } from '../../data/furniture.js';
 
@@ -379,6 +381,7 @@ export function openRadioApp(os, app) {
     build(panel, cu) {
       let current = player?.m || null; // 라디오에 든 CD
       let timers = [];
+      const react = createReactions(os, 'radio');
       const later = (f, ms) => timers.push(setTimeout(f, reduceMotion ? 0 : ms));
 
       const slot = h('div', { className: 'radio-slot' });
@@ -438,11 +441,12 @@ export function openRadioApp(os, app) {
         }));
         if (!list.length) fan.append(h('p', { className: 'radio-empty' }, '아직 넣은 CD가 없습니다.'));
         const inRadio = !!current && list.some(m => m.link === current.link);
-        tools.replaceChildren(...(owner ? [
-          list.length < LIMIT.cds ? h('button', { type: 'button', className: 'btn', onclick: () => form() }, 'CD 넣기') : null,
-          inRadio ? h('button', { type: 'button', className: 'btn', onclick: () => form(current) }, '이 CD 고치기') : null,
-          inRadio ? h('button', { type: 'button', className: 'btn', onclick: remove }, '이 CD 지우기') : null,
-        ].filter(Boolean) : []));
+        tools.replaceChildren(...[
+          owner && list.length < LIMIT.cds ? h('button', { type: 'button', className: 'btn', onclick: () => form() }, 'CD 넣기') : null,
+          owner && inRadio ? h('button', { type: 'button', className: 'btn', onclick: () => form(current) }, '이 CD 고치기') : null,
+          owner && inRadio ? h('button', { type: 'button', className: 'btn', onclick: remove }, '이 CD 지우기') : null,
+          inRadio ? react.row(current, () => talk(current)) : null,
+        ].filter(Boolean));
         restKeys(false);
         panel.replaceChildren(fan, radio, tools);
         fan.querySelectorAll('.cd-name').forEach(fitName); // 화면에 붙은 뒤에야 줄 수를 잴 수 있다
@@ -585,6 +589,12 @@ export function openRadioApp(os, app) {
         restKeys(true);
         panel.replaceChildren(card, radio);
         setTimeout(() => (old ? name : url).focus(), 50);
+      }
+
+      // 라디오에 든 CD의 댓글 창. 넣는 칸처럼 라디오 앞에 뜨고, 그동안 라디오의 단추는 쉰다. 돌아가기를 누르면 라디오로 돌아온다
+      function talk(m) {
+        restKeys(true);
+        panel.replaceChildren(react.card(m, { title: m.name || label(m), back: render }), radio);
       }
 
       function remove() {

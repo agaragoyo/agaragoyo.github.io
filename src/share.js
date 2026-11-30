@@ -14,7 +14,7 @@ import { FLOOR_PATTERNS } from '../data/floor-patterns.js';
 import { USER_PICTURES } from '../data/user-pictures.js';
 import { customBytes, customFromBytes } from './custom-picture.js';
 import { canPlace, insideBox, nearestSpot, onSurface } from './rules.js';
-import { sanitizeLikes, line } from './likes.js';
+import { sanitizeLikes, line, KEY_RE, KEY_LENGTH } from './likes.js';
 import { RECORD_APPS, sanitizeRecords } from './records.js';
 import { PET_CODES, sanitizePet } from './pet-link.js';
 
@@ -174,7 +174,7 @@ const fromB64 = str => Uint8Array.from(atob(str.replace(/-/g, '+').replace(/_/g,
 const KEY_SHORT = {
   computer: 'C', console: 'G', bookshelf: 'B', radio: 'R', tv: 'T', 'test-paper': 'Q',
   title: 't', author: 'a', note: 'n', color: 'c', url: 'u', name: 'm', year: 'y', by: 'b', link: 'l', poster: 'p', why: 'w',
-  question: 'q', choices: 'o', answer: 'k',
+  question: 'q', choices: 'o', answer: 'k', keys: 'K',
 };
 const KEY_LONG = Object.fromEntries(Object.entries(KEY_SHORT).map(([k, v]) => [v, k]));
 // ~w 뒤의 위키백과 문서 이름은 퍼센트 인코딩을 풀어 한글 그대로 담는다(한 글자가 9자에서 4자 남짓으로 준다)
@@ -214,6 +214,36 @@ function grow(v) {
   if (v.startsWith('~~')) return v.slice(1);
   const hit = URL_SHORT.find(([tag]) => v.startsWith(tag));
   return hit ? hit[1] + v.slice(2) : v;
+}
+
+// 책과 작품의 열쇠(src/likes.js의 "물건의 열쇠", F38)는 짧은 형식에서 물건마다 적지 않고, 가구마다 열쇠를 차례로 이은 글 하나로 likes.keys에 담는다.
+// 물건마다 "key" 칸을 두면 꽉 채운 방이 서버 한도에 4자 앞까지 차고(열한 물건에 147자), 이어 담으면 85자 남짓이다(node tools/link-fuzz.mjs).
+// 푸는 쪽은 열쇠를 4글자씩 끊어 차례대로 물건에 돌려준다. keys가 없는 링크(열쇠가 생기기 전)와 끊긴 열쇠는 검사가 제목으로 짓는다.
+// keys를 모르는 예전 페이지는 그 칸을 모르는 가구로 보고 버린다. 예전 형식(3)은 열쇠를 물건마다 그대로 담는다
+const KEYED = ['bookshelf', 'tv'];
+function packKeys(likes) {
+  const out = { ...likes };
+  const keys = {};
+  for (const id of KEYED) {
+    const list = out[id];
+    if (!Array.isArray(list) || !list.every(x => KEY_RE.test(x?.key || ''))) continue; // 검사를 거친 목록은 모두 열쇠가 있다
+    keys[id] = list.map(x => x.key).join('');
+    out[id] = list.map(({ key, ...rest }) => rest);
+  }
+  if (Object.keys(keys).length) out.keys = keys;
+  return out;
+}
+function unpackKeys(likes) {
+  if (!likes || typeof likes !== 'object' || Array.isArray(likes)) return likes;
+  const { keys, ...out } = likes;
+  if (!keys || typeof keys !== 'object') return out;
+  for (const id of KEYED) {
+    const list = out[id];
+    const joined = keys[id];
+    if (!Array.isArray(list) || typeof joined !== 'string') continue;
+    out[id] = list.map((x, i) => (x && typeof x === 'object' ? { ...x, key: joined.slice(i * KEY_LENGTH, (i + 1) * KEY_LENGTH) } : x));
+  }
+  return out;
 }
 
 // 짧은 형식(4): [4] [주인 이름] [인사말] [공간 수], 공간(config.js의 SCENES 순서)마다 [가구 수]와 가구마다 2바이트, 끝에 likes JSON.
@@ -299,7 +329,7 @@ function encodeShort(home) {
       out.push(it.x * 16 + it.y);
     }
   }
-  const likes = home.likes && Object.keys(home.likes).length ? JSON.stringify(shrink(home.likes)) : '';
+  const likes = home.likes && Object.keys(home.likes).length ? JSON.stringify(shrink(packKeys(home.likes))) : '';
   return toB64([...out, ...utf8(likes)]);
 }
 
@@ -353,7 +383,7 @@ function decodeShort(b) {
     if (SCENES[s]) scenes[SCENES[s].id] = items;
   }
   const rest = p < b.length ? fromUtf8(b.subarray(p)) : '';
-  return { owner, greeting, scenes, likes: rest ? grow(JSON.parse(rest)) : undefined, decor, picture, records, pet };
+  return { owner, greeting, scenes, likes: rest ? unpackKeys(grow(JSON.parse(rest))) : undefined, decor, picture, records, pet };
 }
 
 // 예전 형식(3): { v: 3, o: 이름, s: { 공간: [[id, x, y], [벽 가구 id, x, y, 'L'|'R'], [돌린 가구 id, x, y, 1], ...] }, l: likes, g: 인사말, d: decor, p: 주인 사진 값, b: 게임 기록, a: 펫 }

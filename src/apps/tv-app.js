@@ -6,12 +6,14 @@
 // 내 컴퓨터의 진짜 집에서 켜면 작품 화면 맨 아래 띠에 숨은 기능의 소문 한 줄(src/secrets.js의 HINTS)이 뜨고, 켤 때마다 다음 소문으로 넘어간다.
 // 숨은 기능은 내 컴퓨터에서만 켜지므로 손님의 TV와 튜토리얼 연습 방의 TV에는 소문이 없다.
 // 틀은 방의 TV 그림과 같은 회보라 TV에 점무늬 덮개를 씌운 도트 그림 한 장(assets/closeup/tv-frame.png)이고, 화면이 그 위에 올라가 틀에 가려지지 않는다.
+// TV 아래 단추 줄에 고른 작품의 좋아요와 댓글 단추가 있다(src/reactions.js, F38). 작품을 고쳐도 좋아요와 댓글이 남게 작품의 열쇠(key)를 그대로 넘긴다.
 import { h, clamp, fitText } from '../util.js';
 import { openCloseup } from '../closeup.js';
 import { BOOK_COLORS } from './bookshelf-app.js';
 import { fitHost } from './link-app.js';
 import { LIMIT, safeLink, safeImage, setLike, isOwner, nextColor } from '../likes.js';
 import { HINTS } from '../secrets.js';
+import { createReactions } from '../reactions.js';
 
 // TV 틀 그림(style.css의 .tv-set 배경)은 CSS가 받아서, TV를 처음 켜는 순간에야 받으면 틀이 늦게 뜬다. 이 모듈을 읽을 때 미리 받아 둔다
 const FRAME = new Image();
@@ -156,6 +158,7 @@ export function openTvApp(os, app) {
       let at = 0;     // 고른 작품
       let row = null; // 포스터 줄(보는 화면일 때만)
       let alive = true;
+      const react = createReactions(os, 'tv');
 
       const go = i => {
         if (!works().length) return;
@@ -200,11 +203,19 @@ export function openTvApp(os, app) {
         // 고른 포스터가 보이게 줄만 옮긴다(scrollIntoView는 화면 바깥 상자까지 옮길 수 있어 쓰지 않는다)
         const c = row.children[at];
         if (c && c.offsetLeft + c.offsetWidth > row.clientWidth) row.scrollLeft = c.offsetLeft + c.offsetWidth - row.clientWidth + 12;
-        tools.replaceChildren(...(owner ? [
-          list.length < LIMIT.works ? h('button', { type: 'button', className: 'btn', onclick: () => search() }, '작품 넣기') : null,
-          w ? h('button', { type: 'button', className: 'btn', onclick: () => details(w, at) }, '고치기') : null,
-          w ? h('button', { type: 'button', className: 'btn', onclick: remove }, '이 작품 빼기') : null,
-        ].filter(Boolean) : []));
+        tools.replaceChildren(...[
+          owner && list.length < LIMIT.works ? h('button', { type: 'button', className: 'btn', onclick: () => search() }, '작품 넣기') : null,
+          owner && w ? h('button', { type: 'button', className: 'btn', onclick: () => details(w, at) }, '고치기') : null,
+          owner && w ? h('button', { type: 'button', className: 'btn', onclick: remove }, '이 작품 빼기') : null,
+          w ? react.row(w, () => talk(w)) : null,
+        ].filter(Boolean));
+      }
+
+      // 고른 작품의 댓글 창. 넣는 칸처럼 화면 가운데에 뜨고 돌아가기를 누르면 그 작품으로 돌아온다
+      function talk(w) {
+        row = null; // 댓글을 쓰는 동안에는 방향키로 작품을 넘기지 않는다
+        tools.replaceChildren();
+        screen.replaceChildren(react.card(w, { title: w.title, back: show, className: 'tv-card' }));
       }
 
       const back = () => (works().length ? show() : cu.close());
@@ -278,7 +289,8 @@ export function openTvApp(os, app) {
           if (art.value.trim() && !pic) return fail('포스터 주소를 알아보지 못했습니다. https://로 시작하는 그림 주소를 넣어 주세요.', art);
           const list = [...works()];
           const color = list[i]?.color ?? nextColor(list); // 고칠 때는 제목 카드의 색을 그대로 둔다
-          const work ={ title: title.value, year: year.value, by: by.value, link: href, poster: pic, why: why.value, color };
+          // 열쇠도 그대로 둔다(바뀌면 친구의 좋아요와 댓글이 떨어진다). 새 작품의 열쇠는 검사가 제목으로 짓는다(src/likes.js의 keyed)
+          const work = { title: title.value, year: year.value, by: by.value, link: href, poster: pic, why: why.value, color, key: list[i]?.key };
           if (i >= 0) list[i] = work;
           else list.push(work);
           setLike(os, 'tv', list);

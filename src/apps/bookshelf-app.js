@@ -3,9 +3,11 @@
 // 책은 5권까지 꽂고, 2권 이상이면 방향키(←, →)나 아래 선반의 책등을 눌러 옆 책으로 넘어간다.
 // 주인(내 컴퓨터)에게는 책 넣기, 고치기, 빼기 단추가 있고 손님에게는 없다. 책이 없는 책장을 손님이 쓰면 아바타가 한마디 한다.
 // 넣은 책은 집 상태의 likes.bookshelf에 저장되고 공유 링크에도 담긴다(src/likes.js).
+// 고른 책의 남긴 말 아래 줄에 친구의 좋아요와 댓글 단추가 있다(src/reactions.js, F38). 책을 고쳐도 좋아요와 댓글이 남게 책의 열쇠(key)를 그대로 넘긴다.
 import { h, clamp, fitText } from '../util.js';
 import { openCloseup } from '../closeup.js';
 import { LIMIT, setLike, isOwner, nextColor } from '../likes.js';
+import { createReactions } from '../reactions.js';
 
 // 책장 틀 그림(style.css의 .shelf-closeup 배경)은 CSS가 받아서, 책장을 처음 여는 순간에야 받으면 틀이 늦게 뜬다. 이 모듈을 읽을 때 미리 받아 둔다
 const FRAME = new Image();
@@ -47,6 +49,7 @@ export function openBookshelfApp(os, app) {
     className: 'shelf-closeup',
     build(panel, cu) {
       let at = 0; // 지금 보는 책
+      const react = createReactions(os, 'bookshelf');
 
       const go = i => {
         const n = books().length;
@@ -67,9 +70,12 @@ export function openBookshelfApp(os, app) {
               h('div', { className: 'shelf-note' },
                 h('p', { className: 'shelf-note-head' }, '좋아하는 구절이나 고른 이유'),
                 book.note ? h('p', { className: 'shelf-note-text' }, book.note) : h('p', { className: 'shelf-note-none' }, '남긴 말이 없습니다.')),
-              owner ? h('div', { className: 'shelf-tools' },
-                h('button', { type: 'button', className: 'btn', onclick: () => form(at) }, '고치기'),
-                h('button', { type: 'button', className: 'btn', onclick: remove }, '이 책 빼기')) : null))
+              // 남긴 말 아래 한 줄: 주인의 고치기와 빼기(손님에게는 없다), 친구의 좋아요와 댓글
+              h('div', { className: 'shelf-bar' },
+                owner ? h('div', { className: 'shelf-tools' },
+                  h('button', { type: 'button', className: 'btn', onclick: () => form(at) }, '고치기'),
+                  h('button', { type: 'button', className: 'btn', onclick: remove }, '이 책 빼기')) : null,
+                react.row(book, () => talk(book)))))
           : h('div', { className: 'shelf-empty' }, h('p', {}, '아직 꽂은 책이 없습니다.'),
             h('button', { type: 'button', className: 'btn', onclick: () => form(-1) }, '책 넣기'));
 
@@ -94,6 +100,11 @@ export function openBookshelfApp(os, app) {
         panel.querySelectorAll('.book-spine:not(.add) span').forEach(fitSpine);
       }
 
+      // 고른 책의 댓글 창. 넣는 칸 자리에 뜨고 돌아가기를 누르면 그 책으로 돌아온다
+      function talk(book) {
+        panel.replaceChildren(react.card(book, { title: book.title, back: show }));
+      }
+
       // 주인이 책을 넣거나 고친다. i가 -1이면 새 책
       function form(i) {
         const old = i >= 0 ? books()[i] : null;
@@ -110,7 +121,8 @@ export function openBookshelfApp(os, app) {
             return;
           }
           const list = [...books()];
-          const book = { title: title.value, author: author.value, note: note.value, color: old?.color ?? nextColor(list) }; // 고칠 때는 색을 그대로 둔다
+          // 고칠 때는 색과 열쇠를 그대로 둔다(열쇠가 바뀌면 친구의 좋아요와 댓글이 떨어진다). 새 책의 열쇠는 검사가 제목으로 짓는다(src/likes.js의 keyed)
+          const book = { title: title.value, author: author.value, note: note.value, color: old?.color ?? nextColor(list), key: old?.key };
           if (old) list[i] = book;
           else list.push(book);
           setLike(os, 'bookshelf', list);

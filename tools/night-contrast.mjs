@@ -37,6 +37,8 @@ const OPEN = ['games', 'room', 'share', 'music', 'labs', 'shu-ramen', 'pet'];
 // 가구 화면을 새로 만들면 여기에 한 줄을 더하고, 그 가구가 점검용 집에 없으면 TEST_HOME에도 놓는다.
 const SCREENS = [
   ['책장', 'bookshelf', '.closeup .book-cover', ['고치기']],
+  // 좋아요와 댓글(F38)의 댓글 창. 점검용 집은 링크가 없어 서버에 묻지 않고 안내만 뜬다(댓글 목록과 쓰는 칸도 같은 종이 색이다)
+  ['책장 댓글 창', 'bookshelf', '.closeup .react-row', ['댓글']],
   ['TV', 'tv', '.closeup .tv-row', ['작품 넣기', '직접 넣기']],
   ['게임기', 'console', '.closeup .console-grid', []],
   ['라디오', 'radio', '.closeup form', []],

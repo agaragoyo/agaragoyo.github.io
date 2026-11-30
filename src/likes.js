@@ -5,13 +5,13 @@
 //              2026-11-29 전에는 좋아하는 웹 게임 하나를 { url, name }으로 담았다. 그 저장본과 링크는 검사가 한 개짜리 목록으로 바꿔 연다
 //   console    ['<앱 id>']       게임 폴더의 게임(data/apps.js의 folder: 'games') 가운데 주인이 고른 추천 게임 LIMIT.games개까지(고른 차례).
 //              2026-11-18 전에는 하나만 골라 앱 id 글 하나('<앱 id>')로 담았다. 그 저장본과 링크는 검사가 한 개짜리 목록으로 바꿔 연다
-//   bookshelf  [{ title, author, note, color }]   책 5권까지. note는 좋아하는 구절이나 고른 이유(줄바꿈 가능),
-//              color는 표지 색 번호(0부터 LIMIT.bookColors - 1, 넣을 때 무작위로 정한다)
+//   bookshelf  [{ title, author, note, color, key }]   책 5권까지. note는 좋아하는 구절이나 고른 이유(줄바꿈 가능),
+//              color는 표지 색 번호(0부터 LIMIT.bookColors - 1, 넣을 때 무작위로 정한다), key는 친구의 좋아요와 댓글을 찾는 열쇠(아래 "물건의 열쇠")
 //   radio      [{ url, name, color }]   CD 6장까지. url은 스포티파이, 애플 뮤직의 앨범이나 플레이리스트, 유튜브의 영상이나 재생목록 링크(parseMusic이 알아보는 것만),
 //              name은 주인이 붙인 CD 이름, color는 CD 색 번호(1부터 LIMIT.cdColors - 1). 0번 색(은색)이면 color를, 이름이 없으면 name을 적지 않는다.
 //              이름 칸이 생기기 전(2026-11-14)에 넣은 CD는 { url }뿐이고, 화면은 서비스에서 받은 이름을 쓴다
-//   tv         [{ title, year, by, link, poster, why, color }]   영화나 TV 시리즈 6편까지. by는 감독, link는 보러 갈 곳,
-//              poster는 포스터 그림 주소(https), why는 추천 이유. 포스터가 없으면 color 색의 제목 카드를 건다
+//   tv         [{ title, year, by, link, poster, why, color, key }]   영화나 TV 시리즈 6편까지. by는 감독, link는 보러 갈 곳,
+//              poster는 포스터 그림 주소(https), why는 추천 이유. 포스터가 없으면 color 색의 제목 카드를 건다. key는 책과 같다
 //   test-paper [{ question, choices, answer }]   시험지의 객관식 문제 3개까지. choices는 보기 2~4개, answer는 정답 보기의 번호(0부터).
 //              손님이 풀고 채점받는다(src/apps/test-paper-app.js). 링크에 담겨 손님 브라우저가 채점하므로 정답을 숨기지는 않는다(친구끼리 하는 퀴즈다)
 //
@@ -61,6 +61,50 @@ export function para(value, max) {
   const text = value.replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000b-\u001f\u007f]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   return chars(text).slice(0, max).join('').trim();
 }
+
+// ---------- 물건의 열쇠(F38) ----------
+// 친구는 주인의 책, 작품, CD에 좋아요와 댓글을 남기고, 서버는 그것을 물건의 열쇠로 찾는다(src/cloud.js의 "좋아요와 댓글").
+// 열쇠는 숫자와 영문 4글자이고, 주인이 그 물건을 고치거나 다른 물건을 빼서 차례가 바뀌어도 그대로여야 한다.
+// 책과 작품은 제목을 고칠 수 있어서 열쇠를 물건에 담아 저장하고 링크에도 담는다(src/share.js의 packKeys).
+// 열쇠가 없는 물건(새로 넣은 것, 열쇠가 생기기 전의 저장본과 링크)은 검사(keyed)가 제목으로 짓는다. 주인과 손님이 같은 글자에서 같은 열쇠를 얻는다.
+// 같은 제목이 둘이면 뒤의 것은 다시 짓는다. 고칠 때는 열쇠를 그대로 넘긴다(src/apps/bookshelf-app.js, src/apps/tv-app.js).
+// CD는 주소를 고칠 수 없어서(src/apps/radio-app.js의 form) 주소로 짓고 담지 않는다.
+// 물건을 빼도 서버의 좋아요와 댓글은 남아서, 같은 제목이나 주소로 다시 넣으면 다시 보인다(링크를 지우면 모두 지운다)
+const KEY_CHARS = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
+export const KEY_LENGTH = 4;
+export const KEY_RE = /^[0-9A-Za-z]{4}$/;
+// 글에서 열쇠를 짓는다(FNV-1a 해시를 62진법 네 자리로). 같은 글은 어느 브라우저에서나 같은 열쇠다
+export function keyOf(text) {
+  let hash = 0x811c9dc5;
+  for (const ch of String(text)) hash = Math.imul(hash ^ ch.codePointAt(0), 0x01000193);
+  let n = (hash >>> 0) % 62 ** KEY_LENGTH;
+  let key = '';
+  for (let i = 0; i < KEY_LENGTH; i++) {
+    key = KEY_CHARS[n % 62] + key;
+    n = Math.floor(n / 62);
+  }
+  return key;
+}
+// 목록의 열쇠를 고른다. 꼴이 맞는 열쇠는 앞의 것부터 지키고(같은 열쇠가 또 나오면 뒤의 것은 버린다), 없는 물건은 제목으로 짓는다
+function keyed(list) {
+  const taken = new Set();
+  const kept = list.map(x => {
+    const ok = KEY_RE.test(x.key || '') && !taken.has(x.key);
+    if (ok) taken.add(x.key);
+    return ok;
+  });
+  return list.map((x, i) => {
+    if (kept[i]) return x;
+    let n = 0;
+    let key = keyOf(x.title);
+    while (taken.has(key)) key = keyOf(`${x.title}\n${++n}`);
+    taken.add(key);
+    return { ...x, key };
+  });
+}
+// 서버에서 물건을 부르는 이름: 가구 글자(책 B, 작품 T, CD R)와 열쇠. src/cloud.js의 THING_RE와 같은 꼴이다
+const THING_LETTER = { bookshelf: 'B', tv: 'T', radio: 'R' };
+export const thingOf = (furniture, item) => THING_LETTER[furniture] + (furniture === 'radio' ? keyOf(item.url ?? item.link) : item.key);
 
 // 새로 넣는 책과 작품의 색 번호. 무작위로 고르되 목록의 마지막 것과 같은 색은 피한다(선반에서 책등이 붙어 보이지 않게).
 export function nextColor(list) {
@@ -155,9 +199,10 @@ const SANITIZE = {
       if (author) book.author = author;
       if (note) book.note = note;
       book.color = Number.isInteger(b?.color) && b.color >= 0 && b.color < LIMIT.bookColors ? b.color : 0;
+      if (typeof b?.key === 'string') book.key = b.key; // 꼴과 겹침은 keyed가 본다
       return book;
     }).filter(b => b.title);
-    return books.length ? books : null;
+    return books.length ? keyed(books) : null;
   },
   radio(raw) {
     if (!Array.isArray(raw)) return null;
@@ -187,9 +232,10 @@ const SANITIZE = {
       };
       for (const [k, v] of Object.entries(extra)) if (v) work[k] = v;
       work.color = Number.isInteger(w?.color) && w.color >= 0 && w.color < LIMIT.bookColors ? w.color : 0;
+      if (typeof w?.key === 'string') work.key = w.key;
       return work;
     }).filter(w => w.title);
-    return works.length ? works : null;
+    return works.length ? keyed(works) : null;
   },
   // 빈 보기는 빼고 앞으로 당기며, 정답 번호도 당긴 자리로 옮긴다. 문제가 비었거나 보기가 둘보다 적거나 정답이 빈 보기를 가리키면 그 문제를 버린다
   'test-paper'(raw) {

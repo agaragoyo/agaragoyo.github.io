@@ -206,6 +206,9 @@ async function linkOf(home, owner) {
 //   window.__authLose에 { 'accounts:signUp': 1 }처럼 넣으면 그 요청은 서버에서 되고 답만 잃는다. window.__authHold나 window.__cloudHoldWrites가 참이면
 //   인증 서버의 답이나 쓰기의 답을 __cloudAnswer()까지 미룬다(서버에서는 이미 되었다). 온 요청 모두의 차례는 window.__requests에 한 줄씩 남는다
 // revs: 방마다의 판. 페이지를 다시 열어 같은 서버를 이어 쓸 때 넘긴다
+// 좋아요와 댓글(F38): window.__things[방 번호][물건]에 { hearts: { uid: { handle, name, at } }, comments: { 번호: { uid, name, text, at } } }로 둔다(심어 두려면 바로 넣는다).
+//   규칙(firestore.rules)처럼 좋아요는 누른 사람의 uid 문서만 만들고 아이디는 그 계정이 정한 것이어야 하며, 지우기는 쓴 사람이나 방 주인(window.__cloudOwners)만 한다.
+//   거절한 요청은 window.__thingRefused에 남는다
 function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, revs = {}) {
   const real = window.fetch;
   const held = [];
@@ -222,6 +225,8 @@ function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, rev
   window.__cloudRevs = {};
   window.__cloudHoldWrites = false;
   window.__requests = [];
+  window.__things = {};
+  window.__thingRefused = [];
   let tick = Math.floor(Date.now() / 10) % 900000; // 판마다 다른 시각(마이크로초 자리를 하나씩 올린다). 페이지를 다시 열어도 앞의 판과 겹치지 않는다
   const bump = id => (window.__cloudRevs[id] = new Date(1790000000000 + tick * 1000).toISOString().replace('.000Z', `.${String(++tick).padStart(6, '0')}Z`));
   for (const id of Object.keys(rooms)) if (revs[id]) window.__cloudRevs[id] = revs[id]; else bump(id);
@@ -268,6 +273,55 @@ function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, rev
     Object.assign(account(me.uid), { password: body.password, gen: account(me.uid).gen + 1 }, what === 'accounts:signUp' ? { email: body.email } : {});
     return reply(signedIn(me.uid));
   };
+  // 좋아요와 댓글. path: 주소나 문서 이름에서 /homes/ 뒤. 돌려주는 것: { home, thing, kind: hearts나 comments, id }
+  const thingAt = path => {
+    const m = String(path).match(/\/homes\/([0-9A-Za-z]+)\/things\/([^/:?]+)(?:\/(hearts|comments)\/([^/:?]+))?/);
+    return m && { home: m[1], thing: decodeURIComponent(m[2]), kind: m[3], id: m[4] && decodeURIComponent(m[4]) };
+  };
+  const DOC = 'projects/agaragoyo-86036/databases/(default)/documents'; // 서버가 돌려주는 문서 이름의 앞부분(src/cloud.js의 PATH)
+  const thingOf = (home, thing) => ((window.__things[home] ??= {})[thing] ??= { hearts: {}, comments: {} });
+  const ownerOf = home => window.__cloudOwners[home] || 'smoke-owner';
+  const refuseThing = (why, at) => { window.__thingRefused.push(`${why} ${at}`); return denied(); };
+  const thingDoc = (t, kind, id, x) => ({
+    name: `${DOC}/homes/${t.home}/things/${t.thing}/${kind}/${id}`,
+    fields: { ...Object.fromEntries(Object.entries(x).filter(([k, v]) => k !== 'at' && v).map(([k, v]) => [k, { stringValue: v }])), createdAt: { timestampValue: x.at } },
+  });
+  const listThing = (t, kind, q) => {
+    let rows = Object.entries(thingOf(t.home, t.thing)[kind]).sort((a, b) => b[1].at.localeCompare(a[1].at) || b[0].localeCompare(a[0]));
+    const after = q.startAt?.values;
+    if (after) {
+      const id = after[1].referenceValue.split('/').pop();
+      rows = rows.slice(rows.findIndex(([k]) => k === id) + 1);
+    }
+    return rows.slice(0, q.limit).map(([id, x]) => ({ document: thingDoc(t, kind, id, x) }));
+  };
+  // 물건 아래에 쓰는 일 하나를 규칙처럼 본다. 막으면 거절 답을, 되면 null을 돌려주고 할 일(apply)을 남긴다
+  const writeThing = (w, uid, apply) => {
+    const t = thingAt(w.update?.name || w.delete);
+    if (!(t.home in rooms)) return refuseThing('없는 방', t.home);
+    if (w.delete) {
+      if (ownerOf(t.home) !== uid) return refuseThing('주인이 아닌 지우기', w.delete);
+      apply.push(() => {
+        const box = thingOf(t.home, t.thing);
+        if (t.kind) delete box[t.kind][t.id];
+        else delete window.__things[t.home][t.thing];
+      });
+      return null;
+    }
+    const f = Object.fromEntries(Object.entries(w.update.fields || {}).map(([k, v]) => [k, v.stringValue]));
+    const at = new Date(Date.now() + apply.length).toISOString();
+    if (!t.kind) { apply.push(() => { thingOf(t.home, t.thing).at = at; }); return null; } // 물건 표시
+    if (t.kind === 'hearts') {
+      if (t.id !== uid) return refuseThing('남의 좋아요', t.id);
+      if (f.handle ? handles[f.handle]?.uid !== uid || 'name' in f : !f.name || f.name.length > 12 || f.name.startsWith('@')) return refuseThing('좋아요의 아이디나 이름', JSON.stringify(f));
+      if (thingOf(t.home, t.thing).hearts[uid]) return firestoreError(409, 'ALREADY_EXISTS');
+      apply.push(() => { thingOf(t.home, t.thing).hearts[uid] = { ...f, at }; });
+      return null;
+    }
+    if (f.uid !== uid || !f.name || f.name.length > 12 || f.name.startsWith('@') || !f.text || f.text.length > 60) return refuseThing('댓글', JSON.stringify(f));
+    apply.push(() => { thingOf(t.home, t.thing).comments[t.id] = { ...f, at }; });
+    return null;
+  };
   window.fetch = async (url, opts = {}) => {
     const u = String(url);
     if (!u.includes('googleapis.com')) return real(url, opts);
@@ -304,6 +358,13 @@ function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, rev
       return answered(window.__authHold, live ? reply({ id_token: tokenText('token', uid), user_id: uid, refresh_token: tokenText('refresh', uid), expires_in: '3600' }) : authError('TOKEN_EXPIRED'));
     }
     if (u.includes(':runQuery')) {
+      const q = JSON.parse(opts.body).structuredQuery;
+      const under = thingAt(u);
+      if (under) return reply(listThing(under, q.from[0].collectionId, q)); // 물건 하나의 좋아요나 댓글
+      if (q.from[0].collectionId === 'things') { // 링크를 지울 때 방의 물건 표시를 찾는다
+        const home = (u.match(/\/homes\/([0-9A-Za-z]+):runQuery/) || [])[1];
+        return reply(Object.keys(window.__things[home] || {}).slice(0, q.limit).map(t => ({ document: { name: `${DOC}/homes/${home}/things/${t}`, fields: {} } })));
+      }
       window.__noteBoards.push((u.match(/\/homes\/([0-9A-Za-z]+):runQuery/) || [])[1]);
       return reply(notes.map((n, i) => ({ document: { name: `notes/smoke${i}`, fields: {
         uid: { stringValue: 'smoke-guest' }, name: { stringValue: n.name }, text: { stringValue: n.text },
@@ -312,7 +373,18 @@ function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, rev
     }
     if (u.includes(':commit')) {
       if (!write) return denied();
-      for (const w of JSON.parse(opts.body).writes) {
+      // 물건 아래에 쓰는 일은 서버처럼 모두 되거나 모두 안 된다
+      const writes = JSON.parse(opts.body).writes;
+      if (writes.some(w => thingAt(w.update?.name || w.delete || ''))) {
+        const apply = [];
+        for (const w of writes) {
+          const no = writeThing(w, bearer(opts), apply);
+          if (no) return no;
+        }
+        apply.forEach(f => f());
+        return reply({ writeResults: writes.map(() => ({ updateTime: new Date().toISOString() })), commitTime: new Date().toISOString() });
+      }
+      for (const w of writes) {
         const handle = (w.update?.name?.match(/\/handles\/(.+)$/) || [])[1];
         if (handle) {
           if (bearer(opts) !== w.update.fields.uid.stringValue) return denied();
@@ -340,6 +412,18 @@ function fakeCloud(how, rooms = {}, notes = [], handles = {}, accounts = {}, rev
       }
       const last = JSON.parse(opts.body).writes.at(-1)?.update?.name?.split('/').pop();
       return answered(window.__cloudHoldWrites, reply({ writeResults: [{ updateTime: window.__cloudRevs[last] }], commitTime: new Date().toISOString() }));
+    }
+    // 좋아요 하나 읽기(눌렀는지 다시 볼 때)와 좋아요 취소, 댓글 지우기
+    const one = thingAt(u);
+    if (one?.kind) {
+      const box = thingOf(one.home, one.thing)[one.kind];
+      if ((opts.method || 'GET') === 'DELETE') {
+        const author = one.kind === 'hearts' ? one.id : box[one.id]?.uid;
+        if (!write || (box[one.id] && author !== bearer(opts) && ownerOf(one.home) !== bearer(opts))) return refuseThing('남의 것 지우기', one.id);
+        delete box[one.id];
+        return reply({});
+      }
+      return box[one.id] ? reply(thingDoc(one, one.kind, one.id, box[one.id])) : firestoreError(404, 'NOT_FOUND');
     }
     const handle = (u.match(/\/handles\/([^?/:]+)/) || [])[1];
     if (handle) {
@@ -2935,6 +3019,254 @@ async function walk(page, base) {
     await open();
     await page.run(k => {
       for (const key of Object.keys(localStorage)) if (key.startsWith('agarago.') || /^(tidy-up|file-ten)\./.test(key)) localStorage.removeItem(key);
+      for (const [key, v] of Object.entries(k)) localStorage.setItem(key, v);
+    }, kept);
+  }
+
+  // 친구의 좋아요와 댓글(F38)을 눌러 본다(src/reactions.js, src/cloud.js의 "좋아요와 댓글").
+  // 손님 민지(fake-uid, 아이디 민지)가 짧은 링크로 친구 집(TALK, 주인 friend-uid)에 가서 책, 작품, CD에 좋아요를 누르고 취소하며 댓글을 남기고 지운다.
+  // 주인은 받은 좋아요와 댓글을 보고 손님의 댓글을 지우며, 책을 고쳐도 좋아요가 남고, 링크를 지우면 좋아요와 댓글도 모두 지운다.
+  // 서버에 방이 없는 곳(링크를 지운 주인, 예전 긴 링크로 온 손님)의 안내도 본다. 서버 대신 fakeCloud('write')가 규칙처럼 답한다. 끝나면 저장소와 움직임 설정을 되돌린다
+  async function reactions() {
+    const [TALK, MINE] = ['Talk0001', 'Mine0001'];
+    await open();
+    const kept = await page.run(() => ({ ...localStorage }));
+    const reduce = on => page.send('Emulation.setEmulatedMedia', { features: on ? [{ name: 'prefers-reduced-motion', value: 'reduce' }] : [] });
+    await reduce(true);
+    const CD = { url: 'https://music.apple.com/kr/playlist/x/pl.u-talkcd01', name: '출근길 CD', color: 2 }; // 이름과 표지를 받으러 가지 않는 CD
+    const [friendHome, friendCode, mineHome, things] = await page.run(async (friend, mine) => {
+      const { sanitizeHome, encodeHome } = await import(new URL('src/share.js', document.baseURI).href);
+      const { thingOf } = await import(new URL('src/likes.js', document.baseURI).href);
+      const f = sanitizeHome(friend);
+      return [JSON.stringify(f), encodeHome(f), JSON.stringify(sanitizeHome(mine)), {
+        book: thingOf('bookshelf', f.likes.bookshelf[0]), work: thingOf('tv', f.likes.tv[0]), cd: thingOf('radio', f.likes.radio[0]),
+      }];
+    }, { ...HOME, owner: '친구', likes: { ...HOME.likes, radio: [CD] } }, { ...HOME, owner: '민지' });
+    const handles = { 민지: { uid: 'fake-uid', room: MINE }, 나리: { uid: 'nari-uid', room: 'Nari0001' } };
+    const owners = { [TALK]: 'friend-uid', [MINE]: 'fake-uid' };
+    // 첫 책에는 다른 친구 둘(아이디가 있는 나리, 아이디가 없는 수진)의 좋아요와 나리의 댓글이 있다
+    let server = { [TALK]: { [things.book]: {
+      hearts: { 'nari-uid': { handle: '나리', at: '2026-11-20T01:00:00.000Z' }, 'su-uid': { name: '수진', at: '2026-11-19T01:00:00.000Z' } },
+      comments: { NariComment000000001: { uid: 'nari-uid', name: '나리', text: '나도 이 책 좋아해!', at: '2026-11-20T02:00:00.000Z' } },
+    } } };
+    const base = { 'agarago.picture': '"duck"', 'agarago.settings': JSON.stringify({ sound: false, pet: 'none' }), 'agarago.said': 'true', 'agarago.news': '"login"' };
+    const guest = (cloud = {}) => ({ ...base, 'agarago.home.v3': mineHome, 'agarago.cloud': JSON.stringify({ uid: 'fake-uid', refresh: 'fake-refresh', id: MINE, handle: '민지', ...cloud }) });
+    const owner = () => ({ ...base, 'agarago.home.v3': friendHome, 'agarago.cloud': JSON.stringify({ uid: 'friend-uid', refresh: 'fake-refresh.friend-uid.0', id: TALK, sent: friendCode }) });
+    // 저장소와 서버를 심고 hash로 연 뒤 로그인 화면까지 간다. 서버의 좋아요와 댓글은 페이지를 다시 열 때마다 이어 심는다
+    const boot = async (store, hash = '') => {
+      await open();
+      await page.run(list => {
+        for (const k of Object.keys(localStorage)) if (k.startsWith('agarago.')) localStorage.removeItem(k);
+        for (const [k, v] of Object.entries(list)) localStorage.setItem(k, v);
+      }, store);
+      await open(hash);
+      await page.run(fakeCloud, 'write', { [TALK]: friendCode, [MINE]: friendCode }, [], handles);
+      await page.run((o, t) => { window.__cloudOwners = o; window.__things = t; }, owners, server);
+      return powerOn();
+    };
+    const keep = async () => { server = await page.run(() => window.__things); };
+    const visit = async () => {
+      await until(page, () => [...document.querySelectorAll('.users .user')].some(t => !t.disabled && t.textContent.includes('손님으로 구경하기')), 5000);
+      await page.run(clickText, '.users .user', '손님으로 구경하기');
+      return until(page, () => document.getElementById('stage').dataset.mode === 'visit' && !document.getElementById('desktop').hidden, 5000);
+    };
+    const row = () => page.run(() => {
+      const r = document.querySelector('.closeup .react-row');
+      return r && `${r.querySelector('.react-heart')?.getAttribute('aria-pressed') ?? '하트 없음'}/${r.querySelector('.react-count').textContent}/${r.querySelector('.react-talk').textContent}`;
+    });
+    const rowIs = (want, ms = 4000) => until(page, w => {
+      const r = document.querySelector('.closeup .react-row');
+      return !!r && `${r.querySelector('.react-heart')?.getAttribute('aria-pressed') ?? '하트 없음'}/${r.querySelector('.react-count').textContent}/${r.querySelector('.react-talk').textContent}` === w;
+    }, ms, want);
+    const hearts = thing => page.run((t, x) => window.__things[t]?.[x]?.hearts || {}, TALK, thing);
+    const comments = thing => page.run((t, x) => Object.values(window.__things[t]?.[x]?.comments || {}), TALK, thing);
+    const shown = () => page.run(() => [...document.querySelectorAll('.closeup .react-comment')].map(c => `${c.querySelector('.react-name').textContent}:${c.querySelector('.react-text').textContent}${c.querySelector('.react-remove') ? '(지우기)' : ''}`).join(' | '));
+    const card = () => page.run(() => !!document.querySelector('.closeup .react-card'));
+    const talkOpen = async () => {
+      await page.run(clickOnce, '.closeup .react-talk');
+      return until(page, () => !!document.querySelector('.closeup .react-card') && !document.querySelector('.closeup .react-empty')?.textContent.includes('불러오는 중'), 4000);
+    };
+    const back = async () => {
+      await page.run(clickText, '.closeup .react-card .btn', '돌아가기');
+      return until(page, () => !document.querySelector('.closeup .react-card') && !!document.querySelector('.closeup .react-row'), 3000);
+    };
+    // 댓글 창이 가구 화면 안에 들고(TV는 화면 안) 쓰는 칸과 단추가 가려지지 않는다
+    const fits = inside => page.run(sel => {
+      const c = document.querySelector('.closeup .react-card').getBoundingClientRect();
+      const o = document.querySelector(sel).getBoundingClientRect();
+      return c.left >= o.left - 1 && c.right <= o.right + 1 && c.top >= o.top - 1 && c.bottom <= o.bottom + 1;
+    }, inside);
+
+    // ---------- 손님 ----------
+    check('좋아요와 댓글: 민지가 짧은 링크로 친구 집 로그인 화면까지 간다', await boot(guest(), `#s=${TALK}`));
+    check('좋아요와 댓글: 친구 집에 손님으로 들어간다', await visit());
+    await use('bookshelf', () => document.querySelector('.closeup .react-count')?.textContent === '좋아요 2개', '고른 책 아래에 받은 좋아요 수가 뜬다');
+    check('손님의 책 아래 줄에는 누르지 않은 하트, 좋아요 수, 댓글 수가 있다', (await row()) === 'false/좋아요 2개/댓글 1개', await row());
+    await page.run(clickOnce, '.closeup .react-count');
+    check('좋아요 수를 누르면 누른 사람이 아이디(@)나 이름으로 뜬다', await until(page, () => [...document.querySelectorAll('.closeup .react-who li')].map(li => `${li.textContent}${li.classList.contains('react-id') ? '(아이디)' : ''}`).join() === '@나리(아이디),수진', 2000),
+      await page.run(() => document.querySelector('.closeup .react-who')?.textContent ?? '종이 없음'));
+    await probe('책장 좋아요를 누른 사람');
+    await page.run(clickOnce, '.closeup .react-count');
+    check('좋아요 수를 다시 누르면 누른 사람 종이가 닫힌다', await until(page, () => !document.querySelector('.closeup .react-who'), 2000));
+    await page.run(clickOnce, '.closeup .react-heart');
+    check('하트를 누르면 하트가 차고 좋아요 수가 하나 는다', await rowIs('true/좋아요 3개/댓글 1개'), await row());
+    check('누른 좋아요는 서버에 민지의 계정 번호로 아이디와 함께 남는다', JSON.stringify(Object.keys(await hearts(things.book)).sort()) === '["fake-uid","nari-uid","su-uid"]'
+      && (await hearts(things.book))['fake-uid']?.handle === '민지' && !('name' in (await hearts(things.book))['fake-uid']), JSON.stringify(await hearts(things.book)));
+    await page.run(clickOnce, '.closeup .react-heart');
+    check('하트를 다시 누르면 좋아요를 취소한다', await rowIs('false/좋아요 2개/댓글 1개') && !('fake-uid' in await hearts(things.book)), await row());
+    // 다른 사람의 아이디를 넣어 직접 보내면 서버(규칙)가 막는다. 화면은 늘 이 계정의 아이디만 보낸다
+    check('다른 사람의 아이디로 누른 좋아요는 서버가 막는다', (await page.run(async x => {
+      const { setHeart } = await import(new URL('src/cloud.js', document.baseURI).href);
+      return setHeart('Talk0001', x, true, { handle: '나리' }).then(() => 'ok', e => e.reason);
+    }, things.book)) === 'denied' && !('fake-uid' in await hearts(things.book)));
+    check('댓글 수를 누르면 댓글 창이 뜨고 나리의 댓글이 지우기 단추 없이 보인다', await talkOpen() && (await shown()) === '나리:나도 이 책 좋아해!', await shown());
+    check('손님의 댓글 창 닉네임 칸에는 내 이름이 미리 들어 있다', (await page.run(() => document.querySelector('.closeup .react-form input[aria-label="닉네임"]')?.value)) === '민지');
+    await probe('책장 댓글 창');
+    check('책장 댓글 창이 책장 안에 든다', await fits('.closeup .shelf-closeup'));
+    await page.run(() => { const f = document.querySelector('.closeup .react-form'); f.querySelector('input[aria-label="댓글"]').value = '  반가워요 '; f.requestSubmit(); });
+    check('댓글을 남기면 맨 위에 붙고 내 댓글에만 지우기 단추가 있다', await until(page, () => [...document.querySelectorAll('.closeup .react-comment')].map(c => c.textContent).join('|').startsWith('민지'), 4000)
+      && (await shown()) === '민지:반가워요(지우기) | 나리:나도 이 책 좋아해!', await shown());
+    check('남긴 댓글은 서버에 민지의 계정 번호와 닉네임으로 남는다', (await comments(things.book)).some(c => c.uid === 'fake-uid' && c.name === '민지' && c.text === '반가워요'), JSON.stringify(await comments(things.book)));
+    await page.run(() => document.querySelector('.closeup .react-comment .react-remove').click());
+    check('지우기를 누르면 그 댓글 자리에 결과를 말하는 단추가 뜬다', await until(page, () => [...document.querySelectorAll('.closeup .react-ask .btn')].map(b => b.textContent).join() === '지우기,그대로 두기', 2000));
+    await page.run(clickText, '.closeup .react-ask .btn', '지우기');
+    check('지우기를 한 번 더 누르면 내 댓글이 목록과 서버에서 지워진다', await until(page, () => document.querySelectorAll('.closeup .react-comment').length === 1, 4000)
+      && (await comments(things.book)).length === 1, await shown());
+    check('돌아가기를 누르면 책으로 돌아오고 댓글 수가 따라 바뀐다', await back() && (await row()) === 'false/좋아요 2개/댓글 1개', await row());
+    await press(page, 'ArrowRight');
+    check('다음 책의 좋아요와 댓글은 따로다', await rowIs('false/좋아요 0개/댓글 0개'), await row());
+    // 저장해 둔 아이디가 이 계정의 것이 아니게 되었으면(다른 브라우저에서 아이디를 지웠고 다른 사람이 정했다) 서버가 막고, 화면은 이름으로 다시 누른다
+    await press(page, 'ArrowLeft');
+    await rowIs('false/좋아요 2개/댓글 1개');
+    await page.run(() => { const s = JSON.parse(localStorage.getItem('agarago.cloud')); localStorage.setItem('agarago.cloud', JSON.stringify({ ...s, handle: '나리' })); });
+    await page.run(clickOnce, '.closeup .react-heart');
+    check('남의 아이디로는 좋아요가 거절되고 화면은 내 이름으로 다시 누른다', await rowIs('true/좋아요 3개/댓글 1개')
+      && (await hearts(things.book))['fake-uid']?.name === '민지' && (await page.run(() => window.__thingRefused.some(r => r.includes('나리')))), JSON.stringify(await hearts(things.book)));
+    await page.run(() => { const s = JSON.parse(localStorage.getItem('agarago.cloud')); localStorage.setItem('agarago.cloud', JSON.stringify({ ...s, handle: '민지' })); });
+    await press(page, 'Escape');
+    // TV와 라디오도 고른 작품과 라디오에 든 CD 아래 줄에 같은 단추가 있고, 댓글 창은 TV 화면 안과 라디오 앞에 뜬다
+    await use('tv', () => document.querySelector('.closeup .tv-tools .react-count')?.textContent === '좋아요 0개', 'TV 아래 줄에 고른 작품의 좋아요 수가 뜬다');
+    check('TV 댓글 창이 뜬다', await talkOpen());
+    await probe('TV 댓글 창');
+    check('TV 댓글 창이 TV 화면 안에 든다', await fits('.closeup .tv-screen'));
+    await page.run(() => { const f = document.querySelector('.closeup .react-form'); f.querySelector('input[aria-label="닉네임"]').value = '@민지짱'; f.querySelector('input[aria-label="댓글"]').value = '명작!'; f.requestSubmit(); });
+    check('닉네임 앞의 @는 빼고 남긴다(@는 확인된 아이디에만 붙는다)', await until(page, () => document.querySelector('.closeup .react-comment .react-name')?.textContent === '민지짱', 4000)
+      && (await comments(things.work))[0]?.name === '민지짱', JSON.stringify(await comments(things.work)));
+    await back();
+    await press(page, 'Escape');
+    await use('radio', () => !!document.querySelector('.closeup .cd-pick'), '펼친 CD가 뜬다');
+    check('라디오에 CD가 들기 전에는 좋아요 줄이 없다', !(await page.run(() => document.querySelector('.closeup .react-row'))));
+    await page.run(clickOnce, '.closeup .cd-pick');
+    check('CD를 고르면 라디오 아래 줄에 그 CD의 좋아요 수가 뜬다', await until(page, () => document.querySelector('.closeup .radio-tools .react-count')?.textContent === '좋아요 0개', 4000));
+    await page.run(clickOnce, '.closeup .react-heart');
+    check('CD에도 좋아요를 누른다', await until(page, x => !!window.__things.Talk0001?.[x]?.hearts['fake-uid'], 4000, things.cd));
+    check('라디오 댓글 창이 뜬다', await talkOpen());
+    await probe('라디오 댓글 창');
+    await back();
+    await press(page, 'Escape');
+    await closeWindows(); // CD를 고르면 열린 음악 창
+    await keep();
+
+    // ---------- 주인 ----------
+    check('좋아요와 댓글: 주인이 내 집으로 들어간다', await boot(owner()));
+    await page.run(clickOnce, '.users .user:not(.neighbor)');
+    await desktop();
+    await use('bookshelf', () => document.querySelector('.closeup .react-count')?.textContent === '좋아요 3개', '주인에게도 받은 좋아요 수가 뜬다');
+    check('주인의 줄에는 하트가 없다', (await row()) === '하트 없음/좋아요 3개/댓글 1개', await row());
+    await page.run(clickOnce, '.closeup .react-count');
+    check('주인도 좋아요를 누른 사람을 본다', await until(page, () => document.querySelectorAll('.closeup .react-who li').length === 3, 2000));
+    await page.run(clickOnce, '.closeup .react-count');
+    check('주인의 댓글 창에는 쓰는 칸이 없고 손님의 댓글에 지우기 단추가 있다', await talkOpen() && !(await page.run(() => document.querySelector('.closeup .react-form'))) && (await shown()) === '나리:나도 이 책 좋아해!(지우기)', await shown());
+    await probe('주인의 책장 댓글 창');
+    await page.run(() => document.querySelector('.closeup .react-comment .react-remove').click());
+    await page.run(clickText, '.closeup .react-ask .btn', '지우기');
+    check('주인은 손님의 댓글을 지운다', await until(page, () => !document.querySelector('.closeup .react-comment'), 4000) && (await comments(things.book)).length === 0);
+    check('댓글을 다 지우면 비었다고 알린다', (await page.run(() => document.querySelector('.closeup .react-empty')?.textContent)) === '아직 남긴 댓글이 없습니다.');
+    await back();
+    // 책 제목을 고쳐도 열쇠가 그대로라 좋아요가 그 책에 남는다
+    await page.run(clickText, '.closeup .shelf-tools .btn', '고치기');
+    await page.run(() => { const f = document.querySelector('.closeup .shelf-form'); f.querySelector('input').value = '고친 첫 책'; f.requestSubmit(); });
+    check('책 제목을 고쳐도 좋아요가 그 책에 남는다', await rowIs('하트 없음/좋아요 3개/댓글 0개')
+      && (await page.run(() => JSON.parse(localStorage.getItem('agarago.home.v3')).likes.bookshelf[0]))?.key === things.book.slice(1), await row());
+    await press(page, 'Escape');
+    // 링크를 지우면(공유하기의 링크 지우기와 같은 일) 그 방의 좋아요와 댓글, 물건 표시도 모두 지운다
+    await page.run(async () => (await import(new URL('src/cloud.js', document.baseURI).href)).unshare());
+    check('링크를 지우면 그 방의 좋아요와 댓글을 모두 지운다', (await page.run(() => Object.keys(window.__things.Talk0001 || {}).length)) === 0, JSON.stringify(await page.run(() => window.__things)));
+    await use('bookshelf', () => document.querySelector('.closeup .react-count')?.textContent === '좋아요', '링크가 없는 방에서는 수 없이 단추만 뜬다');
+    await page.run(clickOnce, '.closeup .react-talk');
+    check('링크가 없는 주인이 댓글 단추를 누르면 링크를 만들라고 안내한다', await until(page, () => document.querySelector('.closeup .react-none')?.textContent.startsWith('링크를 만들면 친구가 좋아요와 댓글을 남길 수 있습니다.')
+      && [...document.querySelectorAll('.closeup .react-card .btn')].some(b => b.textContent === '공유하기 열기'), 2000));
+    await probe('링크가 없는 주인의 댓글 창');
+    await press(page, 'Escape');
+
+    // ---------- 긴 글(known-issues 83)과 HTML이 든 글 ----------
+    // 긴 글 집(LONG)의 첫 책, 첫 작품, 첫 CD에 가장 나쁜 글(WORST)로 된 이름, 아이디, 댓글과 HTML이 든 이름과 댓글을 심는다. 화면은 이름과 댓글을 한도까지 자르고,
+    // 넘치는 이름과 긴 제목은 말줄임표로 끝내 마우스를 올리면 전체가 보여야 하며, HTML은 글자로만 보여야 한다(스크립트가 돌면 window.__xss가 생긴다)
+    const longCode = await page.run(linkOf, LONG, '긴글');
+    const longThings = await page.run(async code => {
+      const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
+      const { thingOf } = await import(new URL('src/likes.js', document.baseURI).href);
+      const h = decodeHome(code);
+      return [thingOf('bookshelf', h.likes.bookshelf[0]), thingOf('tv', h.likes.tv[0]), thingOf('radio', h.likes.radio[0])];
+    }, longCode);
+    const longSeed = Object.fromEntries(longThings.map(t => [t, {
+      hearts: Object.fromEntries([...KINDS.map((k, i) => [`long-${i}`, { name: WORST[k], at: `2026-11-2${i}T00:00:00.000Z` }]),
+        ['long-id', { handle: '가나다라마바사아자차카타', at: '2026-11-19T00:00:00.000Z' }], ['long-html', { name: '<b>굵게</b>', at: '2026-11-18T00:00:00.000Z' }]]),
+      comments: Object.fromEntries([...KINDS.map((k, i) => [`LongComment${String(i).padStart(9, '0')}`, { uid: `long-${i}`, name: WORST[k], text: WORST[k], at: `2026-11-2${i}T01:00:00.000Z` }]),
+        ['HtmlComment000000001', { uid: 'long-html', name: '<i>이름</i>', text: '<img src=x onerror="window.__xss=1">', at: '2026-11-18T01:00:00.000Z' }]]),
+    }]));
+    server = { Long0001: longSeed };
+    await open();
+    await page.run(list => {
+      for (const k of Object.keys(localStorage)) if (k.startsWith('agarago.')) localStorage.removeItem(k);
+      for (const [k, v] of Object.entries(list)) localStorage.setItem(k, v);
+    }, guest());
+    await open('#s=Long0001');
+    await page.run(fakeCloud, 'write', { Long0001: longCode, [MINE]: friendCode }, [], handles);
+    await page.run((o, t) => { window.__cloudOwners = o; window.__things = t; }, { Long0001: 'long-owner', [MINE]: 'fake-uid' }, server);
+    await powerOn();
+    check('좋아요와 댓글: 긴 글 집에 손님으로 들어간다', await visit());
+    await use('bookshelf', () => document.querySelector('.closeup .react-count')?.textContent === '좋아요 8개', '긴 글 책에도 좋아요 수가 뜬다');
+    await page.run(clickOnce, '.closeup .react-count');
+    check('누른 사람의 HTML 이름은 글자로만 보인다', await until(page, () => document.querySelectorAll('.closeup .react-who li').length === 8
+      && [...document.querySelectorAll('.closeup .react-who li')].some(li => li.textContent === '<b>굵게</b>') && !document.querySelector('.closeup .react-who b'), 2000));
+    await probe('긴 글 책의 좋아요를 누른 사람');
+    await page.run(clickOnce, '.closeup .react-count');
+    check('긴 글 책의 댓글 창이 뜬다', await talkOpen() && (await page.run(() => document.querySelectorAll('.closeup .react-comment').length)) === KINDS.length + 1);
+    check('HTML이 든 댓글은 글자로만 보이고 스크립트가 돌지 않는다', await page.run(() => !window.__xss && !document.querySelector('.closeup .react-comment img, .closeup .react-comment i')
+      && [...document.querySelectorAll('.closeup .react-text')].some(t => t.textContent === '<img src=x onerror="window.__xss=1">')));
+    check('댓글의 닉네임과 글은 한도(12자, 60자)까지 잘려 보인다', await page.run(() => [...document.querySelectorAll('.closeup .react-comment')].every(c => Array.from(c.querySelector('.react-name').textContent).length <= 12
+      && Array.from(c.querySelector('.react-text').textContent).length <= 60)));
+    await probe('긴 글 책의 댓글 창');
+    check('긴 글 책의 댓글 창이 책장 안에 든다', await fits('.closeup .shelf-closeup'));
+    await back();
+    await press(page, 'Escape');
+    await use('tv', () => document.querySelector('.closeup .tv-tools .react-count')?.textContent === '좋아요 8개', '긴 글 작품에도 좋아요 수가 뜬다');
+    check('긴 글 작품의 댓글 창이 뜬다', await talkOpen());
+    await probe('긴 글 작품의 댓글 창');
+    check('긴 글 작품의 댓글 창이 TV 화면 안에 든다', await fits('.closeup .tv-screen'));
+    await back();
+    await press(page, 'Escape');
+    await use('radio', () => !!document.querySelector('.closeup .cd-pick'), '긴 글 집의 펼친 CD가 뜬다');
+    await page.run(clickOnce, '.closeup .cd-pick');
+    await until(page, () => document.querySelector('.closeup .radio-tools .react-count')?.textContent === '좋아요 8개', 4000);
+    check('긴 글 CD의 댓글 창이 뜬다', await talkOpen());
+    await probe('긴 글 CD의 댓글 창');
+    await back();
+    await press(page, 'Escape');
+    await closeWindows();
+
+    // ---------- 예전 긴 링크로 온 손님 ----------
+    check('좋아요와 댓글: 예전 긴 링크로 친구 집에 간다', await boot(guest(), `#r=${friendCode}`) && await visit());
+    await use('bookshelf', () => !!document.querySelector('.closeup .react-row'), '긴 링크의 손님에게도 단추 줄이 뜬다');
+    await page.run(clickOnce, '.closeup .react-heart');
+    check('긴 링크의 손님이 하트를 누르면 새 링크를 받으라고 안내한다', await until(page, () => document.querySelector('.closeup .react-none')?.textContent === '이 링크로는 좋아요와 댓글을 남길 수 없습니다.주인에게 새 링크를 받아 주세요.', 2000));
+    await press(page, 'Escape');
+
+    await reduce(false);
+    await open();
+    await page.run(k => {
+      for (const key of Object.keys(localStorage)) if (key.startsWith('agarago.')) localStorage.removeItem(key);
       for (const [key, v] of Object.entries(k)) localStorage.setItem(key, v);
     }, kept);
   }
@@ -6150,6 +6482,9 @@ async function walk(page, base) {
 
   // ---------- 아이디와 비밀번호(F36) ----------
   await account();
+
+  // ---------- 좋아요와 댓글(F38) ----------
+  await reactions();
 
   // ---------- 이 컴퓨터 초기화 ----------
   // 지우기는 이 사이트의 집과 앱 기록만 지우고, 설정과 같은 주소를 쓰는 다른 사이트의 키는 남긴다(localStorage.clear() 금지)

@@ -1,6 +1,7 @@
 // Firestore 보안 규칙. 서버에는 이 파일이 저절로 올라가지 않는다. 고쳤으면 Firebase 콘솔의 Firestore > 규칙에
 // 이 파일 전체를 붙여 게시한다(known-issues 59). 방 글자 수 한도는 src/cloud.js의 MAX_CODE와,
-// 쪽지의 닉네임, 글 글자 수와 색 수는 src/cloud.js의 NOTE와, 아이디의 글자와 길이는 src/cloud.js의 HANDLE_RE와 같아야 한다(tools/check.py가 본다).
+// 쪽지의 닉네임, 글 글자 수와 색 수는 src/cloud.js의 NOTE와, 아이디의 글자와 길이는 src/cloud.js의 HANDLE_RE와,
+// 좋아요와 댓글의 물건 이름과 글자 수, 읽기 한도는 src/cloud.js의 THING_RE, COMMENT와 같아야 한다(tools/check.py가 본다).
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -34,6 +35,52 @@ service cloud.firestore {
         allow delete: if request.auth != null
           && (resource.data.uid == request.auth.uid
             || get(/databases/$(database)/documents/homes/$(homeId)).data.uid == request.auth.uid);
+      }
+
+      // 친구가 주인의 책, 작품, CD(물건)에 남기는 좋아요와 댓글(F38). thing은 가구 글자(책 B, 작품 T, CD R)와 물건의 열쇠 4글자다.
+      // 물건 문서는 좋아요나 댓글이 달린 물건의 표시이고 칸은 at(서버 시각) 하나다. 좋아요나 댓글을 남기는 요청이 같이 쓴다.
+      // 링크를 지울 때 주인이 이 표시로 물건을 찾아 좋아요와 댓글을 지운 뒤 표시도 지운다.
+      match /things/{thing} {
+        allow get: if true;
+        allow list: if request.query.limit <= 30;
+        allow create, update: if request.auth != null
+          && thing.matches('[BTR][0-9A-Za-z]{4}')
+          && exists(/databases/$(database)/documents/homes/$(homeId))
+          && request.resource.data.keys().hasOnly(['at'])
+          && request.resource.data.at == request.time;
+        allow delete: if request.auth != null
+          && get(/databases/$(database)/documents/homes/$(homeId)).data.uid == request.auth.uid;
+
+        // 좋아요. 문서 번호가 누른 사람의 uid라서 한 사람이 한 물건에 한 번만 누른다. 다시 눌러 취소하면 그 사람이 지운다.
+        // 붙인 좋아요는 고치지 못한다. 방 주인도 지울 수 있다(링크를 지울 때 모두 지운다).
+        match /hearts/{uid} {
+          allow get: if true;
+          allow list: if request.query.limit <= 100;
+          allow create: if request.auth != null
+            && uid == request.auth.uid
+            && thing.matches('[BTR][0-9A-Za-z]{4}')
+            && exists(/databases/$(database)/documents/homes/$(homeId))
+            && validHeart();
+          allow update: if false;
+          allow delete: if request.auth != null
+            && (uid == request.auth.uid
+              || get(/databases/$(database)/documents/homes/$(homeId)).data.uid == request.auth.uid);
+        }
+
+        // 댓글. 쪽지처럼 붙인 댓글은 고치지 못하고, 지우기는 쓴 사람이나 방 주인이 한다
+        match /comments/{commentId} {
+          allow get: if true;
+          allow list: if request.query.limit <= 30;
+          allow create: if request.auth != null
+            && commentId.matches('[0-9A-Za-z]{20}')
+            && thing.matches('[BTR][0-9A-Za-z]{4}')
+            && exists(/databases/$(database)/documents/homes/$(homeId))
+            && validComment();
+          allow update: if false;
+          allow delete: if request.auth != null
+            && (resource.data.uid == request.auth.uid
+              || get(/databases/$(database)/documents/homes/$(homeId)).data.uid == request.auth.uid);
+        }
       }
     }
 
@@ -86,6 +133,41 @@ service cloud.firestore {
         && d.color is int
         && d.color >= 0
         && d.color <= 3
+        && d.createdAt == request.time;
+    }
+
+    // 좋아요 문서에는 handle(누른 사람의 아이디)이나 name(아이디가 없는 사람의 이름) 가운데 하나와 createdAt(서버 시각)만 둔다.
+    // 아이디는 이 계정이 정한 아이디여야 한다(다른 사람의 아이디로 누를 수 없다). 이름은 확인하지 않으므로 @로 시작하지 못하게 해서,
+    // 화면에서 @가 붙은 것은 늘 확인된 아이디다. 아이디의 글자와 길이는 handle.matches와 같다
+    function validHeart() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['handle', 'name', 'createdAt'])
+        && d.createdAt == request.time
+        && ((('handle' in d)
+            && !('name' in d)
+            && d.handle is string
+            && d.handle.matches('[a-z0-9가-힣]{2,12}')
+            && get(/databases/$(database)/documents/handles/$(d.handle)).data.uid == request.auth.uid)
+          || (!('handle' in d)
+            && d.name is string
+            && d.name.trim().size() > 0
+            && d.name.size() <= 12
+            && !d.name.matches('@.*')));
+    }
+
+    // 댓글 문서에는 uid(쓴 사람), name(닉네임), text(댓글), createdAt(서버 시각) 네 칸만 둔다. 글자 수는 쪽지와 같다(src/cloud.js의 COMMENT).
+    // 닉네임은 좋아요의 이름처럼 @로 시작하지 못한다
+    function validComment() {
+      let d = request.resource.data;
+      return d.keys().hasOnly(['uid', 'name', 'text', 'createdAt'])
+        && d.uid == request.auth.uid
+        && d.name is string
+        && d.name.trim().size() > 0
+        && d.name.size() <= 12
+        && !d.name.matches('@.*')
+        && d.text is string
+        && d.text.trim().size() > 0
+        && d.text.size() <= 60
         && d.createdAt == request.time;
     }
   }
