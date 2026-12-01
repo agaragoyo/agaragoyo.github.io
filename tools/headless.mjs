@@ -190,6 +190,7 @@ export const TEST_HOME = {
       { id: 'bookshelf', x: 7, y: 0 }, { id: 'bed', x: 0, y: 3 }, { id: 'tv', x: 8, y: 3 }, { id: 'console', x: 10, y: 3 },
       { id: 'corkboard', wall: 'R', x: 0, y: 4 }, { id: 'test-paper', x: 5, y: 0 }, { id: 'wardrobe', x: 10, y: 0 },
       { id: 'camera', x: 11, y: 11 },
+      { id: 'diary', x: 11, y: 10 },
     ],
   },
   likes: {

@@ -49,6 +49,7 @@ const SCREENS = [
   ['컴퓨터', 'computer', '#windows .computer-app', ['고치기']],
   ['디카', 'camera', '#windows .camera-ready', []],
   ['디카 앨범', 'camera', '#windows .camera-ready', ['앨범 0']],
+  ['다이어리 표지', 'diary', '#windows .diary-cover', ['다이어리 표지 펼치기']],
 ];
 // 원래 있고 화면에서 읽히는 낮은 대비는 여기에 이유와 함께 적는다. 재는 값이 min 아래로 더 떨어지면 다시 실패로 센다.
 // 적는 모양: { era: '2005', selector: '.win:not(.inactive) .win-title', min: 3, why: '화면에서 읽히는 이유' }
@@ -122,7 +123,7 @@ function useFurniture(id) {
 
 // 가구 화면이나 창 안에서 글자가 label인 단추를 누른다
 function pressButton(label) {
-  const b = [...document.querySelectorAll('.closeup .btn, #windows .btn')].find(x => x.textContent.trim() === label);
+  const b = [...document.querySelectorAll('.closeup .btn, #windows button')].find(x => x.textContent.trim() === label || x.getAttribute('aria-label') === label);
   if (!b) return false;
   b.click();
   return true;

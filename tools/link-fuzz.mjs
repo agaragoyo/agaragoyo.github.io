@@ -446,7 +446,7 @@ for (const [where, room, want] of [
   ['물건 셋(앱이 먼저, 나머지는 그 칸 그대로)', [at('desk', 4, 4), at('desk-lamp', 4, 4), at('radio', 6, 4), at('books', 5, 5)], 'books@5,5 desk-lamp@4,4 radio@5,4'],
   ['물건 셋(새 책상 칸에 있던 것은 앞으로)', [at('desk', 4, 4), at('books', 4, 4), at('desk-lamp', 5, 4), at('radio', 6, 5)], 'books@4,5 desk-lamp@4,4 radio@5,4'],
   ['물건 여섯', [at('desk', 4, 4), at('diary', 4, 4), at('camera', 5, 4), at('books', 6, 4), at('console', 4, 5), at('clock', 5, 5), at('computer', 6, 5)],
-    'books@6,4 camera@5,4 clock@5,5 computer@6,5 console@4,4 diary@4,5'],
+    'books@6,4 camera@4,5 clock@5,5 computer@6,5 console@5,4 diary@4,4'],
   ['돌린 책상 위에 넷', [at('desk', 4, 4, 1), at('camera', 5, 4), at('computer', 5, 5), at('console', 5, 6), at('diary', 4, 6)], 'camera@4,4 computer@4,5 console@5,6 diary@4,6'],
   ['책상 두 개', [at('desk', 2, 2), at('desk', 5, 2), at('mug', 2, 2), at('books', 3, 2), at('clock', 4, 2), at('mug', 5, 2), at('books', 6, 3), at('radio', 7, 3)],
     'books@3,2 books@6,3 clock@4,2 mug@2,2 mug@5,2 radio@6,2'],
@@ -755,7 +755,7 @@ const OLD_DESK_LINKS = [
   'BArsmJsg7LGF7IOBAAEJACCAhAIFEiALQA8xECGWlg4A',
   'eyJ2IjozLCJvIjoi7JibIOyxheyDgSIsInMiOnsicm9vbSI6W1siZGVzayIsMiwwXSxbImRlc2siLDgsNCwxXSxbImJlZCIsMCw1XSxbIm11ZyIsMiwwXSxbImNvbXB1dGVyIiw0LDBdLFsiZGlhcnkiLDMsMV0sWyJkZXNrLWxhbXAiLDIsMV0sWyJyYWRpbyIsOSw2LDFdLFsiY2FtZXJhIiwwLDBdXX19',
 ];
-const OLD_DESK_ROOM = '[{"id":"study-desk","x":2,"y":0},{"id":"study-desk","x":8,"y":4,"r":1},{"id":"bed","x":0,"y":5},{"id":"computer","x":3,"y":0},{"id":"desk-lamp","x":2,"y":0},{"id":"radio","x":8,"y":5,"r":1},{"id":"camera","x":0,"y":0},{"id":"diary","x":3,"y":1},{"id":"mug","x":2,"y":1}]';
+const OLD_DESK_ROOM = '[{"id":"study-desk","x":2,"y":0},{"id":"study-desk","x":8,"y":4,"r":1},{"id":"bed","x":0,"y":5},{"id":"computer","x":3,"y":0},{"id":"diary","x":2,"y":0},{"id":"radio","x":8,"y":5,"r":1},{"id":"camera","x":0,"y":0},{"id":"desk-lamp","x":2,"y":1},{"id":"mug","x":3,"y":1}]';
 for (const link of OLD_DESK_LINKS) if (JSON.stringify(decodeHome(link)?.scenes.room) !== OLD_DESK_ROOM) fail('책상이 3×2칸이던 때의 링크가 다른 방으로 열린다', decodeHome(link)?.scenes.room);
 // 추천 게임을 하나만 고르던 때(2026-11-18 전)의 링크: 게임기에 파일 정리 10 하나를 글로 담았다({"G":"file-ten"}). 한 개짜리 목록으로 열린다
 const OLD_CONSOLE = 'BA3smJsg6rKM7J6E6riwAAEAeyJHIjoiZmlsZS10ZW4ifQ';

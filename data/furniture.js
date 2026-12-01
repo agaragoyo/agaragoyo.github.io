@@ -68,7 +68,7 @@ export const FURNITURE = [
   { id: 'computer',  scene: 'room', name: '컴퓨터',   zone: 'top', size: [1, 1], height: 44, base: [1, 1.3], color: '#d7d3c8', gimmick: 'app:computer', sound: 'use-electronic' },
   { id: 'console',   scene: 'room', name: '게임기',   zone: 'top', size: [1, 1], height: 12, color: '#9895a4', gimmick: 'app:console', sound: 'use-console' },
   { id: 'camera',    scene: 'room', name: '디카',     zone: 'top', size: [1, 1], height: 12, color: '#b6b6b2', gimmick: 'app:camera' },
-  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', say: '오늘은 뭘 적지.', sound: 'use-book' },
+  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', gimmick: 'app:diary' },
   { id: 'desk-lamp', scene: 'room', name: '파란 탁상 조명', zone: 'top', size: [1, 1], height: 58, bleed: 6, color: '#b7dff8', light: true, gimmick: 'night' },
   { id: 'desk-lamp-2', scene: 'room', name: '분홍 탁상 조명', zone: 'top', size: [1, 1], height: 62, color: '#fbcbc4', light: true, gimmick: 'night' },
   { id: 'mug',       scene: 'room', name: '머그컵',   zone: 'top', size: [1, 1], height: 6, color: '#f2f0ea', say: '따뜻한 차가 당기네.' },

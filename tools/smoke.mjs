@@ -35,6 +35,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sleep, startServer, launchChrome, runTool, TEST_HOME as HOME, plantHome } from './headless.mjs';
 import { runCameraChecks } from './camera-smoke.mjs';
+import { runDiaryChecks } from './diary-smoke.mjs';
 
 const SHOW_ALL = process.argv.includes('--all');
 // 그림 파일 찾아보기(내 그림, src/custom-picture.js)에 넣는 파일. 레포의 가구 그림(투명한 바탕의 PNG)과 그림이 아닌 파일이다
@@ -3551,6 +3552,8 @@ async function walk(page, base) {
   await closeWindows();
 
   // ---------- 기본 앱 창 ----------
+  await use('diary', () => !!document.querySelector('.diary-cover'), '다이어리 표지');
+  await closeWindows();
   for (const id of ['room', 'games', 'share', 'music']) {
     await (id === 'games' ? openGames() : openIcon(id));
     check(id === 'games' ? '시작 메뉴의 게임 줄이 창을 연다' : `바탕화면의 ${id} 아이콘이 창을 연다`, await until(page, () => document.querySelectorAll('#windows .win').length === 1, 3000));
@@ -6345,9 +6348,9 @@ async function walk(page, base) {
   const OLD_ROOM = [
     { id: 'desk', x: 4, y: 3 }, { id: 'diary', x: 4, y: 3 }, { id: 'desk-lamp', x: 6, y: 3 }, { id: 'computer', x: 4, y: 4 }, { id: 'radio', x: 6, y: 4 }, { id: 'bed', x: 0, y: 7 },
   ];
-  // 앱이 열리는 컴퓨터와 라디오가 남고, 새 책상의 칸 밖에 있던 탁상 조명은 그 칸에, 새 책상의 칸에 있던 다이어리는 책상 앞 칸에 내려앉는다
+  // 앱이 열리는 다이어리와 컴퓨터가 먼저 남는다. 같은 우선순위에서는 옛 책상의 왼쪽에 있던 물건부터 고른다.
   const NEW_ROOM = [
-    { id: 'study-desk', x: 4, y: 3 }, { id: 'bed', x: 0, y: 7 }, { id: 'computer', x: 4, y: 3 }, { id: 'radio', x: 5, y: 3 }, { id: 'desk-lamp', x: 6, y: 3 }, { id: 'diary', x: 4, y: 4 },
+    { id: 'study-desk', x: 4, y: 3 }, { id: 'bed', x: 0, y: 7 }, { id: 'diary', x: 4, y: 3 }, { id: 'computer', x: 5, y: 3 }, { id: 'radio', x: 6, y: 4 }, { id: 'desk-lamp', x: 6, y: 3 },
   ];
   // 방에 그려진 가구들과, 그 가구 목록이면 그려져야 하는 자리(무대 px)
   const drawnRoom = () => [...document.querySelectorAll('#wallpaper .furn')].map(e => `${e.dataset.id}:${e.style.left},${e.style.top}`).sort().join(' ');
@@ -6415,12 +6418,12 @@ async function walk(page, base) {
   };
   const third = await dragTo('desk-lamp', { x: 5, y: 3 });
   check('물건이 둘 놓인 책상에 셋째를 끌어 놓으면 빨갛게 표시되고 제자리로 돌아간다', third === 'bad 6,3', third);
-  const off = await dragTo('radio', { x: 7, y: 5 });
+  const off = await dragTo('computer', { x: 7, y: 5 });
   check('책상 위 물건을 바닥으로 끌어 내린다', off === 'ok 7,5', off);
   const placed = await dragTo('desk-lamp', { x: 5, y: 3 });
   check('한 칸을 비우면 책상의 그 칸에 올라간다', placed === 'ok 5,3', placed);
-  const left1 = await dragTo('computer', { x: 8, y: 8 });
-  const left2 = await dragTo('diary', { x: 4, y: 3 });
+  const left1 = await dragTo('diary', { x: 8, y: 8 });
+  const left2 = await dragTo('radio', { x: 4, y: 3 });
   check('책상의 나머지 칸에도 올라간다', left1 === 'ok 8,8' && left2 === 'ok 4,3', `${left1} / ${left2}`);
   await closeWindows();
   const deskSaved = (await page.run(savedHome)).scenes.room;
@@ -6655,6 +6658,7 @@ async function main() {
   try {
     await walk(page, base);
     await runCameraChecks(page, base, r => check(r.name, r.ok, r.detail));
+    await runDiaryChecks(page, base, r => check(r.name, r.ok, r.detail));
   } catch (e) {
     const last = results.at(-1)?.name || '처음';
     const why = String(e.message).split(/\r?\n/)[0];

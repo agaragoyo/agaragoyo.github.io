@@ -490,6 +490,12 @@ async function main() {
   await clickText('.camera-tabs .btn', '앨범 0');
   await check('디카 앨범');
   await page.run(() => document.querySelector('.camera-app').closest('.win').querySelector('.win-close').click());
+  await use('diary', () => !!document.querySelector('.diary-cover'));
+  await check('다이어리 표지');
+  await page.run(() => document.querySelector('.diary-cover').click());
+  await sleep(1000);
+  await check('다이어리 속지');
+  await page.run(() => document.querySelector('.diary-app').closest('.win').querySelector('.win-close').click());
   await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'));
   await check('책장');
   await clickText('.closeup .shelf-tools .btn', '고치기');
