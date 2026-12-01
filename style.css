@@ -307,8 +307,12 @@ button { font-family: inherit; }
   --baseboard-dark: #85633f;
 }
 .room-bg { position: absolute; left: 0; top: 0; }
-/* 방의 현관문(src/iso.js의 doorSVG, 그림과 색은 data/door.js). 바탕화면에서 .door-hit를 두 번 누르면 이웃집 목록 창이 뜬다 */
+/* 방의 현관문(src/iso.js의 doorSVG, 그림과 색은 data/door.js). 누르면 갈 집을 고른다 */
 .room-bg .door-hit { fill: transparent; pointer-events: none; }
+@media (hover: hover) {
+  .wallpaper .room-bg .door-hit:hover { fill: #ffd23c33; stroke: #ffd23c; stroke-width: 3px; paint-order: stroke fill; }
+  .wallpaper .room-bg:has(.door-hit:hover) .door-art { filter: brightness(1.2) drop-shadow(0 0 4px #ffd23c); }
+}
 /* 밤 그늘: 불빛마다 뚫은 구멍이 서로 덮지 않도록 마스크를 교집합으로 합친다 */
 .night-shade {
   position: absolute;
@@ -987,7 +991,7 @@ body.moving-window iframe { pointer-events: none; }
 /* 가구의 z-index가 창 위로 새어 나오지 않게 배경을 따로 쌓는다 */
 .wallpaper { position: absolute; left: 0; top: 40px; z-index: 0; isolation: isolate; width: 1280px; height: 720px; pointer-events: none; }
 .wallpaper .room-bg { position: absolute; left: 0; top: 0; }
-/* 바탕화면 가구와 방의 현관문은 두 번 누르면 아바타가 가서 쓴다(src/room.js의 renderStatic).
+/* 바탕화면 가구와 방의 현관문은 한 번 누르면 제자리에서 쓴다(src/room.js의 renderStatic).
    배경은 클릭을 흘려보내고 가구 그림과 문만 받는다. */
 .wallpaper .item.usable .hit, .wallpaper .room-bg .door-hit { pointer-events: auto; cursor: var(--cur-hand); }
 /* 밤 그늘(.night-shade, "방" 절)은 바탕화면에서 방 상자 위아래의 40px까지 덮는다. 방 상자(720px)에만 깔면 화면(800px)의 위아래 띠가 더 밝아 줄이 보인다.
@@ -1627,6 +1631,18 @@ button.user.other:disabled:hover { background: none; }
 .wall-swatch svg, .floor-swatch svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
 .wall-swatch[aria-pressed="true"], .floor-swatch[aria-pressed="true"] { border-color: var(--win-bar-b); box-shadow: 0 0 0 2px var(--win-bar-b); }
 
+/* 디카 포토부스. 창 틀과 단추는 기존 OS 모양을 그대로 쓴다. */
+.camera-app { display: flex; flex-direction: column; gap: 10px; }
+.camera-screen { position: relative; flex: none; align-self: center; width: min(100%, 560px); aspect-ratio: 4 / 3; overflow: hidden; background: #252534; color: #fff; }
+.camera-screen video, .camera-screen canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.camera-screen [hidden] { display: none; }
+.camera-video { object-fit: cover; transform: scaleX(-1); }
+.camera-frame { pointer-events: none; }
+.camera-placeholder { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
+.camera-frame-picker select { padding: 4px 8px; font: inherit; background: var(--win-paper); color: var(--win-text); }
+.camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.camera-status { margin: 0; min-height: 42px; }
+
 /* ---------- 밤 모드 (스탠드, 탁상 조명으로 켜고 끈다) ---------- */
 .stage[data-theme="night"] {
   --win-face: #2f3442;
@@ -1641,6 +1657,9 @@ button.user.other:disabled:hover { background: none; }
 }
 .stage[data-theme="night"] .start-menu { background: var(--win-paper); }
 .stage[data-theme="night"] .night-shade { display: block; }
+/* 가구 그림만 어둡게 한다. 야광 그림의 차이 나는 점, 반짝임, 아바타는 밝기를 유지한다. */
+.stage[data-theme="night"] .wallpaper .item:not(.light) > img:not(.night),
+.stage[data-theme="night"] .wallpaper .item:not(.light) > svg { filter: brightness(0.42) saturate(0.75); }
 .stage[data-theme="night"] .room,
 .stage[data-theme="night"] .desktop { background: radial-gradient(ellipse at 50% 40%, #2a3354, #0f1329 75%); }
 .stage[data-theme="night"] .item.light { filter: brightness(1.3) drop-shadow(0 0 10px #ffd76a) drop-shadow(0 0 24px #ffb84a99); }
@@ -1739,6 +1758,9 @@ button.user.other:disabled:hover { background: none; }
 /* 창(20)과 작업 표시줄(30) 위, 시작 메뉴(40) 아래에 뜬다. 무대에 붙어 있어 볼록 화면에서 같이 휜다.
    카드 자리는 방 바닥 마름모의 오른쪽 아래 빈 귀퉁이다. 볼록 화면의 창 여백(오른쪽 64px) 안쪽이고 방 꾸미기의 돌리기 안내보다 위다.
    글을 읽는 동안에도 뒤의 바닥을 누를 수 있게 클릭은 흘려보내고 단추만 받는다. 바탕과 글자색은 밤에도 그대로 고정한다 */
+.coach-shade { position: absolute; inset: 0; z-index: 34; pointer-events: none; }
+.coach-shade[hidden] { display: none; }
+.coach-shade svg { display: block; }
 .coach-card {
   position: absolute;
   right: 84px;

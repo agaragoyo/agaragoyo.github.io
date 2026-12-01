@@ -488,6 +488,7 @@ export function mountAvatar(host, look = DEFAULT_LOOK) {
   // 바닥을 눌렀다 떼면 그 칸으로 걸어간다. 아이콘, 창, 눌리는 가구를 누른 것은 그쪽이 맡으므로 건너뛴다.
   let down = null;
   function onFloorDown(e) {
+    down = null;
     if (e.button !== 0 || e.target !== host.input) return;
     down = host.toLocal(e.clientX, e.clientY);
   }
@@ -495,6 +496,7 @@ export function mountAvatar(host, look = DEFAULT_LOOK) {
     if (!down) return;
     const start = down;
     down = null;
+    if (e.button !== 0 || e.target !== host.input) return;
     const p = host.toLocal(e.clientX, e.clientY);
     if (Math.hypot(p.x - start.x, p.y - start.y) > DRAG_THRESHOLD) return;
     const t = toTile(p.x, p.y);
@@ -623,6 +625,7 @@ export function mountAvatar(host, look = DEFAULT_LOOK) {
       path = [];
       arrive = null;
       target = null;
+      held.length = 0;
     },
     // 다른 그림(펫)이 움직였을 때 부른다. 마지막으로 그린 자리로 그 그림과의 앞뒤를 다시 맞춘다
     restack() {

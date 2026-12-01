@@ -11,12 +11,12 @@
 // 로그인 화면의 이웃집 아래에도 같은 칸이 있어서(src/login.js의 handleTile) 아이디를 찾는 일은 둘이 같이 쓴다(handleInput).
 // 링크나 아이디로 다녀온 친구의 방은 이 브라우저가 기억해 로그인 화면의 이웃집 위에 "최근에 놀러 간 집"으로 보인다(recentVisits).
 import { NEIGHBORS } from '../data/neighbors.js';
-import { STORAGE_RECENT } from './config.js';
+import { STORAGE_RECENT, STORAGE_ROOM } from './config.js';
 import { decodeHome, linkId, sanitizeHome } from './share.js';
 import { fetchHome, sharedId, findHandle, normalHandle, HANDLE_RE } from './cloud.js';
 import { drawerRooms } from './user-drawers.js';
 import { line } from './likes.js';
-import { pictureEl } from './user-pictures.js';
+import { ownPicture, pictureEl } from './user-pictures.js';
 import { h, fitText, loadJSON, saveJSON } from './util.js';
 import { play } from './sound.js';
 
@@ -145,10 +145,10 @@ export function syncVisit(room, home) {
   saveJSON(STORAGE_RECENT, home ? list.map(v => (v.room === room ? visitOf(room, home) : v)) : list.filter(v => v.room !== room));
 }
 
-// 방의 현관문을 눌렀을 때 뜨는 목록 창. 아바타가 문 앞까지 걸어간 뒤에 뜬다(src/os.js의 useDoor).
+// 방의 현관문을 눌렀을 때 바로 뜨는 목록 창(src/os.js의 useDoor).
 // 갈 곳을 한 창에서 고르게 한다(동물의 숲 비행장 카운터, 해비호텔 내비게이터). 줄마다 주인 사진과 이름, "놀러 가기" 단추를 두고,
 // 단추를 누르면 바로 그 집에 손님으로 들어간다. 단추 옆에 어느 집인지 보이므로 한 번 더 묻지 않는다(로그인 화면의 이웃집 자리와 같다, known-issues 32).
-// 돌아오는 길(손님 바탕화면의 내 컴퓨터로 아이콘)과 닫히는 창은 사용자가 모르는 것이라 그때만 목록 아래에 한 줄씩 알린다.
+// 돌아오는 길(친구 집 현관문의 내 집으로 돌아가기)과 닫히는 창은 목록 아래에 한 줄씩 알린다.
 // link 이웃집은 부팅할 때 받아 두어 보통은 바로 놀러 갈 수 있다. 아직 받는 중인 집은 "불러오는 중"으로 눌리지 않게 두었다가 받으면 바꾸고,
 // 서버에 방이 없거나 받지 못했거나 받은 방의 주인이 지금 집의 주인이면 그 줄을 뺀다(로그인 화면처럼 따로 알리지 않는다).
 // 창 높이는 열 때의 줄 수로 정하고(ROWS줄까지), 그보다 많으면 목록만 창 안에서 스크롤한다.
@@ -156,11 +156,14 @@ const ROW_H = 60; // 목록 한 줄의 높이(style.css의 .neighbor-row)
 const ROWS = 6;   // 스크롤하지 않고 보이는 줄 수
 const FORM_H = 100; // 목록 아래 아이디 칸의 높이(style.css의 .handle-form. 위 여백 4, 선 1, 선 아래 여백 12, 칸 줄 35, 안내나 오류 두 줄 자리 48). 오류가 떠도 창이 스크롤되지 않는다
 export function openNeighbors(os) {
+  os.hideToast?.(); // 방문 안내가 목록의 닫기 단추를 가리지 않게 한다.
   const owner = os.home.owner;
   const list = shownNeighbors(owner);
+  const own = os.mode === 'visit' && os.hasOwnHome ? loadJSON(STORAGE_ROOM) : null;
+  os.tutorial?.neighborsOpened();
   // 한 줄에 한 가지씩 둔다(창 폭에서 구절 중간에 줄이 꺾이지 않게)
   const notes = [
-    os.hasOwnHome ? '돌아올 때는 내 컴퓨터로 아이콘을 두 번 누르세요.' : '',
+    os.hasOwnHome ? '친구 집의 현관문에서 내 집으로 돌아올 수 있습니다.' : '',
     os.wm.all().some(w => w.key !== 'neighbor') ? '열려 있는 창은 닫힙니다.' : '',
   ].filter(Boolean);
   return os.wm.open({
@@ -169,10 +172,15 @@ export function openNeighbors(os) {
     title: '이웃집 놀러 가기',
     width: 400,
     // 창 안쪽 여백(28), 줄들, 아이디 칸, 알림 줄(위 여백 10, 한 줄 23), 닫기 단추 줄(46)
-    height: 28 + Math.max(1, Math.min(list.length, ROWS)) * ROW_H + FORM_H + (notes.length ? 10 + notes.length * 23 : 0) + 46,
+    height: 28 + Math.max(1, Math.min(list.length + (own ? 1 : 0), ROWS)) * ROW_H + FORM_H + (notes.length ? 10 + notes.length * 23 : 0) + 46,
     build(body, win) {
       body.classList.add('neighbor-app');
       const rows = h('ul', { className: 'neighbor-list' });
+      if (own) rows.append(row({ id: 'own-home' }, `${own.owner}의 집`, ownPicture(own.owner), () => {
+        win.close();
+        play('enter');
+        os.goHome();
+      }, '내 집으로 돌아가기'));
       let missed = false; // 서버에 닿지 못해 뺀 집이 있는가(빈 목록에 띄울 글을 고른다)
       // 오류는 일어난 일과 할 일을 한 줄씩 쓴다. 두 문장을 이어 쓰면 창 폭(360px)을 넘어 둘째 문장의 구절 중간에서 꺾인다
       const empty = () => {
@@ -301,14 +309,14 @@ function handleForm(os, win) {
 
 // 목록 창의 한 줄. onGo가 없으면 받는 중인 줄이다(사진 자리에 '…', 이름 아래에 "불러오는 중", 단추는 눌리지 않는다).
 // 사진이 없는 예전 링크의 집은 로그인 화면처럼 이름의 첫 글자를 보인다. 사진은 줄 높이(60px)에 들도록 고르는 줄의 크기(36)로 둔다
-function row(n, name, picture = null, onGo = null) {
+function row(n, name, picture = null, onGo = null, label = '놀러 가기') {
   const face = picture
     ? h('span', { className: 'avatar has-pic' }, pictureEl(picture, 36))
     : h('span', { className: 'avatar' }, onGo ? [...name][0] || '?' : '…');
   return h('li', { className: 'neighbor-row', dataset: { neighbor: n.id } },
     face,
     h('span', { className: 'neighbor-name' }, h('b', {}, name), onGo ? null : h('small', { className: 'meta' }, '불러오는 중')),
-    h('button', { className: 'btn', type: 'button', disabled: !onGo, onclick: onGo }, '놀러 가기'));
+    h('button', { className: 'btn', type: 'button', disabled: !onGo, onclick: onGo }, label));
 }
 
 // 이름은 두 줄까지 쓰고, 넘치면 글자 사이에서도 줄을 바꾸며 그래도 넘치면 말줄임표로 끝내고 전체 이름을 풍선 도움말로 단다(known-issues 83)

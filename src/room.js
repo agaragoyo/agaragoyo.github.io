@@ -11,6 +11,7 @@ import { play } from './sound.js';
 // 서버에서 새로 받느라 가구가 늦게 뜬다(known-issues 56). 개발 서버(no-store)는 바로 버리고, 배포 사이트도 10분(max-age)이 지나면 다시 묻는다.
 const probes = new Map();
 const kept = new Map();
+const nightMasks = new Map();
 function hasImage(id) {
   if (!probes.has(id)) {
     probes.set(id, new Promise(resolve => {
@@ -44,6 +45,32 @@ export async function imageFor(id, r = 0) {
     return (await hasImage(id)) ? { name: id, mirror: true } : null;
   }
   return (await hasImage(id)) ? { name: id, mirror: false } : null;
+}
+
+// 밤 그림에서 원래 그림과 달라진 점만 밝게 겹친다. 옷장 몸통은 어둡게, 야광 별은 원래 밝기로 남는다.
+// 같은 가구를 다시 그려도 픽셀을 다시 읽지 않는다. 그림 파일 자체는 바꾸지 않는다.
+function nightMask(name) {
+  if (!nightMasks.has(name)) nightMasks.set(name, (async () => {
+    if (!(await hasImage(name)) || !(await hasImage(`${name}-night`))) return '';
+    const base = kept.get(name);
+    const night = kept.get(`${name}-night`);
+    const canvas = document.createElement('canvas');
+    canvas.width = base.naturalWidth;
+    canvas.height = base.naturalHeight;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(base, 0, 0);
+    const before = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(night, 0, 0);
+    const after = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    for (let i = 0; i < after.data.length; i += 4) {
+      const changed = [0, 1, 2].some(c => Math.abs(after.data[i + c] - before[i + c]) > 12);
+      if (!changed) after.data[i + 3] = 0;
+    }
+    ctx.putImageData(after, 0, 0);
+    return canvas.toDataURL();
+  })().catch(() => ''));
+  return nightMasks.get(name);
 }
 
 // 그림의 칠해진 모양(클릭을 받을 곳). 그림을 OUTLINE_BANDS개의 가로 띠로 나눠, 띠마다 칠해진 왼쪽 끝과 오른쪽 끝을
@@ -115,6 +142,14 @@ export function furnitureEl(id, r = 0) {
       layer.alt = '';
       layer.draggable = false;
       layer.src = `assets/furniture/${name}-${k}.png`;
+      if (k === 'night' && el.classList.contains('static')) {
+        layer.style.visibility = 'hidden';
+        nightMask(name).then(mask => {
+          if (mask) Object.assign(layer.style, { maskImage: `url("${mask}")`, maskSize: 'contain', maskPosition: 'center bottom', maskRepeat: 'no-repeat' });
+          else layer.style.filter = 'brightness(0.42)';
+          layer.style.visibility = '';
+        });
+      }
       return layer;
     });
     el.replaceChildren(img, ...layers, hit);
@@ -160,7 +195,7 @@ const STATIC_ITEMS = new WeakMap();
 export const staticItem = el => STATIC_ITEMS.get(el);
 
 // 바탕화면 배경의 공간 그림 한 장. container 는 1280×720 크기여야 한다. scene: config.js의 SCENES 한 줄.
-// 누르면 on에 넘긴 함수를 부른다(아바타가 그 옆으로 걸어가 쓴다).
+// 누르면 on에 넘긴 함수를 부른다(바닥 이동과 구분해 가구는 바로 쓴다).
 //   on.use(item, el)  가구          on.door(door)  방의 현관문(이웃집 목록 창을 띄운다)
 // on.use의 el은 그 가구의 상자다. 가까이 보기가 그 자리에서 커지며 다가온다(src/closeup.js).
 // 바탕화면 아이콘과 달리 한 번 눌러 쓴다. 두 번 누르기는 베타 테스트에서 어려워했다(첫 누르기에 아무 반응이 없고 0.4초 안에 눌러야 했다).
