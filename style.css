@@ -2880,7 +2880,8 @@ button.exam-choice:focus-visible { outline: 2px dashed #2b2620; outline-offset: 
 }
 .closet-slot { position: relative; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: var(--cur-hand); }
 .closet-slot:focus-visible { outline: none; } /* 키보드로 고른 칸은 마우스를 올린 칸처럼 노란 테두리로 보인다 */
-/* 마우스를 올린 칸의 노란 테두리. 그림의 칸 겉선(1점 굵기, 모서리 한 점 꺾임)과 같은 모양의 그림이다 */
+/* 노란 칸 테두리. 입고 있는 옷의 칸에는 늘 있고, 다른 칸은 마우스를 올리거나 키보드로 고른 동안만 뜬다.
+   그림의 칸 겉선(1점 굵기, 모서리 한 점 꺾임)과 같은 모양의 그림이다 */
 .closet-ring {
   position: absolute;
   left: 0;
@@ -2890,7 +2891,7 @@ button.exam-choice:focus-visible { outline: 2px dashed #2b2620; outline-offset: 
   background: url("assets/closeup/closet-ring.png") 0 0 / 100% 100% no-repeat;
   visibility: hidden;
 }
-.closet-slot:hover .closet-ring, .closet-slot:focus-visible .closet-ring { visibility: visible; }
+.closet-slot[aria-pressed="true"] .closet-ring, .closet-slot:hover .closet-ring, .closet-slot:focus-visible .closet-ring { visibility: visible; }
 /* 칸의 옷: 시트의 서 있는 칸(32×40점)을 한 점 4px(틀 한 점의 반)로 보인다. 시트 파일이 한 점 4px이라 줄이지 않고 그대로 깐다 */
 .closet-look { width: 128px; height: 160px; background-repeat: no-repeat; background-size: 384px 160px; background-position: 0 0; }
 /* 입고 있는 옷의 칸 아래에 붙는 "착용 중". 그 칸을 다시 누르면 벗는다 */
