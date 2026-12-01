@@ -6323,8 +6323,12 @@ async function walk(page, base) {
       const [a, b] = [point(item), point({ ...item, ...to })];
       const room = document.querySelector('.room-app .room');
       const k = room.getBoundingClientRect().width / room.offsetWidth;
-      const r = document.querySelector(`.room-app .items .furn[data-id="${id}"] .hit`).getBoundingClientRect();
-      const start = { x: r.left + r.width / 2, y: r.top + r.height * 0.6 };
+      const el = document.querySelector(`.room-app .items .furn[data-id="${id}"]`);
+      const r = el.querySelector('.hit').getBoundingClientRect();
+      // 옆 가구의 그림(탁상 조명의 갓)이 이 물건 위에 겹친 점을 누르면 그 가구를 집으므로, 이 물건이 맨 위에 있는 점을 가운데 아래쪽부터 찾는다
+      const tries = [];
+      for (let fy = 0.6; fy > 0.05; fy -= 0.1) for (const fx of [0.5, 0.35, 0.65, 0.2, 0.8]) tries.push({ x: r.left + r.width * fx, y: r.top + r.height * fy });
+      const start = tries.find(p => document.elementFromPoint(p.x, p.y)?.closest('.furn') === el) || tries[0];
       return { start, end: { x: start.x + (b.x - a.x) * k, y: start.y + (b.y - a.y) * k } };
     }, id, to);
     await mouse(page, 'mousePressed', plan.start);
