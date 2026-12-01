@@ -2,7 +2,7 @@
 // 왼쪽 단(.users-own, 로고와 안내 아래)은 나다. 내 집이 있으면 내 사용자와 그 아래 글자 단추(다른 아이디로 로그인, 새 사용자 만들기, 이 컴퓨터 초기화나 이 컴퓨터에서 지우기)를,
 // 없으면 새 사용자 만들기(닉네임과 사진)와 "내 아이디로 로그인"을 둔다. 로그인 글자 단추를 누르면 왼쪽 단이 아이디와 비밀번호를 치는 로그인 칸으로 바뀐다(F36, src/sign-in.js).
 // 이 컴퓨터에 사용자가 둘 이상이면(F37, src/user-drawers.js) 마지막에 쓴 사용자를 내 사용자로 크게 두고, 그 아래 "다른 사용자" 무리에 나머지를 작은 칸으로 세운다(othersGroup).
-// 오른쪽 단(.users-friends)은 친구 집이다. 링크로 온 친구 집이나, 최근에 놀러 간 집과 이웃집의 사진 칸 격자와 그 아래 친구 아이디 칸(handleTile)을 둔다.
+// 오른쪽 단(.users-friends)은 친구 집이다. 링크로 온 친구 집이나, 최근에 놀러 간 집과 이웃집의 작은 세로 목록과 그 아래 친구 추가 칸(handleTile)을 둔다.
 // 이웃집은 팀원의 방을 미리 넣어 둔 친구 집이라, 아이디로 찾아가는 칸을 그 아래에 두어 친구에게 가는 길을 한 단에 모았다.
 // 격자는 넷플릭스의 프로필 고르기, 윈도우 XP의 사용자 계정 창처럼 사진 아래에 이름 한 줄만 쓴다. 칸마다 같은 설명을 되풀이하지 않고 무리마다 제목을 한 번 둔다.
 // 화면 바꾸기, 고른 집으로 들어가기(환영 화면을 지나 바탕화면으로), 진행 중인 연출을 멈추는 실행 번호는 src/os.js에 있고 여기서는 넘겨받아 쓴다.
@@ -17,7 +17,6 @@ import { markNews } from './user-account.js';
 import { NEIGHBOR_LIST, neighborHome, neighborNow, neighborBoard, pinnedHere, handleInput, brLines, recentVisits, syncVisit } from './neighbors.js';
 import { ownPicture, saveOwnPicture, randomPicture, pictureEl, picturePicker } from './user-pictures.js';
 import { preloadFurniture } from './room.js';
-import { iconEl } from './icons.js';
 import { h, wait, loadJSON, saveJSON, fitText } from './util.js';
 import { play } from './sound.js';
 
@@ -80,7 +79,7 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
   // 이 컴퓨터 초기화처럼 올린 기록이 없어지면 걸리지 않는다.
   const uploadedHere = (n, rooms) => !!n.link && rooms.includes(n.link);
 
-  // 오른쪽 단 격자의 사진 칸(최근에 놀러 간 집, 이웃집). 사진 아래에 이름 한 줄만 쓰고, 누르면 바로 그 집에 손님으로 들어간다.
+  // 오른쪽 단의 사진 줄(최근에 놀러 간 집, 이웃집). 작은 사진 오른쪽에 이름을 쓰고, 누르면 바로 그 집에 손님으로 들어간다.
   // 이름은 넘치면 말줄임표로 끝내고 전체 이름을 title로 단다(fitName, known-issues 83). 이름 글자는 이름 상자의 첫 글자 마디다(tools/smoke.mjs가 그렇게 읽는다).
   // onPick이 없으면 받는 중인 칸이다. 사진 자리에 '…'를 두고 누를 수 없으며, 마우스를 올리면 "불러오는 중"이 뜬다.
   function gridTile(kind, name, picture, onPick = null) {
@@ -205,7 +204,7 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
       friends.append(cloudTile(sid, my));
     }
     // 최근에 놀러 간 집, 이웃집(data/neighbors.js), 친구 아이디 칸은 친구 링크로 오지 않았을 때만 오른쪽 단에 늘어선다. 링크로 왔으면 그 친구 집 하나에 눈이 가게 모두 뺀다.
-    // 최근에 놀러 간 집과 이웃집은 3열 사진 칸 격자(.friend-grid)로 서고, 무리마다 위에 제목을 한 번 둔다. 칸이 없는 무리는 제목도 두지 않는다.
+    // 최근에 놀러 간 집과 이웃집은 작은 사진과 이름의 세로 목록(.friend-grid)으로 서고, 무리마다 제목을 한 번 둔다. 칸이 없는 무리는 제목도 두지 않는다.
     // 이웃집은 누르면 바로 손님으로 들어간다. 처음 온 사람도 빈 방을 꾸미기 전에 채워진 방을 먼저 볼 수 있다.
     // 이 브라우저에서 올린 방은 내 사용자로 이미 떠 있어서 이웃집 칸에서 뺀다(같은 방이 두 번 뜨지 않게, known-issues 84).
     const others = drawers();
@@ -314,8 +313,8 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
     enter('edit', ownHome() || home, my);
   }
 
-  // 친구 아이디로 놀러 가기(F31). 오른쪽 단의 이웃집 격자 아래에 단의 폭으로 서고, 처음 온 사람도 사용자를 만들지 않고 아이디만으로 들어간다.
-  // 아이디를 찾고 오류를 고르는 일은 이웃집 목록 창 아래의 칸과 같이 쓴다(src/neighbors.js의 handleInput). 그림은 이웃집 창의 집 아이콘이다.
+  // 친구 추가 칸(F31). 오른쪽 단의 이웃집 목록 아래에 서고, 처음 온 사람도 사용자를 만들지 않고 아이디만으로 들어간다.
+  // 아이디를 찾고 오류를 고르는 일은 이웃집 목록 창 아래의 칸과 같이 쓴다(src/neighbors.js의 handleInput). 큰 집 아이콘 대신 입력칸 앞에 +를 둔다.
   // 오류는 새 사용자 만들기의 닉네임 칸처럼 칸을 빨갛게 두르고 노란 풍선으로 띄운다(윈도우 XP도 암호가 틀리면 칸 아래에 풍선을 띄운다).
   // 풍선이 떠 있는 동안 칸 아래 안내는 자리만 남기고 감춘다. 단이 가운데 정렬이라 높이가 바뀌면 위의 이웃집까지 움직인다.
   // 찾으면 짧은 링크로 온 친구 집(cloudTile)처럼 손님으로 들어간다. 그 방의 코르크 보드에 쪽지를 남기도록 방 번호를 boardId로 넘긴다.
@@ -345,9 +344,8 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
     input.setAttribute('aria-describedby', 'handle-tip');
     keySound(input);
     return h('form', { className: 'user by-handle', onsubmit: submit },
-      h('span', { className: 'avatar' }, iconEl({ icon: 'builtin:neighbor', title: '이웃집' }, 32)),
-      h('span', { className: 'user-name' }, '친구 아이디로 놀러 가기',
-        h('span', { className: 'new-row' }, input, button, tip),
+      h('span', { className: 'user-name' }, '친구 추가',
+        h('span', { className: 'new-row' }, h('span', { className: 'friend-add-icon', 'aria-hidden': 'true' }, '+'), input, button, tip),
         hint));
   }
 
