@@ -6337,7 +6337,7 @@ async function walk(page, base) {
 
   // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계) ----------
   // 1×1칸이던 벽시계를 벽 끝에, 코르크 보드를 맨 위 줄에 건 옛 저장본을 연다. 둘은 같은 벽의 가까운 빈자리로 옮겨지고(src/share.js의 GREW_WALL),
-  // 창문만 벽 각도로 기울며, 오른쪽 벽에 비스듬히 그린 코르크 보드는 왼쪽 벽에서만 뒤집힌다(src/iso.js의 placementOf)
+  // 창문만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드와 시계는 왼쪽 벽에서만 뒤집힌다(src/iso.js의 placementOf)
   const OLD_WALLS = [
     { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 11, y: 3 },
     { id: 'corkboard', wall: 'L', x: 1, y: 5 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
@@ -6353,8 +6353,8 @@ async function walk(page, base) {
     const t = e.style.transform;
     return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : t.includes('scaleX(-1)') && e.classList.contains('flip') ? 'flip' : t || 'none'}`;
   }).sort().join(' ');
-  check('창문만 벽 각도로 기울고 벽시계는 그린 대로 걸리며 코르크 보드는 왼쪽 벽에서만 뒤집힌다',
-    (await page.run(wallLook)) === 'apple-clock:none corkboard:flip corkboard:none wall-clock:none window:skew', await page.run(wallLook));
+  check('창문만 벽 각도로 기울고 코르크 보드와 시계는 그린 대로 걸리며 왼쪽 벽에서만 뒤집힌다',
+    (await page.run(wallLook)) === 'apple-clock:flip corkboard:flip corkboard:none wall-clock:none window:skew', await page.run(wallLook));
 
   // ---------- 긴 글(known-issues 83) ----------
   // 주인과 손님이 쓰는 글을 칸마다 한도까지 가장 나쁜 글로 채운 집(LONG)을 내 집으로 심고, 그 글이 나오는 화면을 차례로 연다.

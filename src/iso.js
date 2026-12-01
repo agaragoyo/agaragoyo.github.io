@@ -11,9 +11,6 @@ import { DOOR } from '../data/door.js';
 
 const SKEW = (Math.atan(TH / TW) * 180) / Math.PI; // 벽의 기울기 (2:1이면 26.565도)
 
-// 벽 가구 그림을 벽 각도로 기울이지 않고 그린 대로 거는지. 이미 비스듬히 그린 그림(slant, 코르크 보드)과 정면에서 그린 물건(upright, 벽시계)이다(data/furniture.js)
-const asDrawn = def => !!(def.slant || def.upright);
-
 export const tile = (x, y) => ({ x: O.x + ((x - y) * TW) / 2, y: O.y + ((x + y) * TH) / 2 });
 
 // 무대 px → 바닥 칸 (소수). elev: 그 점이 바닥에서 떠 있는 높이(px). 책상 윗면을 가리킬 때 쓴다.
@@ -37,11 +34,12 @@ export function fromWall(px, py) {
 
 // 가구 그림 한 장이 차지하는 상자 크기 (px). 아트 팀이 PNG를 그릴 때도 이 크기를 쓴다.
 // r: 돌려 놓았으면 1 (가로와 세로 칸 수가 바뀐다). 칸보다 넓은 그림(data/furniture.js의 bleed)은 상자를 좌우로 그만큼 넓힌다.
-// 벽 가구는 기울이기 전의 정면 상자다. 기울이지 않고 그린 대로 거는 그림(asDrawn)은 칸을 담는 기운 네모(오른쪽 끝이 가로 칸 × TH/2 내려간다)에 rise를 위로 더한 상자다
+// 벽 가구는 기울이기 전의 정면 상자다. 벽에 걸린 모습으로 그린 그림(data/furniture.js의 drawnOn)은 칸을 담는 기운 네모(한쪽 끝이 가로 칸 × TH/2 내려간다)에
+// rise를 위로 더한 상자다
 export function boxSize(def, r = 0) {
   if (def.zone === 'wall') {
     const [w, h] = def.size;
-    return { w: (w * TW) / 2, h: h * WH + (asDrawn(def) ? (w * TH) / 2 + (def.rise || 0) : 0) };
+    return { w: (w * TW) / 2, h: h * WH + (def.drawnOn ? (w * TH) / 2 + (def.rise || 0) : 0) };
   }
   const [w, d] = r ? [def.size[1], def.size[0]] : def.size;
   return { w: ((w + d) * TW) / 2 + 2 * (def.bleed || 0), h: ((w + d) * TH) / 2 + def.height };
@@ -54,7 +52,7 @@ export const depthOf = item => {
 };
 
 // 가구 한 개가 놓이는 자리: 가구 상자의 왼쪽 위(무대 px)와, 벽 가구를 벽에 눕히는 기울기(skewY 도, 바닥 가구는 0),
-// 좌우를 뒤집을지(flip. 비스듬히 그린 벽 그림을 왼쪽 벽에 걸 때만 true).
+// 좌우를 뒤집을지(flip. 벽에 걸린 모습으로 그린 그림을 그린 벽의 맞은편 벽에 걸 때만 true).
 // items: 같은 방의 가구들. 책상 위의 물건은 책상 윗면으로 올려 그린다(rules.js의 drawnAt). 방 그림을 파일로 만들 때(room-image.js)도 이 값으로 그린다.
 export function placementOf(items, item) {
   const def = BY_ID[item.id];
@@ -62,9 +60,9 @@ export function placementOf(items, item) {
     const [w, h] = def.size;
     const left = item.wall === 'R' ? item.x : item.x + w; // 화면에서 왼쪽 끝이 되는 쪽
     const p = wallPoint(item.wall, left, item.y + h);
-    // 그린 대로 거는 그림(asDrawn)은 기울이지 않는다. 상자 위 끝은 칸의 기운 네모에서 가장 높은 모서리(두 벽이 만나는 모서리 쪽 끝, u = item.x)보다 rise만큼 위다.
-    // 비스듬히 그린 그림(slant)은 오른쪽 벽에 건 모습이라 왼쪽 벽에서는 좌우를 뒤집는다
-    if (asDrawn(def)) return { left: p.x, top: wallPoint(item.wall, item.x, item.y + h).y - (def.rise || 0), skew: 0, flip: !!def.slant && item.wall === 'L' };
+    // 벽에 걸린 모습으로 그린 그림(drawnOn)은 기울이지 않는다. 상자 위 끝은 칸의 기운 네모에서 가장 높은 모서리(두 벽이 만나는 모서리 쪽 끝, u = item.x)보다
+    // rise만큼 위다. 그린 벽에는 그대로, 맞은편 벽에는 좌우를 뒤집어 건다(옆면과 기울기가 벽을 따른다)
+    if (def.drawnOn) return { left: p.x, top: wallPoint(item.wall, item.x, item.y + h).y - (def.rise || 0), skew: 0, flip: item.wall !== def.drawnOn };
     return { left: p.x, top: p.y, skew: item.wall === 'R' ? SKEW : -SKEW, flip: false };
   }
   const at = drawnAt(items, item);
@@ -93,25 +91,23 @@ export function placeholderSVG(def, r = 0) {
   const { w: bw, h: bh } = boxSize(def, r);
   const c = def.color;
   const label = `<text x="${bw / 2}" y="__Y__" class="furn-label">${def.name}</text>`;
-  if (def.zone === 'wall' && def.slant) {
-    // 비스듬히 그린 벽 가구는 오른쪽 벽에 건 모습의 기운 판이다. 왼쪽 벽에서는 상자째 뒤집혀(placeEl) 글자가 거울 글씨가 되므로 이름은 쓰지 않는다
+  if (def.zone === 'wall' && def.drawnOn) {
+    // 벽에 걸린 모습으로 그린 벽 가구는 그린 벽에 건 모습의 기운 판이다. 맞은편 벽에서는 상자째 뒤집혀(placeEl) 글자가 거울 글씨가 되므로 이름은 쓰지 않는다
     const t = def.rise || 0;
     const h = def.size[1] * WH;
-    const quad = d => pts([{ x: d, y: t + d * 1.5 }, { x: bw - d, y: t + bw / 2 + d / 2 }, { x: bw - d, y: t + bw / 2 + h - d * 1.5 }, { x: d, y: t + h - d / 2 }]);
+    const x = def.drawnOn === 'L' ? v => bw - v : v => v; // 왼쪽 벽에 건 모습이면 판의 높은 끝이 오른쪽이다
+    const quad = d => pts([{ x: x(d), y: t + d * 1.5 }, { x: x(bw - d), y: t + bw / 2 + d / 2 }, { x: x(bw - d), y: t + bw / 2 + h - d * 1.5 }, { x: x(d), y: t + h - d / 2 }]);
     return `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
       <polygon class="hit" points="${quad(1)}" style="fill:${mix(c, 'black', 55)}; stroke:#0005; stroke-width:2" />
       <polygon points="${quad(8)}" style="fill:${c}" />
     </svg>`;
   }
   if (def.zone === 'wall') {
-    // 기울이는 벽 가구는 상자 전체가 액자다. 그린 대로 거는 물건(upright)은 칸 네모의 가운데에 칸 크기의 액자를 세워 둔다
-    const fh = def.size[1] * WH;
-    const y0 = def.upright ? (def.rise || 0) + bw / 4 : 0;
     return `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
-      <rect class="hit" x="1" y="${y0 + 1}" width="${bw - 2}" height="${fh - 2}" rx="3"
+      <rect class="hit" x="1" y="1" width="${bw - 2}" height="${bh - 2}" rx="3"
         style="fill:${mix(c, 'black', 55)}; stroke:#0005; stroke-width:2" />
-      <rect x="8" y="${y0 + 8}" width="${bw - 16}" height="${fh - 16}" style="fill:${c}" />
-      ${label.replace('__Y__', y0 + fh / 2 + 5)}
+      <rect x="8" y="8" width="${bw - 16}" height="${bh - 16}" style="fill:${c}" />
+      ${label.replace('__Y__', bh / 2 + 5)}
     </svg>`;
   }
   const [w, d] = r ? [def.size[1], def.size[0]] : def.size;
