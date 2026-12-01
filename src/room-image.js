@@ -10,6 +10,7 @@ import { ROOM_W, ROOM_H } from './config.js';
 import { BY_ID } from '../data/furniture.js';
 import { boxSize, placementOf, placeholderSVG, sceneSVG } from './iso.js';
 import { imageFor, zOf } from './room.js';
+import { turned } from './rules.js';
 import { avatarStill } from './avatar.js';
 
 export const IMAGE_SCALE = 2;
@@ -123,16 +124,17 @@ async function bakeSVG(markup, pad = 0) {
   return { img, texts, w, h, pad };
 }
 
-// 가구 한 개의 겉모습: 그림 파일이 있으면 그것, 없으면 임시 모양
+// 가구 한 개의 겉모습: 그림 파일이 있으면 그것, 없으면 임시 모양. 돌린 모습(rules.js의 turned)이면 돌린 그림이나 뒤집은 그림이다
 async function makeSprite(item) {
   const def = BY_ID[item.id];
-  const src = await imageFor(item.id, item.r);
+  const r = turned(item);
+  const src = await imageFor(item.id, r);
   if (src) {
     try {
-      return { kind: 'png', box: boxSize(def, item.r), mirror: src.mirror, img: await loadImage(`assets/furniture/${src.name}.png`) };
+      return { kind: 'png', box: boxSize(def, r), mirror: src.mirror, img: await loadImage(`assets/furniture/${src.name}.png`) };
     } catch { /* 그림을 불러오지 못하면 임시 모양으로 */ }
   }
-  return { kind: 'svg', ...(await bakeSVG(placeholderSVG(def, item.r), PAD)) };
+  return { kind: 'svg', ...(await bakeSVG(placeholderSVG(def, r), PAD)) };
 }
 
 function drawTexts(g, texts) {
@@ -202,7 +204,7 @@ export async function renderRoomImage(items, scene, avatar = null, decor = null)
   order.sort((a, b) => a.z - b.z || a.i - b.i);
   const cache = new Map(); // 같은 모양의 가구는 한 번만 준비한다
   const sprite = item => {
-    const key = `${item.id}:${item.r ? 1 : 0}`;
+    const key = `${item.id}:${turned(item)}`;
     if (!cache.has(key)) cache.set(key, makeSprite(item));
     return cache.get(key);
   };

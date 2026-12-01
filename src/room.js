@@ -1,7 +1,7 @@
 // 방 그리기와 가구 옮기기(끌어 놓기, 눌러서 집고 놓기).
 import { N, WALL_ROWS, ROOM_H, DRAG_THRESHOLD, DOUBLE_CLICK_MS } from './config.js';
 import { BY_ID } from '../data/furniture.js';
-import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, isWall } from './rules.js';
+import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, headroom, isWall, turned } from './rules.js';
 import { toTile, fromWall, boxSize, placeEl, placeholderSVG, depthOf, sceneSVG, lightPoint } from './iso.js';
 import { clamp, dropRepeat } from './util.js';
 import { play } from './sound.js';
@@ -27,17 +27,18 @@ function hasImage(id) {
 // 집들(homes)에 놓인 가구의 그림을 미리 받기 시작한다. 전원을 켤 때(os.js의 boot) 로그인 화면에서 고를 수 있는 집들을 넘긴다.
 // 그림은 가구를 처음 그릴 때 받기 시작해서, 미리 받지 않으면 바탕화면이 처음 뜰 때 그림이 올 때까지 임시 상자가 보인다(known-issues 54).
 // 부팅 화면(2초)과 로그인 화면을 지나는 동안 다 받아 두면 바탕화면에서는 처음부터 그림이 보인다.
-// 놓인 가구만 받으므로 그림이 없는 가구의 404는 그 집을 그릴 때와 똑같이 찍히고 늘지 않는다. 돌려 놓은 가구는 돌린 그림(-r)부터 찾는다(imageFor).
+// 놓인 가구만 받으므로 그림이 없는 가구의 404는 그 집을 그릴 때와 똑같이 찍히고 늘지 않는다. 돌려 놓은 가구는 돌린 그림(-r)부터 찾는다(imageFor, rules.js의 turned).
 export function preloadFurniture(homes) {
   for (const home of homes) {
     for (const it of Object.values(home.scenes || {}).flat()) {
-      if (it.r) hasImage(`${it.id}-r`);
+      if (turned(it)) hasImage(`${it.id}-r`);
       hasImage(it.id);
     }
   }
 }
 
-// 가구 한 개에 쓸 그림 파일. 돌려 놓았으면(r: 1) 돌린 그림(<id>-r.png)이 있으면 그걸, 없으면 원래 그림을 좌우로 뒤집어(mirror) 쓴다.
+// 가구 한 개에 쓸 그림 파일. 돌려 놓았으면(r: 1, rules.js의 turned) 돌린 그림(<id>-r.png)이 있으면 그걸, 없으면 원래 그림을 좌우로 뒤집어(mirror) 쓴다.
+// 벽에 걸린 모습으로 그린 벽 가구(drawnOn)를 맞은편 벽에 걸 때도 돌린 모습이다(벽시계는 숫자와 바늘을 그대로 둔 -r 그림이 있다).
 // 그림이 하나도 없으면 null이고, 그때는 임시 모양을 보여 준다. 방 그림을 파일로 만들 때(room-image.js)도 이 규칙을 그대로 쓴다.
 export async function imageFor(id, r = 0) {
   if (r) {
@@ -207,7 +208,7 @@ export function renderStatic(container, items, scene, on = {}, decor = null) {
   container.querySelector('.door-hit')?.addEventListener('click', onPress(() => on.door?.(scene.door)));
   for (const item of items) {
     const def = BY_ID[item.id];
-    const el = furnitureEl(item.id, item.r);
+    const el = furnitureEl(item.id, turned(item));
     STATIC_ITEMS.set(el, item);
     el.classList.add('item', 'static', 'usable');
     if (def.light) el.classList.add('light');
@@ -224,7 +225,7 @@ export function renderItems(app) {
   app.itemEls.clear();
   app.itemsEl.replaceChildren();
   for (const item of items) {
-    const el = furnitureEl(item.id, item.r);
+    const el = furnitureEl(item.id, turned(item));
     el.classList.add('item');
     if (BY_ID[item.id].light) el.classList.add('light');
     placeEl(el, items, item);
@@ -312,12 +313,21 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   // 칸이 정사각형인 가구도 돌린다. 차지하는 칸은 그대로지만 그림은 좌우로 뒤집혀 다른 쪽을 본다(1인 소파, 디카처럼 방향이 있는 그림).
   let rot = item?.r ? 1 : 0;
   const canRotate = lead.zone !== 'wall' && group.length <= 1;
-  const ghostEls = [{ id: leadId, r: rot }, ...group.slice(1)].map(g => {
-    const el = furnitureEl(g.id, g.r);
+  // 끄는 가구의 그림이 돌린 모습(1)인지(rules.js의 turned). 벽에 걸린 모습으로 그린 벽 가구는 맞은편 벽으로 옮기면 돌린 그림으로 바꿔 끼운다(update)
+  let shown = item ? turned(item) : 0;
+  const ghostEls = [[leadId, shown], ...group.slice(1).map(g => [g.id, turned(g)])].map(([gid, r]) => {
+    const el = furnitureEl(gid, r);
     el.classList.add('item');
     ghost.append(el);
     return el;
   });
+  const showLead = r => {
+    const el = furnitureEl(leadId, r);
+    el.classList.add('item');
+    ghostEls[0].replaceWith(el);
+    ghostEls[0] = el;
+    shown = r;
+  };
   app.root.append(ghost);
   for (const g of group) app.itemEls.get(g)?.classList.add('lifted');
   card?.classList.add('picked');
@@ -335,7 +345,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
         id: leadId,
         wall: f.wall,
         x: clamp(Math.round(f.u - grab.u), 0, N - w),
-        y: clamp(Math.round(f.v - grab.v), 0, WALL_ROWS - d),
+        y: clamp(Math.round(f.v - grab.v), 0, WALL_ROWS - d - headroom(lead)), // 칸 위로 나오는 그림(rise)까지 벽 안에 둔다
       }];
     }
     let x;
@@ -379,6 +389,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
       return;
     }
     const moved = candidate(p);
+    if (turned(moved[0]) !== shown) showLead(turned(moved[0]));
     const ok = valid(others, moved);
     const all = [...others, ...moved];
     moved.forEach((m, i) => placeEl(ghostEls[i], all, m));
@@ -391,10 +402,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   const rotate = () => {
     if (!canRotate) return;
     rot ^= 1;
-    const el = furnitureEl(leadId, rot);
-    el.classList.add('item');
-    ghostEls[0].replaceWith(el);
-    ghostEls[0] = el;
+    showLead(rot);
     update(last.x, last.y);
   };
   // 한글 입력 상태에서도 같게 동작하도록 글자(e.key) 대신 자리(e.code)로 읽는다(아바타의 WASD와 같다).

@@ -13,7 +13,7 @@ import { WALL_PATTERNS } from '../data/wall-patterns.js';
 import { FLOOR_PATTERNS } from '../data/floor-patterns.js';
 import { USER_PICTURES } from '../data/user-pictures.js';
 import { customBytes, customFromBytes } from './custom-picture.js';
-import { canPlace, insideBox, nearestSpot, onSurface } from './rules.js';
+import { canPlace, coversDoor, insideBox, nearestSpot, nearestWallSpot, onSurface } from './rules.js';
 import { sanitizeLikes, line, KEY_RE, KEY_LENGTH } from './likes.js';
 import { RECORD_APPS, sanitizeRecords } from './records.js';
 import { PET_CODES, sanitizePet } from './pet-link.js';
@@ -26,6 +26,11 @@ const MAX_GREETING = 30; // 화면 보호기 인사말(src/screensaver.js)
 // 받침 가구와 겹친 배치가 되어 둘 가운데 목록에서 뒤에 온 쪽이 버려지므로, 다른 가구를 다 놓은 뒤 가장 가까운 빈 바닥으로 내린다.
 // TV는 2026-11-23에 받침까지 그린 그림으로 바꾸며 바닥 가구가 됐다
 const WAS_TOP = new Set(['tv']);
+
+// 벽에서 차지하는 자리가 커진 벽 가구. 예전 저장본과 링크의 자리에서는 벽 밖으로 나가거나 옆의 벽 가구와 겹쳐, 둘 가운데 목록에서 뒤에 온 쪽이 버려진다.
+// 그래서 다른 가구를 다 건 뒤에 걸고, 그 자리에 걸 수 없거나 현관문을 가리면 같은 벽의 가장 가까운 빈자리로 옮긴다(src/rules.js의 nearestWallSpot).
+// 2026-12-01에 벽시계는 그림에 맞춰 1×1칸에서 2×2칸이 됐고, 코르크 보드는 고리가 칸 위로 나오는 그림(rise)이 들어와 맨 위 줄에 걸 수 없게 됐다
+const GREW_WALL = new Set(['wall-clock', 'corkboard']);
 
 // 책상은 2026-11-24에 3×2칸에서 그림 크기인 2×1칸으로 줄었다. 칸만 줄이면 저장본과 링크에 적힌 자리만 보고는 예전 책상 위에 있던 물건과
 // 새 책상 앞 바닥에 놓은 물건을 가를 수 없다. 그래서 새 책상에 새 id(now)를 주고, 옛 id는 불러올 때만 알아보고 새 책상으로 바꾼다(shrinkDesks).
@@ -77,8 +82,9 @@ function sanitizeItems(list, sceneId) {
       ? { id: it.id, wall: it.wall, x: it.x, y: it.y }
       : { id: it.id, x: it.x, y: it.y, ...(it.r === 1 ? { r: 1 } : {}) })));
   const lifted = all.filter(it => WAS_TOP.has(it.id) && (onSurface(all, it) || boxes.some(box => insideBox(it, box))));
+  const grew = all.filter(it => GREW_WALL.has(it.id));
   const items = [];
-  all.filter(it => !lifted.includes(it))
+  all.filter(it => !lifted.includes(it) && !grew.includes(it))
     .sort((a, b) => rank(a) - rank(b))
     .forEach(it => { if (canPlace(items, it)) items.push(it); });
   // 옛 책상에서 내려오는 것은 옛 책상이 비운 칸부터 본다. 여섯 칸이 두 칸으로 줄어 늘 자리가 있고, 책상 앞이라 보인다(뒤로 내리면 책상에 가려 사라진 것 같다).
@@ -86,6 +92,13 @@ function sanitizeItems(list, sceneId) {
   for (const it of [...lifted, ...down]) {
     const box = boxes.find(b => insideBox(it, b));
     const spot = (box && nearestSpot(items, it, box)) || nearestSpot(items, it);
+    if (spot) items.push(spot);
+  }
+  // 칸을 키운 벽 가구는 맨 끝에 건다. 다시 검사할 때도 끝에 걸려 같은 목록이 나온다. 그 벽이 꽉 찼으면 맞은편 벽에서 찾는다
+  const scene = SCENES.find(sc => sc.id === sceneId);
+  for (const it of grew) {
+    const spot = canPlace(items, it) && !coversDoor(scene, it) ? it
+      : nearestWallSpot(items, it, scene) || nearestWallSpot(items, { ...it, wall: it.wall === 'L' ? 'R' : 'L' }, scene);
     if (spot) items.push(spot);
   }
   // 내린 가구도 바닥 가구 자리로 정렬해 두어, 다시 검사해도 같은 목록이 나온다
@@ -142,7 +155,7 @@ export const LINK_CODES = [
   'big-plant', 'computer', 'tv', 'console', 'camera', 'diary', 'desk-lamp', 'desk-lamp-2', 'mug', 'plant',
   'books', 'clock', 'radio', 'fishbowl', 'window', 'wide-window', 'beads-window', 'wide-beads-window', 'frame', 'poster',
   'wall-clock', 'sandbox', 'slide', 'swing', 'seesaw', 'bench', 'tree', 'streetlight', 'corkboard', 'test-paper',
-  'dining-chair', 'study-desk',
+  'dining-chair', 'study-desk', 'apple-clock',
 ];
 const CODE = new Map(LINK_CODES.map((id, i) => [id, i]));
 const ESCAPE = 127; // LINK_CODES에 없는 가구: 이 번호 뒤에 id의 바이트 수와 id 글자를 넣는다

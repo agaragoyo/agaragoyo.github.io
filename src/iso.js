@@ -33,9 +33,14 @@ export function fromWall(px, py) {
 }
 
 // 가구 그림 한 장이 차지하는 상자 크기 (px). 아트 팀이 PNG를 그릴 때도 이 크기를 쓴다.
-// r: 돌려 놓았으면 1 (가로와 세로 칸 수가 바뀐다). 칸보다 넓은 그림(data/furniture.js의 bleed)은 상자를 좌우로 그만큼 넓힌다
+// r: 돌려 놓았으면 1 (가로와 세로 칸 수가 바뀐다). 칸보다 넓은 그림(data/furniture.js의 bleed)은 상자를 좌우로 그만큼 넓힌다.
+// 벽 가구는 기울이기 전의 정면 상자다. 벽에 걸린 모습으로 그린 그림(data/furniture.js의 drawnOn)은 칸을 담는 기운 네모(한쪽 끝이 가로 칸 × TH/2 내려간다)에
+// rise를 위로 더한 상자다
 export function boxSize(def, r = 0) {
-  if (def.zone === 'wall') return { w: (def.size[0] * TW) / 2, h: def.size[1] * WH };
+  if (def.zone === 'wall') {
+    const [w, h] = def.size;
+    return { w: (w * TW) / 2, h: h * WH + (def.drawnOn ? (w * TH) / 2 + (def.rise || 0) : 0) };
+  }
   const [w, d] = r ? [def.size[1], def.size[0]] : def.size;
   return { w: ((w + d) * TW) / 2 + 2 * (def.bleed || 0), h: ((w + d) * TH) / 2 + def.height };
 }
@@ -54,6 +59,9 @@ export function placementOf(items, item) {
     const [w, h] = def.size;
     const left = item.wall === 'R' ? item.x : item.x + w; // 화면에서 왼쪽 끝이 되는 쪽
     const p = wallPoint(item.wall, left, item.y + h);
+    // 벽에 걸린 모습으로 그린 그림(drawnOn)은 기울이지 않는다. 상자 위 끝은 칸의 기운 네모에서 가장 높은 모서리(두 벽이 만나는 모서리 쪽 끝, u = item.x)보다
+    // rise만큼 위다. 맞은편 벽에서는 돌린 그림을 쓴다(rules.js의 turned)
+    if (def.drawnOn) return { left: p.x, top: wallPoint(item.wall, item.x, item.y + h).y - (def.rise || 0), skew: 0 };
     return { left: p.x, top: p.y, skew: item.wall === 'R' ? SKEW : -SKEW };
   }
   const at = drawnAt(items, item);
@@ -79,6 +87,18 @@ export function placeholderSVG(def, r = 0) {
   const { w: bw, h: bh } = boxSize(def, r);
   const c = def.color;
   const label = `<text x="${bw / 2}" y="__Y__" class="furn-label">${def.name}</text>`;
+  if (def.zone === 'wall' && def.drawnOn) {
+    // 벽에 걸린 모습으로 그린 벽 가구는 건 벽의 칸을 덮는 기운 판이다. r: 그린 벽의 맞은편 벽에 걸었으면 1(rules.js의 turned).
+    // 판은 오른쪽 벽에서 오른쪽 끝이, 왼쪽 벽에서 왼쪽 끝이 내려간다. 판이 작아 이름은 쓰지 않는다
+    const t = def.rise || 0;
+    const h = def.size[1] * WH;
+    const x = (def.drawnOn === 'L') !== !!r ? v => bw - v : v => v; // 왼쪽 벽에 걸린 판이면 좌우를 뒤집는다
+    const quad = d => pts([{ x: x(d), y: t + d * 1.5 }, { x: x(bw - d), y: t + bw / 2 + d / 2 }, { x: x(bw - d), y: t + bw / 2 + h - d * 1.5 }, { x: x(d), y: t + h - d / 2 }]);
+    return `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
+      <polygon class="hit" points="${quad(1)}" style="fill:${mix(c, 'black', 55)}; stroke:#0005; stroke-width:2" />
+      <polygon points="${quad(8)}" style="fill:${c}" />
+    </svg>`;
+  }
   if (def.zone === 'wall') {
     return `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
       <rect class="hit" x="1" y="1" width="${bw - 2}" height="${bh - 2}" rx="3"
