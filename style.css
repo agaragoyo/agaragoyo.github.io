@@ -1215,6 +1215,8 @@ body.moving-window iframe { pointer-events: none; }
    왼쪽 .users-own은 로고와 안내 아래의 나(내 사용자와 이 컴퓨터 초기화, 또는 새 사용자 만들기)이고 오른쪽 끝을 안내에 맞춘다 */
 .users { display: grid; gap: 14px; padding-left: 60px; justify-items: start; }
 .users.users-own { margin-top: 24px; padding-left: 0; justify-items: end; }
+/* 새 사용자 묶음은 왼쪽 단의 안쪽 여백으로 조금 들여 사진이 바깥으로 튀어나와 보이지 않게 한다. */
+.users-own:has(> .user.new) { transform: translateX(48px); }
 .user {
   display: flex;
   align-items: center;
