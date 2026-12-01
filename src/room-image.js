@@ -186,8 +186,8 @@ function drawAvatar(g, a, img) {
 
 // 한 공간의 그림을 캔버스로 만든다. items: 그 공간의 가구 목록, scene: config.js의 SCENES 한 줄
 // avatar: 아바타가 설 칸과 방향(os.avatarSpot). 비우면 처음 서는 곳에 서고, false면 아바타를 그리지 않는다.
-// decor: 집의 방 꾸밈(벽지). 화면과 같은 벽지로 그린다
-export async function renderRoomImage(items, scene, avatar = null, decor = null) {
+// decor: 집의 방 꾸밈(벽지). 화면과 같은 벽지로 그린다. look: 아바타가 입은 옷의 id(비우면 기본 모습)
+export async function renderRoomImage(items, scene, avatar = null, decor = null, look = undefined) {
   const canvas = document.createElement('canvas');
   canvas.width = IMAGE_W;
   canvas.height = IMAGE_H;
@@ -199,7 +199,7 @@ export async function renderRoomImage(items, scene, avatar = null, decor = null)
   // 화면은 z-index가 낮은 가구부터 쌓고, 같으면 목록에서 뒤에 있는 가구가 위에 온다(sort는 같은 값의 순서를 지킨다).
   // 아바타는 가구 뒤에 붙인 요소라 z-index가 같은 가구보다 위에 오므로 목록 맨 끝 자리로 넣는다.
   const order = items.map((item, i) => ({ item, i, z: zOf(items, item) }));
-  const still = avatar === false ? null : avatarStill(items, avatar);
+  const still = avatar === false ? null : avatarStill(items, avatar, look);
   if (still) order.push({ still, i: items.length, z: still.z });
   order.sort((a, b) => a.z - b.z || a.i - b.i);
   const cache = new Map(); // 같은 모양의 가구는 한 번만 준비한다

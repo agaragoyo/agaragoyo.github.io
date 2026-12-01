@@ -18,10 +18,10 @@ function editedAt(ms) {
   return `${d.getMonth() + 1}월 ${d.getDate()}일 ${two(d.getHours())}:${two(d.getMinutes())}에 고침`;
 }
 
-// 방 그림(화면과 같은 낮 모습, 아바타는 처음 서는 곳)을 줄여 canvas에 그린다. 만들지 못하면 빈 그림이다
+// 방 그림(화면과 같은 낮 모습, 아바타는 처음 서는 곳에서 그 방의 옷을 입는다)을 줄여 canvas에 그린다. 만들지 못하면 빈 그림이다
 async function drawRoom(canvas, home) {
   const scene = SCENES[0];
-  const full = await renderRoomImage(home.scenes[scene.id], scene, null, home.decor);
+  const full = await renderRoomImage(home.scenes[scene.id], scene, null, home.decor, home.look);
   const g = canvas.getContext('2d');
   g.imageSmoothingQuality = 'high';
   g.drawImage(full, 0, 0, canvas.width, canvas.height);

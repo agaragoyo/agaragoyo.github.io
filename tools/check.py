@@ -727,7 +727,7 @@ def check_avatars():
     text = read('data/avatars.js')
     m = re.search(r'SHEET_SCALE = (\d+)', text)
     k = int(m.group(1)) if m else 1
-    want = (192 * k, 208 * k)  # 화면에서 192×208px인 시트를 SHEET_SCALE배로 그린 파일
+    want = (192 * k, 80 * k)  # 화면에서 192×80px인 시트(한 칸 64×80px을 가로로 세 칸)를 SHEET_SCALE배로 그린 파일
     ids = set()
     for a in entries(text):
         where = f"data/avatars.js '{a['id']}'"
@@ -736,20 +736,19 @@ def check_avatars():
         ids.add(a['id'])
         if not KEBAB.match(a['id']):
             err(where, 'id는 영어 소문자, 숫자, 하이픈만 쓴다')
-        for field in ('sheet', 'guestSheet'):
-            path = a.get(field)
-            if not path:
-                err(where, f'{field}(그림 파일 경로)가 없다')
-                continue
-            f = ROOT / path
-            if not f.is_file():
-                err(where, f"그림 '{path}' 이 레포에 없다")
-                continue
-            head = f.read_bytes()[:24]
-            size = struct.unpack('>II', head[16:24]) if head[:8] == b'\x89PNG\r\n\x1a\n' else None
-            if size != want:
-                got = f'{size[0]}×{size[1]}px' if size else 'PNG가 아니다'
-                err(where, f"그림 '{path}' 의 크기가 {got}. 화면 크기(192×208px)의 SHEET_SCALE배인 {want[0]}×{want[1]}px로 만든다")
+        path = a.get('sheet')
+        if not path:
+            err(where, 'sheet(그림 파일 경로)가 없다')
+            continue
+        f = ROOT / path
+        if not f.is_file():
+            err(where, f"그림 '{path}' 이 레포에 없다")
+            continue
+        head = f.read_bytes()[:24]
+        size = struct.unpack('>II', head[16:24]) if head[:8] == b'\x89PNG\r\n\x1a\n' else None
+        if size != want:
+            got = f'{size[0]}×{size[1]}px' if size else 'PNG가 아니다'
+            err(where, f"그림 '{path}' 의 크기가 {got}. 화면 크기(192×80px)의 SHEET_SCALE배인 {want[0]}×{want[1]}px로 만든다")
 
 
 def check_feature_numbers():
@@ -1050,6 +1049,7 @@ LINK_ORDERS = (
     ('data/user-pictures.js', 'USER_PICTURES', r'export const USER_PICTURES = \[(.*)', r"^    id: '([^']+)',"),
     ('data/wall-patterns.js', 'WALL_PATTERNS', r'export const WALL_PATTERNS = \[(.*)', r"\bid: '([^']+)'"),
     ('data/floor-patterns.js', 'FLOOR_PATTERNS', r'export const FLOOR_PATTERNS = \[(.*)', r"\bid: '([^']+)'"),
+    ('data/avatars.js', 'AVATARS', r'export const AVATARS = \[(.*)', r"\bid: '([^']+)'"),
 )
 
 
@@ -1546,6 +1546,8 @@ CLOSEUP_FRAMES = [
     ('tv-frame.png', '.tv-set', ['.tv-screen']),
     ('shelf-frame.png', '.shelf-closeup', []),
     ('radio-frame.png', '.radio-body', ['.radio-slot', '.radio-lcd']),
+    ('closet-frame.png', '.closet-set', []),
+    ('closet-ring.png', '.closet-ring', []),
 ]
 
 
