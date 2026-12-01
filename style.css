@@ -725,6 +725,11 @@ button { font-family: inherit; }
 }
 .win.maximized .win-bar { cursor: var(--cur-arrow); }
 .win.inactive .win-bar { background: linear-gradient(#a8bce8, #7c96d6 50%, #8fa7de); }
+/* 방 꾸미기 창(src/apps/room-app.js가 room-win을 붙인다)은 제목 줄을 다른 창보다 10% 높은 33px로 둔다(2026-12-01 팀 요청).
+   창 둘레의 띠(.win의 배경)도 제목 줄 높이까지 같은 색으로 늘인다 */
+.win.room-win { background: linear-gradient(var(--win-bar-b), var(--win-bar-a) 33px); }
+.win.room-win.inactive { background: linear-gradient(#9db3e3, #7a95d3 33px); }
+.win.room-win > .win-bar { height: 33px; }
 .win-title { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .win-btns { display: flex; gap: 2px; }
 .win-btn {
