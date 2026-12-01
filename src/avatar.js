@@ -3,26 +3,26 @@
 // 아바타는 1×1칸짜리 움직이는 가구처럼 다룬다. 칸 좌표에 서 있고, 가구와 같은 상자에 그려서 가구와 앞뒤 순서를 맞춘다.
 // 바닥을 누르면 길을 찾아 걸어가고, 바탕화면이 앞에 있을 때 방향키(WASD)로 한 칸씩 걷고, Enter나 아바타를 누르면 말풍선을 띄운다.
 // 이 브라우저에서 아직 말해 보지 않았으면 머리 위에 작은 말풍선 그림(말하기 표시)을 띄워 누를 수 있다는 것을 알린다.
-// 그림 규격(한 칸 64×104px, 가로 3칸 × 세로 2줄)은 data/avatars.js에 적혀 있다.
+// 그림 규격(한 칸 64×80px, 가로 3칸)은 data/avatars.js에 적혀 있다. 아바타는 옷장에서 고른 옷(src/look.js의 myLook, F14)을 입는다.
 // 친구 집을 구경하면 그 집 주인의 아바타가 방에 서 있다(mountOwner, 2026-11-17까지 실험실 host-avatar).
 // 내 방에는 펫이 걸어 다닌다(src/pet.js). 주인 아바타와 펫은 host.others로 아바타와 칸과 앞뒤를 맞춘다.
 import { N, DRAG_THRESHOLD, STORAGE_SAID } from './config.js';
 import { tile, toTile, placementOf, boxSize } from './iso.js';
 import { dims, isWall, supportOf } from './rules.js';
 import { zOf } from './room.js';
-import { AVATARS, AVATAR_BY_ID, SHEET_SCALE } from '../data/avatars.js';
+import { AVATARS, AVATAR_BY_ID, SHEET_SCALE, DEFAULT_LOOK } from '../data/avatars.js';
 import { BY_ID } from '../data/furniture.js';
 import { h, isField, loadJSON, saveJSON } from './util.js';
 import { iconEl } from './icons.js';
 import { play } from './sound.js';
 
 const FW = 64;        // 그림 한 칸 가로 (px)
-const FH = 104;       // 그림 한 칸 세로 (px)
-const FOOT = 100;     // 그림 안에서 발끝의 높이 (px)
+const FH = 80;        // 그림 한 칸 세로 (px)
+const FOOT = 76;      // 그림 안에서 발끝의 높이 (px). 그 아래 두 줄은 그림자다
 const STEP_MS = 200;  // 한 칸 걷는 시간
 const SAY_MS = 4000;  // 말풍선이 떠 있는 시간. 글자가 길면 글자마다 60ms씩 더 둔다
 const SPAWN = { x: N - 4, y: N - 4 }; // 처음 서는 곳(이 칸이 막혀 있으면 가장 가까운 빈칸)
-const HEAD_TOP = 16;  // 그림 상자 위 끝에서 머리 꼭대기(모자 단추의 겉선)까지. data/avatars.js의 그림 규격이다
+const HEAD_TOP = 0;   // 그림 상자 위 끝에서 머리 꼭대기까지. 옷마다 다르지만 가장 높은 옷(모자, 후드, 트리의 별)에 맞춘다. data/avatars.js의 그림 규격이다
 const TAG_H = 18;     // 주인 아바타의 이름표 높이(style.css의 .room-owner-name). 말풍선은 이름표 위에 띄운다
 const TAG_DROP = HEAD_TOP - 1; // 이름표 아래 끝이 그림 상자 위 끝보다 내려오는 만큼. 머리 꼭대기 1px 위에 닿는다
 const GREET_MS = 600; // 손님이 방에 들어온 뒤 주인 아바타가 인사말을 하기까지 기다리는 시간
@@ -30,12 +30,13 @@ export const GREET_DEFAULT = '어서 와!'; // 주인이 인사말을 적지 않
 const CUE_GAP = 8;    // 말하기 표시(16×16px 말풍선 그림)의 아래 끝과 머리 꼭대기 사이
 const SAY_GAP = 13;   // 말풍선 꼬리 끝과 머리 꼭대기 사이
 
-// 걷는 방향(칸 좌표의 변화)마다 쓸 그림 줄과 좌우 뒤집기. 화면에서 x는 오른쪽 아래, y는 왼쪽 아래로 늘어난다.
+// 걷는 방향(칸 좌표의 변화)마다 좌우 뒤집기. 화면에서 x는 오른쪽 아래, y는 왼쪽 아래로 늘어난다.
+// 옷 그림은 왼쪽을 보는 앞모습 한 장뿐이라(F14) 위쪽으로 걸을 때도 앞모습이고, 오른쪽으로 갈 때만 뒤집는다
 const FACING = {
-  '0,1': { row: 0, flip: false },  // 왼쪽 아래(앞모습)
-  '1,0': { row: 0, flip: true },   // 오른쪽 아래
-  '-1,0': { row: 1, flip: false }, // 왼쪽 위(뒷모습)
-  '0,-1': { row: 1, flip: true },  // 오른쪽 위
+  '0,1': { flip: false },  // 왼쪽 아래
+  '1,0': { flip: true },   // 오른쪽 아래
+  '-1,0': { flip: false }, // 왼쪽 위
+  '0,-1': { flip: true },  // 오른쪽 위
 };
 const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 // 방이 45도 돌아가 보이므로 방향키도 돌려서 맞춘다. ↑는 오른쪽 위, →는 오른쪽 아래, ↓는 왼쪽 아래, ←는 왼쪽 위.
@@ -55,11 +56,9 @@ const kept = [];
 export function preloadAvatars() {
   if (kept.length) return; // 전원을 다시 켤 때는 이미 받아 둔 것을 쓴다
   for (const a of AVATARS) {
-    for (const src of [a.sheet, a.guestSheet]) {
-      const img = new Image();
-      img.src = src;
-      kept.push(img);
-    }
+    const img = new Image();
+    img.src = a.sheet;
+    kept.push(img);
   }
 }
 
@@ -149,14 +148,16 @@ export function covered(items, a, rect) {
   return items.some(it => !isWall(it) && zOf(items, it) > z && overlaps(rect, furnRect(items, it)));
 }
 
-// 아바타 그림 상자 하나. 그림 시트를 배경으로 깔고 칸을 backgroundPosition으로 고른다(placeAt).
-// guest: 주인 아바타가 서 있는 친구 집의 손님이면 손님 그림(guestSheet, 모자가 빨강)을 쓴다
-function avatarEl(avatarId, guest = false) {
-  const def = AVATAR_BY_ID[avatarId] || AVATAR_BY_ID.basic;
+// 옷 id의 그림 줄. 모르는 옷이면 기본 모습이다
+const lookDef = look => (Object.hasOwn(AVATAR_BY_ID, look) ? AVATAR_BY_ID[look] : AVATAR_BY_ID[DEFAULT_LOOK]);
+
+// 아바타 그림 상자 하나. 그 옷의 그림 시트를 배경으로 깔고 칸을 backgroundPosition으로 고른다(placeAt)
+function avatarEl(look) {
   const el = h('div', { className: 'room-avatar' });
-  el.style.backgroundImage = `url("${guest ? def.guestSheet : def.sheet}")`;
+  dress(el, look);
   return el;
 }
+const dress = (el, look) => { el.style.backgroundImage = `url("${lookDef(look).sheet}")`; };
 
 // 칸 pos(걷는 중에는 소수)에 선 아바타 그림 상자의 왼쪽 위(무대 px)와 발끝 c. 화면(placeAt)과 방 그림(avatarStill)이 같이 쓴다.
 function boxAt(pos) {
@@ -169,27 +170,26 @@ function placeAt(el, pos, facing, col) {
   const { c, left, top } = boxAt(pos);
   el.style.left = `${left}px`;
   el.style.top = `${top}px`;
-  el.style.backgroundPosition = `${-col * FW}px ${-facing.row * FH}px`;
+  el.style.backgroundPosition = `${-col * FW}px 0px`;
   el.classList.toggle('flip', facing.flip);
   return c;
 }
 
 // 공유하기에서 내려받는 방 그림(src/room-image.js)에 세울 아바타 한 명. 화면과 같은 그림과 자리(boxAt), 가구와의 앞뒤(depthZ)를 쓴다.
 // items: 그 공간의 가구. spot: 설 칸 { x, y }과 방향 facing(걷는 아바타의 spot()이 준다). 없으면 처음 서는 곳에 앞을 보고 선다.
-// 그 칸이 막혀 있으면 가장 가까운 빈칸에 선다(화면의 attach와 같다). 공유하기는 내 집에서만 열려서 손님 그림은 쓰지 않는다.
+// 그 칸이 막혀 있으면 가장 가까운 빈칸에 선다(화면의 attach와 같다). look은 입은 옷의 id다.
 // 돌려주는 것: { src(그림 주소), frame(그림에서 오려 낼 네모, 그림 파일 px), left, top, w, h, flip, z }. 설 칸이 없으면 null
-export function avatarStill(items, spot, avatarId = 'basic') {
+export function avatarStill(items, spot, look = DEFAULT_LOOK) {
   const blocked = blockedOf(items);
   const want = spot || SPAWN;
   const cell = inRoom(want.x, want.y) && !blocked.has(key(want.x, want.y)) ? { x: want.x, y: want.y } : nearestFree(blocked, want.x, want.y);
   if (!cell) return null;
   const facing = spot?.facing || FACING['0,1'];
-  const def = AVATAR_BY_ID[avatarId] || AVATAR_BY_ID.basic;
   const { left, top } = boxAt(cell);
   return {
-    // 시트에서 그 방향의 서 있는 칸을 오려 낸다. 그림 파일은 화면 크기의 SHEET_SCALE배다
-    src: def.sheet,
-    frame: { x: 0, y: facing.row * FH * SHEET_SCALE, w: FW * SHEET_SCALE, h: FH * SHEET_SCALE },
+    // 시트에서 서 있는 칸을 오려 낸다. 그림 파일은 화면 크기의 SHEET_SCALE배다
+    src: lookDef(look).sheet,
+    frame: { x: 0, y: 0, w: FW * SHEET_SCALE, h: FH * SHEET_SCALE },
     left, top, w: FW, h: FH, flip: facing.flip,
     z: depthZ(items, cell),
   };
@@ -205,10 +205,10 @@ export function avatarStill(items, spot, avatarId = 'basic') {
 //   onSay(text)    사용자가 말하기 칸에 쳐서 말했을 때(앞뒤 공백을 뺀 글). 가구가 시킨 혼잣말(say)에는 부르지 않는다
 //   others()       같은 공간에 있는 다른 그림 목록(친구 집의 주인 mountOwner, 내 방의 펫 src/pet.js의 mountPet). 저마다 cells()로 차지한 칸을,
 //                  order()로 앞뒤를 알려 준다. 그 칸은 돌아서 가고(돌아갈 길이 없을 때만 지나간다), 그림이 겹치면 앞뒤를 맞춘다. 펫은 걸어 다니므로 칸은 그때그때 묻는다. 없어도 된다
-// guest: true이면 손님 그림(data/avatars.js의 guestSheet, 모자가 빨강)을 쓴다. 주인 아바타가 서 있는 친구 집에서 주인과 구분하려고 쓴다
-// 돌려주는 것: attach(다시 그린 뒤), spot(지금 선 칸), openSay, typing, approachCell, stepsTo, behind, lookAt, halt, restack, destroy
-export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
-  const el = avatarEl(avatarId, guest);
+// look: 입은 옷의 id(src/look.js의 myLook). 친구 집에서도 손님인 내 아바타는 내 옷을 입는다. 같은 옷을 입은 주인과는 주인 머리 위 이름표로 가린다
+// 돌려주는 것: attach(다시 그린 뒤), spot(지금 선 칸), openSay, typing, approachCell, stepsTo, behind, lookAt, halt, restack, setLook, destroy
+export function mountAvatar(host, look = DEFAULT_LOOK) {
+  const el = avatarEl(look);
   el.title = '눌러서 말하기';
   const bubble = h('div', { className: 'room-avatar-say', hidden: true });
   const input = h('input', {
@@ -631,6 +631,10 @@ export function mountAvatar(host, avatarId = 'basic', { guest = false } = {}) {
     restack() {
       if (drawnAt && el.isConnected) draw(...drawnAt);
     },
+    // 옷을 갈아입는다(옷장, 다른 브라우저에서 갈아입은 옷 받기). 걷던 중이면 그 걸음 그대로 새 옷의 칸을 쓴다
+    setLook(id) {
+      dress(el, id);
+    },
     destroy() {
       stop();
       clearTimeout(sayTimer);
@@ -691,8 +695,8 @@ function ownerCell(items, arrivals) {
 // 손님 아바타는 주인이 선 칸을 돌아서 가고(돌아갈 길이 없을 때만 지나간다, mountAvatar의 host.others), 두 그림이 겹치면 앞에 선 쪽이 위에 그려진다(order).
 // 누르기는 받지 않는다. 한 자리에 계속 서 있어서, 받으면 뒤에 가려진 가구를 눌러 쓸 수 없다.
 // host: { layer, items() }(mountAvatar와 같다). name: 이름표에 쓸 주인 이름
-export function mountOwner(host, name, avatarId = 'basic') {
-  const el = avatarEl(avatarId);
+export function mountOwner(host, name, look = DEFAULT_LOOK) {
+  const el = avatarEl(look);
   el.classList.add('room-owner');
   const tag = h('div', { className: 'room-owner-name' }, name);
   const bubble = h('div', { className: 'room-avatar-say', hidden: true });

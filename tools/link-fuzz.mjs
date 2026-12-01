@@ -4,10 +4,10 @@
 //   node tools/link-fuzz.mjs --seed=7   다른 씨앗으로 돌린다(같은 씨앗이면 같은 시험이다)
 //
 // 필요한 것: Node 22.7 이상(확장자가 .js인 모듈을 그대로 불러온다). 브라우저와 서버는 쓰지 않는다.
-// `src/share.js`, `src/likes.js`, `src/rules.js`, `src/custom-picture.js`, `src/pet-link.js`, `src/room-merge.js`를 고치거나 가구에 담는 것(likes)의 칸을 더했으면 돌린다.
+// `src/share.js`, `src/likes.js`, `src/rules.js`, `src/custom-picture.js`, `src/pet-link.js`, `src/look-link.js`, `src/room-merge.js`를 고치거나 가구에 담는 것(likes)의 칸을 더했으면 돌린다.
 // 가구에 담는 것의 종류를 더하면 아래 randomHome의 likes와 invariants, 꽉 채운 방에도 그 칸을 더해야 그 칸까지 두드린다.
 // 담는 개수나 글자 수 한도(src/likes.js의 LIMIT)를 늘릴 때도 돌려 꽉 채운 방에 남은 자리를 본다.
-// 방 꾸밈(decor, 벽지와 바닥), 주인 사진(picture), 게임 기록(records), 펫(pet)처럼 집 상태에 칸을 더할 때도 randomHome과 invariants에 더한다.
+// 방 꾸밈(decor, 벽지와 바닥), 주인 사진(picture), 게임 기록(records), 펫(pet), 아바타의 옷(look)처럼 집 상태에 칸을 더할 때도 randomHome과 invariants에 더한다.
 //
 // 보는 것
 //   1. 왕복: 무작위로 꾸민 집을 검사(sanitizeHome)한 뒤 링크로 만들었다 풀면 같은 집이 나온다. 링크에는 주소에 쓸 수 있는 글자만 있다
@@ -36,6 +36,7 @@ const { USER_PICTURES } = await load('data/user-pictures.js');
 const { customValue, customBytes, customFromBytes, readCustom, MAX_BYTES } = await load('src/custom-picture.js');
 const { RECORD_APPS, MAX_RECORD } = await load('src/records.js');
 const { PET_CODES, MAX_PATS } = await load('src/pet-link.js');
+const { AVATARS } = await load('data/avatars.js');
 const { mergeRooms, decide, sameCode } = await load('src/room-merge.js');
 
 const args = process.argv.slice(2);
@@ -130,7 +131,9 @@ function randomHome() {
   const records = rnd() < 0.6 ? { records: Object.fromEntries([...RECORD_APPS, 'nope', '__proto__'].filter(() => rnd() < 0.6).map(id => [id, score()])) } : {};
   // 펫: 목록의 펫과 "없음", 받지 않는 값(모르는 종류, 색이 없는 종류, 숫자, 횟수가 아닌 값)을 섞는다(받지 않는 값은 검사가 펫째 지우거나 횟수를 0으로 만든다)
   const pet = rnd() < 0.6 ? { pet: { id: pick([...PET_CODES, 'nope', 'cat', '__proto__', 3, null]), pats: pick([0, 1, 9, int(MAX_PATS) + 1, MAX_PATS, MAX_PATS + 1 + int(9), -3, 1.5, '3', null]) } } : {};
-  return { owner: text(4) || '주인', scenes, likes, greeting: text(8), ...decor, ...picture, ...records, ...pet };
+  // 아바타의 옷: 목록의 옷(기본 모습 포함)과 받지 않는 값을 섞는다(기본 모습과 받지 않는 값은 검사가 look째 지운다)
+  const dress = rnd() < 0.6 ? { look: pick([...AVATARS.map(a => a.id), 'nope', '__proto__', 3, null]) } : {};
+  return { owner: text(4) || '주인', scenes, likes, greeting: text(8), ...decor, ...picture, ...records, ...pet, ...dress };
 }
 
 // 무작위 내 그림. 칸 576개를 1~16색으로 칠한다. 이웃한 칸과 같은 색이 적으면 240바이트를 넘어 null이 나오는데, 그 값도 검사가 걸러 내야 한다
@@ -204,6 +207,8 @@ function invariants(home, where) {
   // 펫은 있으면 목록에 있는 종류이고 횟수는 0부터 MAX_PATS까지의 정수이며("없음"이면 0) 칸은 둘뿐이다
   const p = home.pet;
   if ('pet' in home && (!PET_CODES.includes(p.id) || !Number.isInteger(p.pats) || p.pats < 0 || p.pats > MAX_PATS || (p.id === 'none' && p.pats) || Object.keys(p).length !== 2)) fail(`${where}: 펫`, p);
+  // 옷은 있으면 목록에 있고 기본 모습이 아닌 옷이다
+  if ('look' in home && (home.look === AVATARS[0].id || !AVATARS.some(a => a.id === home.look))) fail(`${where}: 옷`, home.look);
   const r = home.records;
   if ('records' in home && (!r || !Object.keys(r).length || Object.entries(r).some(([id, v]) => !RECORD_APPS.includes(id) || !Number.isInteger(v) || v < 1 || v > MAX_RECORD))) fail(`${where}: 게임 기록`, r);
   // 시험지: 문제는 1~3개이고, 문제마다 빈 글이 아닌 문제와 보기 2~4개(빈 보기 없음), 보기 안을 가리키는 정수 정답 번호의 세 칸뿐이다
@@ -300,24 +305,26 @@ let asked = 0;
   const code = home => encodeHome(sanitizeHome({ ...home, owner: home.owner || '방' }));
   const shuffle = list => list.map(v => [rnd(), v]).sort((a, b) => a[0] - b[0]).map(([, v]) => v);
   const roomOf = c => {
-    const { records, pet, ...rest } = decodeHome(c) || {};
+    const { records, pet, look, ...rest } = decodeHome(c) || {};
     return JSON.stringify({ ...rest, scenes: Object.fromEntries(Object.entries(rest.scenes || {}).map(([k, items]) => [k, items.map(i => JSON.stringify([i.id, i.wall, i.x, i.y, i.r || 0])).sort()])) });
   };
   const games = () => Object.fromEntries(RECORD_APPS.filter(() => rnd() < 0.7).map(id => [id, int(2000) + 1]));
   const petOf = () => (rnd() < 0.2 ? null : { id: pick(PET_CODES.slice(1)), pats: int(50) });
-  const part = (home, records, pet) => code({ ...home, records, ...(pet ? { pet } : {}) });
-  const mk = () => sanitizeHome({ ...randomHome(), owner: '방', records: undefined, pet: undefined, picture: undefined });
+  const lookOf = () => (rnd() < 0.3 ? null : pick(AVATARS.slice(1)).id);
+  const part = (home, records, pet, look = null) => code({ ...home, records, ...(pet ? { pet } : {}), look });
+  const mk = () => sanitizeHome({ ...randomHome(), owner: '방', records: undefined, pet: undefined, picture: undefined, look: undefined });
   const say = p => JSON.stringify(p || null);
   for (let i = 0; i < ROUNDS / 20; i++) {
     const [x, y, z] = [mk(), mk(), mk()];
     const [rb, rm, rt] = [games(), games(), games()];
     const [pb, pm, pt] = [petOf(), petOf(), petOf()];
+    const [lb, lm, lt] = [lookOf(), lookOf(), lookOf()];
     const kind = int(5); // 0 같음, 1 이 컴퓨터만, 2 서버만, 3 둘 다 다르게, 4 둘 다 같게
     const mineHome = kind === 1 || kind === 3 ? y : kind === 4 ? z : x;
     const theirsHome = kind === 2 ? y : kind === 3 || kind === 4 ? z : x;
-    const base = part(x, rb, pb);
-    const mine = part(mineHome, rm, pm);
-    const theirs = part(theirsHome, rt, pt);
+    const base = part(x, rb, pb, lb);
+    const mine = part(mineHome, rm, pm, lm);
+    const theirs = part(theirsHome, rt, pt, lt);
     const got = mergeRooms({ base, mine, theirs });
     const [B, M, T] = [base, mine, theirs].map(roomOf);
     const want = M === T ? 'same' : M === B ? 'theirs' : T === B ? 'mine' : 'ask';
@@ -343,8 +350,18 @@ let asked = 0;
     } else if (pm.id === pt.id) {
       if (pm.pats >= pt.pats ? pet : say(pet) !== say(pt)) fail('같은 펫을 두 곳에서 쓰다듬었을 때 많은 쪽이 아니다', { pm, pt, pet });
     } else if (say(pet) !== say(want === 'theirs' ? pt : null)) fail('둘 다 바꾼 펫이 바뀐 방을 따르지 않는다', { want, pm, pt, pet });
+    // 옷: 물을 때는 고른 방의 옷이고, 그 밖에는 바뀐 쪽, 둘 다 다르게 바꿨으면 바뀐 방을 따른다. 기본 모습(null)도 고른 옷이다
+    const look = decide(got).look;
+    if (want === 'ask') {
+      if (lm !== lt && decide(got, 'theirs').look !== lt) fail('묻는 방에서 서버의 방을 고르면 서버의 옷이 아니다', { lm, lt });
+      if (decide(got, 'mine').look !== undefined) fail('묻는 방에서 이 컴퓨터의 방을 고르면 옷이 바뀐다', { lm, lt });
+    } else if (lm === lt || lt === lb) {
+      if (look !== undefined) fail('바뀌지 않은 옷을 바꾼다', { lb, lm, lt, look });
+    } else if (lm === lb) {
+      if (look !== lt) fail('서버만 바꾼 옷을 따르지 않는다', { lb, lm, lt, look });
+    } else if (look !== (want === 'theirs' ? lt : undefined)) fail('둘 다 바꾼 옷이 바뀐 방을 따르지 않는다', { want, lb, lm, lt, look });
     // 가구를 놓은 차례가 다른 방은 같은 방이다. 차례를 섞은 가구 목록은 겹칠 수 있어 풀어서 다시 검사하면 줄 수 있으므로 검사한 집에서 섞는다
-    const reordered = code({ ...mineHome, scenes: Object.fromEntries(Object.entries(mineHome.scenes).map(([k, items]) => [k, shuffle(items)])), records: rm, ...(pm ? { pet: pm } : {}) });
+    const reordered = code({ ...mineHome, scenes: Object.fromEntries(Object.entries(mineHome.scenes).map(([k, items]) => [k, shuffle(items)])), records: rm, ...(pm ? { pet: pm } : {}), look: lm });
     if (roomOf(reordered) === M && mergeRooms({ base, mine: reordered, theirs }).room !== want) fail('가구 차례만 바꾼 방을 다른 방으로 본다', { want });
     if (roomOf(reordered) === M && !sameCode(mine, reordered)) fail('가구 차례만 다른 글자가 같은 방이 아니다', { mine: mine.slice(0, 40) });
   }

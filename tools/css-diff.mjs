@@ -485,8 +485,10 @@ async function main() {
   await page.run(() => { for (const t of document.querySelectorAll('#tasks .task')) t.click(); });
   await closeWindows();
 
-  await use('camera', () => !!document.querySelector('.camera-app'));
+  await use('camera', () => !!document.querySelector('.camera-ready'));
   await check('디카 포토부스');
+  await clickText('.camera-tabs .btn', '앨범 0');
+  await check('디카 앨범');
   await page.run(() => document.querySelector('.camera-app').closest('.win').querySelector('.win-close').click());
   await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'));
   await check('책장');
@@ -531,6 +533,10 @@ async function main() {
   await sleep(200);
   await check('시험지 문제 고치기');
   await esc(); await esc();
+  await use('wardrobe', () => document.querySelectorAll('.closeup .closet-slot').length === 8);
+  await check('옷장');
+  await force('.closet-slot', ['hover']);
+  await esc();
   await use('computer', () => !!document.querySelector('#windows .computer-app'));
   await check('컴퓨터 즐겨찾기');
   await page.run(() => document.querySelector('#windows .fav-row .btn').click());

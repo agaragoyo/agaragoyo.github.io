@@ -84,6 +84,7 @@ export async function launchChrome({ width = 1400, height = 1000 } = {}) {
   const proc = spawn(exe, [
     '--headless=new', '--remote-debugging-pipe', `--user-data-dir=${dir}`,
     '--no-first-run', '--no-default-browser-check', '--disable-extensions', '--mute-audio', '--hide-scrollbars',
+    '--use-fake-device-for-media-stream', // 자동으로 켜는 디카도 실제 웹캠 대신 크롬의 테스트 장치만 쓴다
     `--window-size=${width},${height}`, 'about:blank',
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const browser = connect(proc);
@@ -187,7 +188,7 @@ export const TEST_HOME = {
     room: [
       { id: 'lamp', x: 0, y: 0 }, { id: 'study-desk', x: 3, y: 0 }, { id: 'computer', x: 3, y: 0 }, { id: 'radio', x: 4, y: 0 },
       { id: 'bookshelf', x: 7, y: 0 }, { id: 'bed', x: 0, y: 3 }, { id: 'tv', x: 8, y: 3 }, { id: 'console', x: 10, y: 3 },
-      { id: 'corkboard', wall: 'R', x: 0, y: 4 }, { id: 'test-paper', x: 5, y: 0 },
+      { id: 'corkboard', wall: 'R', x: 0, y: 4 }, { id: 'test-paper', x: 5, y: 0 }, { id: 'wardrobe', x: 10, y: 0 },
       { id: 'camera', x: 11, y: 11 },
     ],
   },

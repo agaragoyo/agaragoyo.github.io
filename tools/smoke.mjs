@@ -750,14 +750,14 @@ const winCount = () => document.querySelectorAll('#windows .win').length;
 const theme = () => document.getElementById('stage').dataset.theme;
 const avatarSpot = () => { const a = document.querySelector('#wallpaper .room-avatar'); return a ? `${a.style.left},${a.style.top}` : null; };
 // 내 아바타 머리 위의 말하기 표시(src/avatar.js의 cue). 보이지 않으면 '없음', 보이면 가운데가 아바타 가운데이고
-// 아래 끝이 머리 꼭대기(그림 상자 위 끝에서 16px, src/avatar.js의 HEAD_TOP)보다 8px 위일 때 '머리 위'(무대 px, 1px까지 봐 준다). want를 주면 그 상태인지만 돌려준다
+// 아래 끝이 머리 꼭대기(그림 상자 위 끝, src/avatar.js의 HEAD_TOP 0px)보다 8px 위일 때 '머리 위'(무대 px, 1px까지 봐 준다). want를 주면 그 상태인지만 돌려준다
 function sayCue(want = '') {
   const cue = document.querySelector('#wallpaper .say-cue');
   const a = document.querySelector('#wallpaper .room-avatar:not(.room-owner)');
   let state = '없음';
   if (cue && a && !cue.hidden && getComputedStyle(cue).visibility !== 'hidden') {
     const dx = parseFloat(cue.style.left) - (parseFloat(a.style.left) + a.offsetWidth / 2);
-    const dy = parseFloat(cue.style.top) - (parseFloat(a.style.top) + 16 - 8);
+    const dy = parseFloat(cue.style.top) - (parseFloat(a.style.top) + 0 - 8);
     state = Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? '머리 위' : `어긋남(${dx}, ${dy})`;
   }
   return want ? state === want : state;
@@ -771,22 +771,45 @@ function ringOn(sel) {
   const b = el.getBoundingClientRect();
   return b.width > 0 && ['left', 'top', 'width', 'height'].every(k => Math.abs(a[k] - b[k]) <= 1);
 }
-// 내 아바타가 선 칸. 아바타 상자는 발끝(칸 가운데 tile(x + 0.5, y + 0.5))보다 32px 왼쪽, 100px 위다(petScene의 cellOf와 같은 풀이)
+// 내 아바타가 선 칸. 아바타 상자는 발끝(칸 가운데 tile(x + 0.5, y + 0.5))보다 32px 왼쪽, 76px 위다(petScene의 cellOf와 같은 풀이)
 const myCell = () => {
   const a = document.querySelector('#wallpaper .room-avatar:not(.room-owner)');
   if (!a) return null;
   const s = (parseFloat(a.style.left) + 32 - 640) / 36;
-  const t = (parseFloat(a.style.top) + 100 - 270) / 18 - 1;
+  const t = (parseFloat(a.style.top) + 76 - 270) / 18 - 1;
   return { x: (s + t) / 2, y: (t - s) / 2 };
 };
-// 바탕화면 방의 주인 아바타(친구 집에서 방에 서 있는 주인)와 내 아바타. 옷은 data/avatars.js의 기본 그림(sheet)과 손님 그림(guestSheet)으로 가린다
+// 바탕화면 방의 주인 아바타(친구 집에서 방에 서 있는 주인)와 내 아바타. 옷은 data/avatars.js의 그림(sheet)으로 가려 그 옷의 이름으로 적는다(F14)
 async function ownerScene() {
-  const { AVATAR_BY_ID } = await import(new URL('data/avatars.js', document.baseURI).href);
-  const { sheet, guestSheet } = AVATAR_BY_ID.basic;
-  const shirt = el => { const bg = el?.style.backgroundImage || ''; return bg.includes(guestSheet) ? '손님 옷' : bg.includes(sheet) ? '기본 옷' : '모르는 옷'; };
+  const { AVATARS } = await import(new URL('data/avatars.js', document.baseURI).href);
+  const shirt = el => { const bg = el?.style.backgroundImage || ''; return `${AVATARS.find(a => bg.includes(`"${a.sheet}"`))?.name ?? '모르는'} 옷`; };
   const owner = document.querySelector('#wallpaper .room-owner');
   const tag = document.querySelector('#wallpaper .room-owner-name');
   return `${owner ? `주인 ${shirt(owner)} ${tag?.textContent ?? '이름표 없음'}` : '주인 없음'}, 나 ${shirt(document.querySelector('#wallpaper .room-avatar:not(.room-owner)'))}`;
+}
+// 옷장(F14)의 칸에 걸린 옷 id를 화면의 줄마다 왼쪽부터 적는다(줄 사이는 ' / ')
+function closetRows() {
+  const slots = [...document.querySelectorAll('.closeup .closet-slot')].map(b => ({ id: b.dataset.look, r: b.getBoundingClientRect() }));
+  const tops = [...new Set(slots.map(x => Math.round(x.r.top)))].sort((a, b) => a - b);
+  return tops.map(t => slots.filter(x => Math.round(x.r.top) === t).sort((a, b) => a.r.left - b.r.left).map(x => x.id).join(' ')).join(' / ');
+}
+// 옷장에서 입은 옷: 착용 중이 붙은 칸, 방의 내 아바타가 입은 옷(그림 시트 파일 이름), 저장된 옷(agarago.look). 없으면 '-'.
+// want를 주면 그 상태인지만 돌려준다(페이지 안에서 도는 until에 넘긴다)
+function wearing(want = '') {
+  const slot = document.querySelector('.closeup .closet-slot[aria-pressed="true"]')?.dataset.look || '-';
+  const bg = document.querySelector('#wallpaper .room-avatar:not(.room-owner)')?.style.backgroundImage || '';
+  const at = bg.indexOf('avatars/');
+  const sheet = at < 0 ? '-' : bg.slice(at + 8, bg.indexOf('.png', at));
+  const state = `${slot} ${sheet} ${JSON.parse(localStorage.getItem('agarago.look')) || '-'}`;
+  return want ? state === want : state;
+}
+// 옷장 틀과 아래 줄(닫기 단추)이 바탕화면 안에 드는지
+function closetFits() {
+  const d = document.getElementById('desktop').getBoundingClientRect();
+  return ['.closeup .closet-set', '.closeup .closeup-foot'].every(sel => {
+    const r = document.querySelector(sel)?.getBoundingClientRect();
+    return !!r && r.top >= d.top - 1 && r.bottom <= d.bottom + 1 && r.left >= d.left - 1 && r.right <= d.right + 1;
+  });
 }
 // 주인 아바타의 말풍선(이름표 바로 뒤의 말풍선)에 text가 떠 있는지
 function ownerSays(text) {
@@ -812,7 +835,7 @@ async function petScene() {
   const a = document.querySelector('#wallpaper .room-avatar');
   const heart = document.querySelector('#wallpaper .room-pet-heart');
   const pet = p && cellOf(parseFloat(p.style.left), parseFloat(p.style.top));
-  const me = a && cellOf(parseFloat(a.style.left) + 32, parseFloat(a.style.top) + 100);
+  const me = a && cellOf(parseFloat(a.style.left) + 32, parseFloat(a.style.top) + 76);
   const items = JSON.parse(localStorage.getItem('agarago.home.v3'))?.scenes.room || [];
   return {
     pet, me,
@@ -1037,7 +1060,7 @@ async function watchIdle() {
   Object.assign(window, { __said: [], __moves: 0, __inputs: 0, __lastInput: 0 });
   new MutationObserver(() => {
     if (bubble.hidden) return;
-    const c = cellOf(parseFloat(me.style.left) + 32, parseFloat(me.style.top) + 100);
+    const c = cellOf(parseFloat(me.style.left) + 32, parseFloat(me.style.top) + 76);
     const scene = 'room'; // 공간은 내 방 하나다
     const items = JSON.parse(localStorage.getItem('agarago.home.v3')).scenes[scene];
     const ids = items.filter(item => BY_ID[item.id] && furnitureLine(BY_ID[item.id]) === bubble.textContent && beside(items, item, c)).map(item => item.id);
@@ -1102,13 +1125,12 @@ async function voiceSpot(text, need = '') {
   // 말풍선 자리는 칸 가운데(발끝)보다 이만큼 위다. 칸 (0, 0)의 가운데는 무대 (640, 288)이다(위 cellOf를 거꾸로 푼 것)
   const lift = 288 - parseFloat(sayPoint({ x: 0, y: 0 }).top);
   const at = cellOf(parseFloat(v.style.left), parseFloat(v.style.top) + lift);
-  const my = cellOf(parseFloat(me.style.left) + 32, parseFloat(me.style.top) + 100);
+  const my = cellOf(parseFloat(me.style.left) + 32, parseFloat(me.style.top) + 76);
   const scene = 'room'; // 공간은 내 방 하나다
   const items = JSON.parse(localStorage.getItem('agarago.home.v3')).scenes[scene];
   const dx = at.x - my.x;
   const dy = at.y - my.y;
   const dir = Math.abs(dx) >= Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)];
-  const row = dir[0] < 0 || dir[1] < 0 ? 1 : 0;
   const flip = dir[0] ? dir[0] > 0 : dir[1] < 0;
   const spot = {
     at, my,
@@ -1116,7 +1138,7 @@ async function voiceSpot(text, need = '') {
     dist: Math.abs(dx) + Math.abs(dy),
     side: at.x + at.y === my.x + my.y && Math.abs(dx - dy) === 2,
     fade: getComputedStyle(v).animationName === 'horror-voice' && getComputedStyle(v).borderTopStyle === 'dashed',
-    looking: parseFloat(me.style.backgroundPosition.split(' ')[1]) === -row * 104 && me.classList.contains('flip') === flip,
+    looking: me.classList.contains('flip') === flip, // 옷 그림은 앞모습 한 장이라 그쪽을 보는지는 좌우 뒤집기로만 가린다
   };
   return !need || spot[need] ? spot : null;
 }
@@ -1173,7 +1195,7 @@ function friendGrid() {
   const stage = document.getElementById('stage');
   const k = stage.getBoundingClientRect().width / stage.offsetWidth;
   const col = document.querySelector('.users-friends');
-  const box = e => { const r = e.getBoundingClientRect(); return [r.left / k, r.top / k, r.width / k]; };
+  const box = e => { const r = e.getBoundingClientRect(); return [r.left / k, r.top / k, r.width / k, r.height / k]; };
   const inside = a => { const p = a.querySelector('svg').getBoundingClientRect(), b = a.getBoundingClientRect(); return p.left >= b.left && p.right <= b.right && p.top >= b.top && p.bottom <= b.bottom; };
   return {
     grid: col.classList.contains('friend-grid'),
@@ -1181,6 +1203,11 @@ function friendGrid() {
     tiles: [...col.querySelectorAll('.friend-tile')].map(box),
     small: col.querySelectorAll('.friend-tile small').length,
     whole: [...col.querySelectorAll('.friend-tile .avatar.has-pic')].every(inside),
+    sideBySide: [...col.querySelectorAll('.friend-tile')].every(tile => {
+      const icon = tile.querySelector('.avatar').getBoundingClientRect();
+      const name = tile.querySelector('.user-name').getBoundingClientRect();
+      return name.left >= icon.right && Math.abs(name.top + name.height / 2 - icon.top - icon.height / 2) < 1 && icon.width / k < 44;
+    }),
   };
 }
 
@@ -3401,7 +3428,7 @@ async function walk(page, base) {
   check('WASD로 걸은 뒤 발끝이 격자 칸의 중심에 선다', await page.run(async () => {
     const a = document.querySelector('#wallpaper .room-avatar:not(.room-owner)');
     const { toTile } = await import(new URL('src/iso.js', document.baseURI).href);
-    const p = toTile(parseFloat(a.style.left) + 32, parseFloat(a.style.top) + 100);
+    const p = toTile(parseFloat(a.style.left) + 32, parseFloat(a.style.top) + 76); // 발끝은 그림 상자 위 끝에서 76px(data/avatars.js)
     return [p.x, p.y].every(v => Math.abs(v % 1 - 0.5) < 0.01);
   }));
 
@@ -4057,7 +4084,7 @@ async function walk(page, base) {
     const birds = [...document.querySelectorAll('#wallpaper .room-pet[data-pet^="pigeon/"]')].map(cellOf);
     const blocked = blockedOf(JSON.parse(localStorage.getItem('agarago.home.v3')).scenes.room);
     const walker = document.querySelector('#wallpaper .room-avatar:not(.room-owner)');
-    const me = cellOf({ style: { left: `${parseFloat(walker.style.left) + 32}px`, top: `${parseFloat(walker.style.top) + 100}px` } }); // 아바타 그림의 발끝(가로 가운데, 위에서 100px)
+    const me = cellOf({ style: { left: `${parseFloat(walker.style.left) + 32}px`, top: `${parseFloat(walker.style.top) + 76}px` } }); // 아바타 그림의 발끝(가로 가운데, 위에서 76px)
     const free = (x, y) => x >= 0 && y >= 0 && x < 12 && y < 12 && !blocked.has(`${x},${y}`) && !birds.some(o => o.x === x && o.y === y);
     const steps = new Map([[`${me.x},${me.y}`, 0]]); // 아바타가 걸어갈 수 있는 칸까지의 걸음 수
     const queue = [me];
@@ -4247,6 +4274,22 @@ async function walk(page, base) {
   check('문제를 저장하면 세 문제의 정답지로 돌아온다', await page.run(() => document.querySelectorAll('.closeup .exam-paper.key .exam-q').length === 3));
   await press(page, 'Escape');
   check('시험지가 Esc로 내려간다', await until(page, closed, 3000));
+
+  // 옷장(F14): 옷 여덟 칸이 윗줄 1, 3, 5, 7번, 아랫줄 2, 4, 6, 8번 옷으로 놓이고, 마우스를 올린 칸만 노란 테두리가 뜨고, 누르면 갈아입고 입은 옷을 다시 누르면 벗는다
+  await use('wardrobe', () => document.querySelectorAll('.closeup .closet-slot').length === 8, '옷 여덟 칸이 걸린 옷장이 열린다');
+  check('옷장의 칸은 윗줄에 1, 3, 5, 7번 옷, 아랫줄에 2, 4, 6, 8번 옷이다', (await page.run(closetRows)) === 'taekwondo-girl winter-girl school-girl santa-hood / taekwondo-boy winter-boy school-boy xmas-tree', await page.run(closetRows));
+  check('옷장과 닫기 단추가 바탕화면 안에 든다', await page.run(closetFits));
+  check('옷을 고르기 전에는 착용 중인 칸이 없고 아바타는 기본 모습이다', (await page.run(wearing)) === '- basic -', await page.run(wearing));
+  await hover(page, await pointOn(page, '.closeup .closet-slot[data-look="winter-girl"]'));
+  check('옷 칸에 마우스를 올리면 그 칸에만 노란 테두리가 뜬다', await until(page, () => [...document.querySelectorAll('.closeup .closet-ring')]
+    .filter(r => getComputedStyle(r).visibility === 'visible').map(r => r.parentElement.dataset.look).join() === 'winter-girl', 2000));
+  await tap(page, await pointOn(page, '.closeup .closet-slot[data-look="winter-girl"]'));
+  check('옷을 누르면 그 칸에 착용 중이 붙고 방의 아바타가 그 옷을 입고 저장된다', await until(page, wearing, 2000, 'winter-girl winter-girl winter-girl'), await page.run(wearing));
+  await probe('옷장');
+  await tap(page, await pointOn(page, '.closeup .closet-slot[data-look="winter-girl"]'));
+  check('입은 옷을 다시 누르면 벗어서 기본 모습이 된다', await until(page, wearing, 2000, '- basic -'), await page.run(wearing));
+  await press(page, 'Escape');
+  check('옷장이 Esc로 닫힌다', await until(page, closed, 3000));
 
   await use('console', () => !!document.querySelector('.closeup .console-grid'), '게임기가 열린다');
   // 추천 게임(likes.console)은 맨 위의 추천 게임 묶음에 고른 차례로 서고, 주인에게는 고르지 않은 자리가 빈 칸으로 남아 늘 네 칸이다
@@ -4949,7 +4992,7 @@ async function walk(page, base) {
     String(await page.run(() => document.querySelector('#wallpaper .room-owner-name + .room-avatar-say')?.textContent)));
   check('말해 본 적 없는 손님의 아바타 머리 위에도 말하기 표시가 뜬다', await until(page, sayCue, 2000, '머리 위'), await page.run(sayCue));
   // 2026-11-17부터 친구 집에는 실험실을 켜지 않아도 주인 아바타가 서 있다(F8)
-  check('친구 집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 손님 옷이다', (await page.run(ownerScene)) === '주인 기본 옷 친구, 나 손님 옷', await page.run(ownerScene));
+  check('친구 집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 내 옷(기본)이다', (await page.run(ownerScene)) === '주인 기본 옷 친구, 나 기본 옷', await page.run(ownerScene));
   await sleep(500);
   await probe('손님 바탕화면');
   check('손님에게는 방 꾸미기와 공유하기 대신 내 컴퓨터로가 보인다', await page.run(() => !document.querySelector('#icons [data-app="room"]') && !document.querySelector('#icons [data-app="share"]') && !!document.querySelector('#icons [data-app="my-computer"]')));
@@ -5375,7 +5418,7 @@ async function walk(page, base) {
   await openIcon('labs');
   check('새로 고침해도 켠 항목이 켜져 있다', await until(page, () => document.querySelector('.labs-item[data-lab="fast-saver"] input')?.checked === true, 3000));
   check('실험실 창은 스크롤 없이 실험실 닫기 단추까지 보인다', await page.run(() => { const b = document.querySelector('#windows .labs-app'); return b.scrollHeight <= b.clientHeight; }));
-  // 주인 아바타(F8, 2026-11-17까지 실험실 host-avatar): 친구 집에 가면 주인 아바타가 이름표를 달고 방에 서서 인사말을 하고, 손님인 내 아바타는 손님 옷을 입는다. 내 집은 그대로다
+  // 주인 아바타(F8, 2026-11-17까지 실험실 host-avatar): 친구 집에 가면 주인 아바타가 이름표를 달고 그 집 주인의 옷을 입고 방에 서서 인사말을 하고, 손님인 내 아바타는 내 옷을 입는다(F14). 내 집은 그대로다
   await closeWindows();
   check('내 집에는 주인 아바타가 없고 내 아바타는 기본 옷이다', (await page.run(ownerScene)) === '주인 없음, 나 기본 옷', await page.run(ownerScene));
   if (neighbors) {
@@ -5385,24 +5428,26 @@ async function walk(page, base) {
     await powerOn();
     await until(page, () => !!document.querySelector('.users .user.neighbor:not([disabled])'), 3000);
     await page.run(clickOnce, '.users .user.neighbor:not([disabled])');
-    check('이웃집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 손님 옷이다', (await desktop()) && /^주인 기본 옷 .+, 나 손님 옷$/.test(await page.run(ownerScene)), await page.run(ownerScene));
+    check('이웃집에 들어가면 주인 아바타가 이름표를 달고 서 있고 내 아바타는 내 옷이다', (await desktop()) && /^주인 .+ 옷 .+, 나 기본 옷$/.test(await page.run(ownerScene)), await page.run(ownerScene));
     // 주인이 선 칸의 바닥을 누르면 손님은 그 칸에 들어가지 않고 바로 옆 칸에 멈춘다(주인 칸에는 멈추지 않는다)
     await page.run(() => {
       const r = document.querySelector('#wallpaper .room-owner').getBoundingClientRect();
-      const p = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + (r.height * 100) / 104 };
+      const p = { bubbles: true, clientX: r.left + r.width / 2, clientY: r.top + (r.height * 76) / 80 };
       const floor = document.getElementById('desktop');
       floor.dispatchEvent(new PointerEvent('pointerdown', p));
       floor.dispatchEvent(new PointerEvent('pointerup', p));
     });
     check('주인 아바타가 선 칸을 누르면 내 아바타는 그 바로 옆 칸에 멈춘다', await until(page, nextToOwner, 6000));
   }
-  const greeter = await page.run(linkOf, { ...HOME, greeting: '밥은 먹었어?' }, '인사'); // 기본 인사("어서 와!")와 다른 글
+  const greeter = await page.run(linkOf, { ...HOME, greeting: '밥은 먹었어?', look: 'xmas-tree' }, '인사'); // 기본 인사("어서 와!")와 다른 글, 주인은 트리 옷
+  await page.run(() => localStorage.setItem('agarago.look', JSON.stringify('school-boy'))); // 나는 교복 남자 옷을 입고 놀러 간다
   await open(`#r=${greeter}`);
   await powerOn();
   await page.run(clickText, '.users .user', '손님으로 구경하기');
   await desktop();
-  check('주인 아바타는 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말한다', await until(page, ownerSays, 3000, '밥은 먹었어?')
-    && (await page.run(ownerScene)) === '주인 기본 옷 인사, 나 손님 옷', await page.run(ownerScene));
+  check('주인 아바타는 링크에 담긴 주인의 옷을 입고 손님이 들어오면 주인이 적어 둔 인사말을 말풍선으로 말하며, 내 아바타는 내 옷을 입는다', await until(page, ownerSays, 3000, '밥은 먹었어?')
+    && (await page.run(ownerScene)) === '주인 크리스마스 트리 옷 인사, 나 교복 남자 옷', await page.run(ownerScene));
+  await page.run(() => localStorage.removeItem('agarago.look'));
   check('실험실: 내 집으로 돌아온다', await enterMine());
   await openIcon('labs');
   await until(page, () => !!document.querySelector('.labs-app .btn'), 3000);
@@ -6183,14 +6228,18 @@ async function walk(page, base) {
     && document.querySelectorAll('.users-friends .user.neighbor').length === n
     && !!document.querySelector('.users-friends')?.lastElementChild?.matches('.user.by-handle')
     && !!document.querySelector('.user.by-handle input[aria-label="친구 아이디"]'), listedLinks.length));
-  // 오른쪽 단의 격자(src/login.js의 gridTile): 무리마다 제목 한 번(세 칸 폭 376px), 폭 120px 칸이 8px 간격으로 한 줄에 셋, 칸에는 사진과 이름만 있다
+  // 오른쪽 단: 작은 사진 오른쪽에 이름이 있고, 줄들이 한 열로 내려간다.
   const grid = await page.run(friendGrid);
-  const [t0, t1, t2, t3] = grid.tiles;
-  check('오른쪽 단은 무리마다 제목을 한 번 두고 폭 120px 칸을 8px 간격 3열로 세우며 칸에는 사진과 이름만 있다', grid.grid
-    && JSON.stringify(grid.heads) === JSON.stringify([['최근에 놀러 간 집', 376], ['이웃집', 376]])
-    && Math.round(t1[0] - t0[0]) === 128 && Math.round(t2[0] - t1[0]) === 128 && Math.abs(t1[1] - t0[1]) < 1 && Math.abs(t2[1] - t0[1]) < 1
-    && Math.abs(t3[0] - t0[0]) < 1 && t3[1] > t0[1] && grid.tiles.every(t => Math.round(t[2]) === 120) && grid.small === 0, JSON.stringify(grid));
-  check('오른쪽 단 격자의 칸 사진은 상자 안에 다 들어간다', grid.whole);
+  check('오른쪽 단은 작은 사진 오른쪽에 이름이 있는 세로 목록이며 줄이 겹치지 않는다', grid.grid
+    && grid.heads.map(h => h[0]).join() === '최근에 놀러 간 집,이웃집'
+    && grid.tiles.every((t, i) => Math.abs(t[0] - grid.tiles[0][0]) < 1 && t[2] <= 300 && (!i || t[1] >= grid.tiles[i - 1][1] + grid.tiles[i - 1][3] - 1))
+    && grid.small === 0 && grid.sideBySide, JSON.stringify(grid));
+  check('오른쪽 목록의 작은 사진은 상자 안에 다 들어간다', grid.whole);
+  check('친구 추가 칸에는 큰 집 아이콘 대신 입력칸 앞에 +가 있다', await page.run(() => {
+    const form = document.querySelector('.user.by-handle');
+    return form.querySelector('.user-name').firstChild.textContent === '친구 추가' && !form.querySelector('.avatar')
+      && form.querySelector('.friend-add-icon').textContent === '+' && form.querySelector('input').previousElementSibling.matches('.friend-add-icon');
+  }));
   // 로그인 화면의 친구 아이디 칸에 v를 치고 놀러 가기를 누른 뒤 찾기가 끝나기를 기다려 풍선의 글을 돌려준다. 풍선이 없으면 빈 글자다
   const loginSays = async v => {
     await page.run(t => {

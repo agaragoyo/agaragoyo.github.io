@@ -88,7 +88,8 @@ export function openCloseup(os, { key, title, className = '', closeLabel = '닫�
       el.animate([{ backgroundColor: 'transparent' }, { backgroundColor: DIM }], { duration: 250, easing: 'ease-out' }),
       foot.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], { duration: OPEN.duration }),
     ];
-    const pic = from.querySelector('img');
+    // 문을 연 가구(옷장, os.js의 openFurniture가 is-open을 단다)면 열린 그림이 커진다
+    const pic = (from.classList.contains('is-open') && from.querySelector('img.open')) || from.querySelector('img');
     if (!pic) return;
     // 방의 가구 그림이 판과 같은 길로 커지다 사라진다(판의 가운데와 넓이를 그대로 따라간다)
     const ghost = h('div', { className: 'closeup-ghost' }, h('img', { src: pic.currentSrc || pic.src, alt: '', className: pic.className }));
@@ -103,7 +104,10 @@ export function openCloseup(os, { key, title, className = '', closeLabel = '닫�
     const o = zoom && !instant ? spot() : null;
     const done = () => {
       el.remove();
-      if (from) from.style.visibility = '';
+      if (from) {
+        from.style.visibility = '';
+        from.classList.remove('is-open'); // 닫으면 연 문도 닫는다
+      }
     };
     if (!o) return done();
     // 닫히는 동안에는 누를 수 없고, 열린 화면으로 세지 않는다(querySelector('.closeup')로 찾는 점검 도구와 다른 화면)
