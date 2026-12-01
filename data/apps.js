@@ -31,10 +31,11 @@
 //   visitOnly true 이면 친구 컴퓨터를 구경할 때만 보인다(손님에게 자기 컴퓨터를 만드는 길이나 돌아가는 길을 보여 준다)
 //   ownHome  visitOnly 앱에 쓴다. true 이면 이 컴퓨터에 자기 집이 있는 손님에게만, false 이면 없는 손님에게만 보인다
 //   noPractice true 이면 튜토리얼 다시 보기의 연습 방에서는 숨긴다(연습 방에 없는 것을 다루는 앱, 펫)
+//   noDesktop true 이면 바탕화면에는 아이콘을 두지 않고 시작 메뉴에만 둔다(게임 폴더. 게임은 방의 게임기로 하고, 게임기를 놓지 않은 방에서는 시작 메뉴로 연다)
 //   labs     true 이면 실험실을 연 브라우저에서만 보인다(말풍선에 암호를 말하면 열린다, src/labs.js)
 const SITE = 'https://soomin007.github.io';
 
-// 게임 폴더(바탕화면)와 게임기 화면이 같은 순서와 같은 이름으로 나눠 보여 주는 묶음. 앱의 group 칸이 이 id를 가리킨다
+// 게임 폴더(시작 메뉴)와 게임기 화면이 같은 순서와 같은 이름으로 나눠 보여 주는 묶음. 앱의 group 칸이 이 id를 가리킨다
 export const GAME_GROUPS = [
   { group: 'mini', title: '미니게임' },
   { group: 'installed', title: '설치한 게임' },
@@ -57,7 +58,8 @@ export const APPS = [
   { id: 'room', title: '방 꾸미기', icon: 'builtin:room', builtin: 'room', editOnly: true },
   { id: 'make-mine', title: '나도 만들기', icon: 'builtin:make', builtin: 'mine', visitOnly: true, ownHome: false },
   { id: 'my-computer', title: '내 컴퓨터로', icon: 'builtin:computer', builtin: 'mine', visitOnly: true, ownHome: true },
-  { id: 'games', title: '게임', icon: 'builtin:games', builtin: 'folder', folder: null, opens: 'games' },
+  // 게임 폴더는 2026-12-01에 바탕화면에서 뺐다. 게임은 방의 게임기로 하고, 게임기를 놓지 않은 방이나 친구 집에서는 시작 메뉴로 연다
+  { id: 'games', title: '게임', icon: 'builtin:games', builtin: 'folder', folder: null, opens: 'games', noDesktop: true },
   { id: 'share', title: '공유하기', icon: 'builtin:share', builtin: 'share', editOnly: true },
   { id: 'music', title: '배경음악', icon: 'builtin:music', builtin: 'music' },
   // 내 방의 펫을 돌보는 창(src/apps/pet-app.js). 펫은 내 컴퓨터의 진짜 집에만 살아서 친구 집과 연습 방에서는 숨긴다

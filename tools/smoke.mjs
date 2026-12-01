@@ -1338,6 +1338,8 @@ async function walk(page, base) {
     check(`${where}: 글이 잘리거나 상자 밖으로 나간 곳이 없다`, cut.length === 0, cut.join(' | '));
   };
   const openIcon = id => page.run(clickTwice, `#icons .desk-icon[data-app="${id}"]`);
+  // 게임 폴더는 바탕화면에 아이콘이 없어 시작 메뉴의 게임 줄로 연다(data/apps.js의 noDesktop)
+  const openGames = async () => { await page.run(clickOnce, '.start-btn'); return page.run(clickOnce, '#start-menu .start-item[data-app="games"]'); };
   const closeWindows = () => page.run(() => { for (const b of document.querySelectorAll('#windows .win .win-close')) b.click(); });
   // 서버가 잠깐 거절해도 올린 방 번호와 계정을 잊지 않고, 정말 고칠 수 없게 되었을 때만 잊고 창으로 알린다(src/cloud.js의 forget, known-issues 119).
   // 공유하기 창을 연 채, 링크가 없고 fakeCloud('write')가 낀 상태에서 부른다. 끝나면 다시 링크가 없는 상태다
@@ -3360,7 +3362,7 @@ async function walk(page, base) {
   check('아이콘을 0.6초 띄워 두 번 누르면 열리지 않는다', (await page.run(winCount)) === 0);
   await page.run(clickOnce, '#icons .desk-icon[data-app="music"]');
   check('아이콘을 이어서 두 번 누르면 창이 열린다', await until(page, () => document.querySelectorAll('#windows .win').length === 1, 2000));
-  await page.run(clickOnce, '#icons .desk-icon[data-app="games"]');
+  await page.run(clickOnce, '#icons .desk-icon[data-app="share"]');
   await page.run(clickOnce, '#icons .desk-icon[data-app="music"]');
   await sleep(150);
   check('서로 다른 아이콘을 번갈아 누르면 열리지 않는다', (await page.run(winCount)) === 1);
@@ -3511,9 +3513,9 @@ async function walk(page, base) {
   await press(page, 'Escape');
   // 게임 폴더 창 안의 아이콘에도 메뉴가 뜬다. 새 탭으로 열리는 앱은 줄에 바깥 화살표를 달고 마우스를 올리면 열리는 곳을 보여 주며,
   // 그 줄을 눌러도 바로 새 탭으로 가지 않고 가구를 누를 때처럼 새 탭 안내 창이 열린다. 그 창의 링크에서는 브라우저의 메뉴를 그대로 둔다
-  await page.run(rightClick, '#icons .desk-icon[data-app="games"]');
-  await pick('열기');
-  check('게임 아이콘 메뉴의 열기를 누르면 게임 폴더 창이 열린다', await until(page, () => !!document.querySelector('#windows .desk-icon[data-app="shu-ramen"]'), 3000));
+  check('바탕화면에는 게임 아이콘이 없다', await page.run(() => !document.querySelector('#icons .desk-icon[data-app="games"]')));
+  await openGames();
+  check('시작 메뉴의 게임 줄을 누르면 게임 폴더 창이 열린다', await until(page, () => !!document.querySelector('#windows .desk-icon[data-app="shu-ramen"]'), 3000));
   check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표가 달리고 마우스를 올리면 열리는 곳이 보인다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
     && (await page.run(ctxMenu)) === '!열기↗' && /^새 탭에서 열립니다\(.+\)$/.test(await page.run(() => document.querySelector('.ctx-menu-item').title)), await menuText());
   await pick('열기');
@@ -3523,8 +3525,8 @@ async function walk(page, base) {
 
   // ---------- 기본 앱 창 ----------
   for (const id of ['room', 'games', 'share', 'music']) {
-    await openIcon(id);
-    check(`바탕화면의 ${id} 아이콘이 창을 연다`, await until(page, () => document.querySelectorAll('#windows .win').length === 1, 3000));
+    await (id === 'games' ? openGames() : openIcon(id));
+    check(id === 'games' ? '시작 메뉴의 게임 줄이 창을 연다' : `바탕화면의 ${id} 아이콘이 창을 연다`, await until(page, () => document.querySelectorAll('#windows .win').length === 1, 3000));
     await sleep(400);
     await probe(`창 ${id}`);
     if (id === 'share') {
@@ -3615,7 +3617,7 @@ async function walk(page, base) {
       // 게임 기록(F34): 링크를 만든 방은 미니게임에서 최고 기록을 새로 세우면 3초 뒤 서버의 방에도 그 기록이 담긴다(src/os.js의 recordChanged)
       const sentBeforeBest = await page.run(() => window.__cloudSent.length);
       await page.run(() => { localStorage.setItem('tidy-up.best', '0'); localStorage.setItem('tidy-up.tutored', 'true'); });
-      await openIcon('games');
+      await openGames();
       await sleep(300);
       await page.run(clickTwice, '.folder-grid .desk-icon[data-app="tidy-up"]');
       await until(page, miniGame, 8000, '짐 정리', '', { card: '게임 시작' });
@@ -3642,7 +3644,7 @@ async function walk(page, base) {
   }
   // 게임 폴더 안의 우리 게임과 새 탭 안내 창
   const games = await page.run(gameIds);
-  await openIcon('games');
+  await openGames();
   await sleep(300);
   // 게임이 늘어 아이콘 칸이 다시 잘리면(스크롤이 생기면) 알린다. 창이 창 영역(1280×800px) 안에 드는지도 본다
   check('게임 폴더의 아이콘이 스크롤 없이 다 보인다', await page.run(() => { const g = document.querySelector('.folder-grid'); return !!g && g.scrollHeight <= g.clientHeight; }));
@@ -3679,7 +3681,7 @@ async function walk(page, base) {
   await page.run(playEffect, 'mouse');
   check('창으로 돌아오면 효과음도 난다', (await page.run(effectCount)) === fx0 + 1);
   // 게임 창 안을 누르면 이 문서에 blur가 오지만 초점은 페이지 안(iframe)에 있으므로 끄지 않는다
-  await openIcon('games');
+  await openGames();
   await sleep(300);
   await page.run(clickTwice, '.folder-grid .desk-icon[data-app="file-ten"]');
   check('파일 정리 10 창을 열면 그 게임의 배경음악이 난다', await until(page, () => {
@@ -5091,7 +5093,7 @@ async function walk(page, base) {
   await press(page, 'Escape');
   // 친구 집의 주인 기록과 겨루기(F34): 이웃집 방에 담긴 주인 기록(짐 정리 2점, 파일 정리 10 1개)이 두 미니게임의 시작 카드에 뜨고,
   // 짐 정리에서 주인 기록을 넘어 끝난 판의 쪽지 단추를 누르면 게임 창이 닫히고 그 집의 코르크 보드가 쪽지 칸에 기록을 넣은 채 열린다
-  await openIcon('games');
+  await openGames();
   await sleep(300);
   await page.run(clickTwice, '.folder-grid .desk-icon[data-app="file-ten"]');
   check('친구 집의 파일 정리 10 시작 카드에 주인의 보통 모드 기록이 뜬다', await until(page, gamePeek, 8000, '파일 정리 10', '', { note: `${SERVER_NAME}의 기록 1개 (보통)` }),
@@ -5417,7 +5419,7 @@ async function walk(page, base) {
   const TEN = '파일 정리 10';
   const openGame = async (id, title, word) => {
     await closeWindows();
-    await openIcon('games');
+    await openGames();
     await sleep(300);
     await page.run(clickTwice, `.folder-grid .desk-icon[data-app="${id}"]`);
     return until(page, miniGame, 8000, title, '', { card: word });

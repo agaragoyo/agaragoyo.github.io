@@ -120,6 +120,8 @@ def check_apps():
             err(where, f"folder: 'games' 인 앱은 group 을 {groups} 가운데 하나로 적는다")
         if a.get('group') and a.get('folder') != 'games':
             err(where, "group 은 folder: 'games' 인 앱에만 쓴다")
+        if a.get('noDesktop') and a.get('folder') not in (None, 'null'):
+            err(where, 'noDesktop 은 바탕화면과 시작 메뉴에 나오는 앱(folder 없음)에만 쓴다. 폴더 안의 앱은 원래 바탕화면에 없다')
     # apps/ 아래 폴더는 목록에 올라가 있어야 한다(_로 시작하는 폴더는 틀이라 뺀다)
     listed = {a.get('src', '').split('/')[1] for a in apps if a.get('src', '').startswith('apps/')}
     for d in sorted(p for p in (ROOT / 'apps').iterdir() if p.is_dir()):
@@ -173,7 +175,8 @@ def check_pixel_icons():
     boards = {}
     for a in entries(read('data/apps.js')):
         icon = a.get('icon', '')
-        if icon.startswith('builtin:') and icon[8:] in names and a.get('folder') != 'furniture':
+        # 바탕화면에 두지 않는 앱(noDesktop, 게임 폴더)은 시작 메뉴의 24칸 그림만 쓰므로 바탕화면 판에 넣지 않는다
+        if icon.startswith('builtin:') and icon[8:] in names and a.get('folder') != 'furniture' and not a.get('noDesktop'):
             boards.setdefault(a.get('folder', 'null'), []).append((a['id'], '48' in names[icon[8:]]))
     for board, items in boards.items():
         has = [i for i, h in items if h]
