@@ -143,7 +143,7 @@ export function sceneSVG(scene, decor = null) {
 
 // 현관문: 정면에서 본 픽셀 그림(data/door.js)을 벽의 기울기(2:1)대로 두 점마다 한 점씩 어긋나게 세워 그린다.
 // 벽지처럼 비틀면(skew) 점이 찌그러지므로, 가구 그림처럼 네모난 점을 계단으로 쌓는다. 가구가 아니라 방 그림의 일부라 늘 같은 자리에 있다(config.js의 SCENES door).
-// .door-hit는 문 전체를 덮는 투명한 판이다. 바탕화면에서 누르면 아바타가 걸어간 뒤 이웃집 목록 창이 뜬다(room.js의 renderStatic).
+// .door-hit는 문 전체를 덮는 투명한 판이다. 바탕화면에서 누르면 바로 이웃집 목록 창이 뜬다(room.js의 renderStatic).
 function doorSVG(door) {
   const { wall, x: u, w, h } = door;
   const q = (du, v) => wallPoint(wall, u + du, v);
@@ -172,7 +172,7 @@ function doorSVG(door) {
   }));
   const paint = parts => Object.entries(parts).map(([ch, d]) => `<path fill="${colors[ch]}" d="${d.join('')}" />`).join('');
   return `<g class="door-art"><path fill="${colors.L}" d="${under}" />${paint(art)}${paint(grip)}</g>
-    <polygon class="door-hit" points="${quad(0, w, 0, h)}"><title>눌러서 이웃집 놀러 가기</title></polygon>`;
+    <polygon class="door-hit" points="${quad(0, w, 0, h)}"><title>눌러서 갈 집 고르기</title></polygon>`;
 }
 
 // ---------- 벽지 (data/wall-patterns.js) ----------

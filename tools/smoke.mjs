@@ -34,6 +34,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sleep, startServer, launchChrome, runTool, TEST_HOME as HOME, plantHome } from './headless.mjs';
+import { runCameraChecks } from './camera-smoke.mjs';
 
 const SHOW_ALL = process.argv.includes('--all');
 // 그림 파일 찾아보기(내 그림, src/custom-picture.js)에 넣는 파일. 레포의 가구 그림(투명한 바탕의 PNG)과 그림이 아닌 파일이다
@@ -1425,8 +1426,8 @@ async function walk(page, base) {
   async function homeSync() {
     const SYNC_ID = 'Sync0001';
     const without = (...ids) => ({ ...HOME, scenes: { room: HOME.scenes.room.filter(it => !ids.includes(it.id)) } });
-    const MINE = without('console');       // 가구 9개
-    const THEIRS = without('tv', 'bed');   // 가구 8개
+    const MINE = without('console');       // 게임기를 뺀 방
+    const THEIRS = without('tv', 'bed');   // TV와 침대를 뺀 방
     const count = home => home.scenes.room.length;
     const cloudState = () => page.run(() => JSON.parse(localStorage.getItem('agarago.cloud') || '{}'));
     const kept = await page.run(() => ({ ...localStorage }));
@@ -1563,10 +1564,11 @@ async function walk(page, base) {
         && [...w.querySelectorAll('.two-rooms-card b')].map(b => b.textContent).join() === '이 컴퓨터의 방,서버의 방'
         && [...w.querySelectorAll('.btn')].map(b => b.textContent).join() === '이 방 남기기,이 방 남기기';
     }));
-    check('그림 아래에 고친 시각과 가구 수를 보인다', await page.run(() => {
+    check('그림 아래에 고친 시각과 가구 수를 보인다', await page.run(counts => {
       const texts = [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent);
-      return /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 9개$/.test(texts[0]) && /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 8개$/.test(texts[1]);
-    }), JSON.stringify(await page.run(() => [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent))));
+      return texts.length === 2 && texts.every((text, i) => /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 \d+개$/.test(text)
+        && text.endsWith(`가구 ${counts[i]}개`));
+    }, [count(MINE), count(THEIRS)]), JSON.stringify(await page.run(() => [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent))));
     check('두 방의 그림이 그려진다', await until(page, () => [...document.querySelectorAll('.two-rooms-pic')].every(c => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       const seen = new Set();
@@ -1599,7 +1601,7 @@ async function walk(page, base) {
     check('고르지 않고 닫으면 그 뒤에 고쳐도 올려 보지 않고 다시 묻지도 않는다', (await commits()).length === 0 && (await sendBack()) === 0
       && (await page.run(id => window.__cloudRoom(id), SYNC_ID)) === theirsCode && !(await page.run(winTitle, '두 곳에서 고친 방')), JSON.stringify(await commits()));
     check('고르지 않고 닫은 방은 내 컴퓨터로 다시 들어오면 다시 묻는다', await leave() && await until(page, winTitle, 6000, '두 곳에서 고친 방'));
-    check('다시 물을 때는 그사이에 고친 이 컴퓨터의 방을 보인다', await page.run(() => /가구 9개/.test(document.querySelector('.two-rooms-card .meta').textContent)) && (await page.run(savedOwner)) === '닫은뒤');
+    check('다시 물을 때는 그사이에 고친 이 컴퓨터의 방을 보인다', await page.run(n => document.querySelector('.two-rooms-card .meta').textContent.endsWith(`가구 ${n}개`), count(MINE)) && (await page.run(savedOwner)) === '닫은뒤');
     await closeOne();
 
     // --- 앉아 있는 동안 거절됨 ---
@@ -1612,10 +1614,10 @@ async function walk(page, base) {
     check('앉아 있는 동안 서버만 바뀌었으면 방을 다시 그리고 알린다', await until(page, () => document.getElementById('toast').textContent === '다른 브라우저에서 고친 방으로 바꿨습니다.', 9000)
       && ids(await page.run(savedHome)) === ids(THEIRS) && await page.run(() => !document.querySelector('#wallpaper .furn[data-id="tv"]') && !!document.querySelector('#wallpaper .furn[data-id="console"]')), JSON.stringify([await page.run(toastText), await page.run(() => document.querySelectorAll('#wallpaper .furn').length)]));
     check('앉아 있는 동안 서버의 방으로 바꾸면 예전 방을 보던 인사말 바꾸기 창을 닫는다', await page.run(() => !document.querySelector('#windows input[aria-label="인사말"]')));
-    check('앉아 있는 동안 서버의 방으로 바꿔도 고른 펫은 남고 서버에 올라간다', await until(page, async () => {
+    check('앉아 있는 동안 서버의 방으로 바꿔도 고른 펫은 남고 서버에 올라간다', await until(page, async n => {
       const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
-      return decodeHome(window.__cloudSent.at(-1) || '')?.pet?.id === 'cat/gray' && decodeHome(window.__cloudSent.at(-1)).scenes.room.length === 8;
-    }, 8000), JSON.stringify(await commits()));
+      return decodeHome(window.__cloudSent.at(-1) || '')?.pet?.id === 'cat/gray' && decodeHome(window.__cloudSent.at(-1)).scenes.room.length === n;
+    }, 8000, count(THEIRS)), JSON.stringify(await commits()));
     // 둘 다 바뀜(앉아 있는 동안)
     await page.run((id, code) => window.__otherEdits(id, code), SYNC_ID, mineCode);
     await rename('앉은동안');
@@ -3271,7 +3273,7 @@ async function walk(page, base) {
     }, kept);
   }
 
-  // 바탕화면의 가구를 눌러 아바타가 걸어가 쓸 때까지 기다린다.
+  // 바탕화면의 가구를 눌러 바로 열린 화면과 동작을 확인한다.
   // ready는 페이지 안에서 돌고 인자를 받지 않으므로 이 파일의 변수(LONG 같은 것)를 쓰지 못한다. 쓰면 ReferenceError로 점검이 그 자리에서 멈춘다
   const use = async (id, ready, what) => {
     await page.run(clickOnce, `#wallpaper .furn[data-id="${id}"]`);
@@ -3394,18 +3396,31 @@ async function walk(page, base) {
     if ((await page.run(avatarSpot)) !== spot0) { walked = true; break; }
   }
   check('말하기 칸을 닫으면 WASD로 걷는다', walked);
+  check('WASD로 걸은 뒤 발끝이 격자 칸의 중심에 선다', await page.run(async () => {
+    const a = document.querySelector('#wallpaper .room-avatar:not(.room-owner)');
+    const { toTile } = await import(new URL('src/iso.js', document.baseURI).href);
+    const p = toTile(parseFloat(a.style.left) + 32, parseFloat(a.style.top) + 100);
+    return [p.x, p.y].every(v => Math.abs(v % 1 - 0.5) < 0.01);
+  }));
 
-  // 가구와 문: 바탕화면 아이콘과 달리 한 번 누르면 아바타가 걸어가 쓴다. 진짜 마우스로 누른다
+  // 가구와 문은 한 번 누르면 이동하지 않고 바로 쓴다. 진짜 마우스로 누른다.
+  const beforeUse = await page.run(avatarSpot);
   await tap(page, await pointOn(page, '#wallpaper .furn[data-id="lamp"]'));
-  check('스탠드를 한 번 누르면 아바타가 걸어가 밤으로 바꾼다', await until(page, () => document.getElementById('stage').dataset.theme === 'night', 15000));
+  check('스탠드를 한 번 누르면 제자리에서 바로 밤으로 바꾼다', await until(page, () => document.getElementById('stage').dataset.theme === 'night', 1000)
+    && (await page.run(avatarSpot)) === beforeUse);
+  check('밤에는 가구 그림만 어두워지고 아바타는 밝기를 유지한다', await page.run(() =>
+    getComputedStyle(document.querySelector('#wallpaper .furn[data-id="bed"] > img')).filter.includes('brightness(0.42)')
+    && getComputedStyle(document.querySelector('#wallpaper .room-avatar')).filter === 'none'));
   await probe('밤의 바탕화면');
-  // 이제 아바타가 스탠드 옆에 서 있어 누르자마자 쓴다. 습관처럼 이어 두 번 눌러도 한 번만 쓴다.
+  await sleep(450); // 바로 쓰므로 첫 누르기의 반복 방지 시간이 끝난 뒤 새 두 번 누르기를 시작한다.
+  // 아바타와의 거리와 관계없이 누르자마자 쓴다. 습관처럼 이어 두 번 눌러도 한 번만 쓴다.
   // 둘째 누르기를 버리지 않으면 켠 불이 바로 다시 꺼진다(src/util.js의 dropRepeat, known-issues 138)
   await doubleTap(page, await pointOn(page, '#wallpaper .furn[data-id="lamp"]'));
   await sleep(800);
-  check('스탠드 옆에서 스탠드를 이어 두 번 누르면 한 번만 써서 낮으로 돌아온다', (await page.run(theme)) === 'day', await page.run(theme));
+  check('스탠드를 이어 두 번 누르면 한 번만 써서 낮으로 돌아온다', (await page.run(theme)) === 'day', await page.run(theme));
   await page.run(clickOnce, '#wallpaper .door-hit');
-  check('현관문을 누르면 아바타가 걸어간 뒤 이웃집 목록 창이 뜬다', await until(page, () => !!document.querySelector('#windows .neighbor-app'), 15000));
+  check('현관문을 누르면 이동 없이 바로 이웃집 목록 창이 뜬다', await until(page, () => !!document.querySelector('#windows .neighbor-app'), 1000)
+    && (await page.run(avatarSpot)) === beforeUse);
   await closeWindows();
 
   // ---------- 오른쪽 단추 메뉴 ----------
@@ -3472,7 +3487,7 @@ async function walk(page, base) {
   check('스탠드를 오른쪽 단추로 누르면 굵은 불 끄기와 방 꾸미기가 뜬다', (await page.run(rightClick, '#wallpaper .furn[data-id="lamp"]')) === true
     && (await page.run(ctxMenu)) === '!불 끄기 (밤),방 꾸미기', await menuText());
   await pick('불 끄기');
-  check('가구 메뉴의 굵은 줄을 누르면 가구를 누를 때처럼 아바타가 걸어가 쓴다', await until(page, themeIs, 15000, 'night'));
+  check('가구 메뉴의 굵은 줄을 누르면 이동 없이 바로 쓴다', await until(page, themeIs, 15000, 'night'));
   await page.run(rightClick, '#wallpaper .furn[data-id="lamp"]');
   check('밤에는 스탠드 메뉴에 불 켜기가 뜬다', (await page.run(ctxMenu)) === '!불 켜기 (낮),방 꾸미기', await menuText());
   await pick('불 켜기');
@@ -3485,7 +3500,7 @@ async function walk(page, base) {
   check('현관문을 오른쪽 단추로 누르면 굵은 이웃집 놀러 가기가 뜬다', (await page.run(rightClick, '#wallpaper .door-hit')) === true
     && (await page.run(ctxMenu)) === '!이웃집 놀러 가기', await menuText());
   await pick('이웃집 놀러 가기');
-  check('현관문 메뉴의 이웃집 놀러 가기를 누르면 아바타가 걸어간 뒤 이웃집 목록 창이 뜬다', await until(page, () => !!document.querySelector('#windows .neighbor-app'), 15000));
+  check('현관문 메뉴의 이웃집 놀러 가기를 누르면 바로 목록 창이 뜬다', await until(page, () => !!document.querySelector('#windows .neighbor-app'), 15000));
   await closeWindows();
   // 아바타: 누를 때처럼 말하기. 말하기 칸은 글을 치는 칸이라 브라우저의 메뉴(붙여 넣기)를 그대로 둔다
   check('내 아바타를 오른쪽 단추로 누르면 굵은 말하기가 뜬다', (await page.run(rightClick, '#wallpaper .room-avatar:not(.room-owner)')) === true
@@ -4846,6 +4861,8 @@ async function walk(page, base) {
   };
   await step('방 꾸미기 아이콘', '첫 단계가 방 꾸미기 아이콘을 열라고 한다');
   check('튜토리얼: 화살표가 가리킬 곳을 찾았다', await page.run(() => !document.querySelector('.coach-arrow').hidden && !document.querySelector('.coach-ring').hidden));
+  check('튜토리얼: 대상 밖을 어둡게 하는 층은 클릭을 막지 않는다', await page.run(() => !document.querySelector('.coach-shade').hidden
+    && getComputedStyle(document.querySelector('.coach-shade')).pointerEvents === 'none' && !!document.querySelector('.coach-shade mask g rect')));
   await openIcon('room');
   await step(tut.firstName, `방 꾸미기를 열면 ${tut.firstName} 놓기로 넘어간다`);
   check('튜토리얼: 처음 놓는 단계가 끌어서 놓기와 한 번 눌러 놓기를 함께 알린다(known-issues 99)', (await page.run(cardSays, '끌어다')) && (await page.run(cardSays, '한 번 누른 뒤')), await page.run(cardSays, ''));
@@ -4854,7 +4871,7 @@ async function walk(page, base) {
   check(`튜토리얼: 선반의 ${tut.lightName} 카드를 끌지 않고 눌러서 집은 뒤 방을 눌러 놓는다`, await placeFromShelf(tut.light, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45], [0.5, 0.92]], 'click'));
   await step('창을 닫으세요', '가구 둘을 놓으면 창을 닫으라고 한다');
   await closeWindows();
-  await step('누르면 아바타가', '창을 닫으면 놓은 가구를 써 보라고 한다');
+  await step('바로 방을', '창을 닫으면 놓은 가구를 바로 써 보라고 한다');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
   await step('다시 누르면', '가구를 쓰면 밤이 되고 한 번 더 써 보라고 한다');
   check('튜토리얼: 연습 방이 밤이 된다', (await page.run(theme)) === 'night');
@@ -4876,12 +4893,12 @@ async function walk(page, base) {
   check('튜토리얼에서 말한 암호는 숨은 기능을 열지 않는다(실험실 아이콘이 생기지 않는다)', await page.run(() => !document.querySelector('#icons [data-app="labs"]')
     && !JSON.parse(localStorage.getItem('agarago.settings') || '{}').labsOpen));
   await page.run(clickOnce, '#wallpaper .door-hit');
-  check('튜토리얼: 현관문으로 이웃집 목록 창을 열면 끝 카드가 뜬다', await until(page, () => !!document.querySelector('#windows .neighbor-app')
-    && document.querySelector('.coach-title')?.textContent === '튜토리얼 끝' && !document.querySelector('.coach-card').hidden, 15000), `안내 카드: "${await page.run(cardSays, '')}"`);
-  check('튜토리얼: 끝 카드는 말하는 법을 다시 적지 않는다', await page.run(() => !document.querySelector('.coach-text').textContent.includes('Enter')), await page.run(cardSays, ''));
+  check('튜토리얼: 이웃집 목록을 보는 동안 안내와 어둠이 숨는다', await until(page, () => !!document.querySelector('#windows .neighbor-app')
+    && document.querySelector('.coach-card').hidden && document.querySelector('.coach-shade').hidden, 1000));
   await closeWindows();
-  await sleep(300);
-  check('튜토리얼: 목록 창을 닫아도 끝 카드가 남는다', await page.run(() => document.querySelector('.coach-title')?.textContent === '튜토리얼 끝' && !document.querySelector('.coach-card').hidden));
+  check('튜토리얼: 내 방에서 목록 창을 닫은 뒤 끝 카드를 보인다', await until(page, () => document.querySelector('.coach-title')?.textContent === '튜토리얼 끝' && !document.querySelector('.coach-card').hidden, 2000));
+  check('튜토리얼: 끝 카드는 말하기를 되풀이하지 않고 격자 방향을 알린다', await page.run(() => !document.querySelector('.coach-text').textContent.includes('Enter')
+    && document.querySelector('.coach-text').textContent.includes('W ↗  A ↖  S ↙  D ↘')));
   await probe('튜토리얼 끝 카드');
 
   await page.run(() => document.querySelector('.coach-btn').click());
@@ -5029,15 +5046,16 @@ async function walk(page, base) {
     return !has(server) && has(listed);
   }, SERVER_NAME, LINK_NEIGHBOR.name, LINK_NEIGHBOR.id));
   check('이웃집 점검: 내 사용자로 들어간다', await toMyRoom());
+  const beforeNeighborDoor = await page.run(myCell);
   check('현관문을 누르면 이웃집 목록 창이 뜨고 집마다 한 줄씩 있다', neighbors > 1 && await openList(neighbors));
-  // 현관문 자리는 src/config.js의 SCENES door(왼쪽 벽 L의 칸 9~10)다. 아바타는 그 앞 x = 0 줄의 y = 9이나 10 칸에 선다(src/avatar.js의 besideWall)
+  // 문은 이동하지 않고 쓰므로 목록을 열기 전후의 칸이 같아야 한다.
   const atDoor = await page.run(myCell);
-  check('아바타는 현관문 바로 앞 칸까지 걸어간 뒤 목록 창을 띄운다', atDoor?.x === 0 && (atDoor.y === 9 || atDoor.y === 10), JSON.stringify(atDoor));
+  check('현관문 목록을 열어도 아바타의 칸이 그대로다', JSON.stringify(atDoor) === JSON.stringify(beforeNeighborDoor), JSON.stringify(atDoor));
   await probe('이웃집 목록 창');
   const shown = (await page.run(listRows)).find(r => r.id === LINK_NEIGHBOR.id);
   check('목록 창에는 서버의 방 주인 이름과 사진이 보이고 놀러 가기 단추가 눌린다', shown?.name === SERVER_NAME && shown.pic === 'cake' && !shown.wait && !shown.off, JSON.stringify(shown));
   // 알림 줄은 창 본문(.neighbor-app)의 바로 아래 자식인 p.meta다. 아이디 칸 안의 안내(.handle-form p.meta)가 더 앞에 있어서 바로 아래 자식만 본다(known-issues 72와 같은 함정)
-  check('목록 창 아래에 돌아오는 길을 알린다', (await page.run(() => document.querySelector('#windows .neighbor-app > p.meta')?.textContent || '')).includes('내 컴퓨터로 아이콘'));
+  check('목록 창 아래에 현관문으로 돌아오는 길을 알린다', (await page.run(() => document.querySelector('#windows .neighbor-app > p.meta')?.textContent || '')).includes('친구 집의 현관문'));
   check('목록 창에서 놀러 가기를 누른다', await page.run(goRow, LINK_NEIGHBOR.id));
   check('놀러 가기를 누르면 서버에서 받은 그 집에 손님으로 들어간다', await until(page, n => document.getElementById('stage').dataset.mode === 'visit' && !document.getElementById('desktop').hidden
     && document.querySelectorAll('#wallpaper .furn').length === n, 5000, HOME.scenes.room.length));
@@ -5045,6 +5063,11 @@ async function walk(page, base) {
     const { shownNeighbors } = await import(new URL('src/neighbors.js', document.baseURI).href);
     return !shownNeighbors(owner).some(n => n.id === id);
   }, SERVER_NAME, LINK_NEIGHBOR.id));
+  await page.run(clickOnce, '#wallpaper .door-hit');
+  check('친구 집의 현관문 목록 맨 위에 내 집으로 돌아가기가 있다', await page.run(() =>
+    document.querySelector('.neighbor-list > :first-child')?.dataset.neighbor === 'own-home'
+    && document.querySelector('.neighbor-row[data-neighbor="own-home"] .btn')?.textContent === '내 집으로 돌아가기'));
+  await closeWindows();
   check('로그인 화면과 이웃집 목록 창이 받아 둔 방을 같이 써서 서버에 다시 묻지 않는다', (await page.run(id => window.__cloudCalls[id], LINK_NEIGHBOR.link)) === 1);
   // 서버에서 받은 이웃집의 손님은 짧은 링크로 온 손님처럼 그 집의 코르크 보드에 쪽지를 남긴다(src/neighbors.js의 neighborBoard)
   await use('corkboard', () => [...document.querySelectorAll('.closeup .btn')].some(b => b.textContent === '쪽지 남기기'), '이웃집 손님에게도 쪽지 남기기 단추가 보인다');
@@ -5616,9 +5639,9 @@ async function walk(page, base) {
   await closeWindows();
   await page.send('Emulation.setEmulatedMedia', { media: '', features: [] });
   // 길목에 앉은 고양이(known-issues 135). 돌려 놓은 소파(2×3칸)를 오른쪽 위 구석 (10, 0)에 두고 둘레를 가구로 막아, 아바타가 설 소파 옆 칸은 (11, 3) 하나이고
-  // 그 칸에는 (11, 4)로만 드나든다. 고양이가 뛰어내릴 소파 둘레 칸도 (11, 3)뿐이라, 아바타가 소파를 쓰러 오면 고양이는 방에서 소파에 가장 가까운 빈칸인
+  // 그 칸에는 (11, 4)로만 드나든다. 바닥을 눌러 그 칸에 선 뒤 소파를 쓰면 고양이는 방에서 소파에 가장 가까운 빈칸인
   // (11, 4)로 뛰어 아바타가 나갈 길을 막는다. 아바타는 돌아갈 길이 없으므로 방향키로 고양이 쪽을 누르면 고양이를 지나 너머 칸으로 나가고,
-  // 소파를 다시 누르면 고양이를 지나 소파 옆 칸으로 돌아가며, 그 칸에서 침대를 누르면 선 자리에서 쓰지 않고 고양이를 지나 침대 옆까지 걸어가 쓴다
+  // 바닥을 눌러 다시 들어갈 때도 고양이를 지나간다. 가구를 누를 때에는 갇힌 자리에서도 이동 없이 바로 써야 한다.
   const NOOK = {
     owner: '점검',
     scenes: {
@@ -5628,8 +5651,6 @@ async function walk(page, base) {
       ],
     },
   };
-  // 침대((3, 3)에서 2×3칸) 둘레의 바닥 칸인지(모서리의 대각선 칸은 빼고)
-  const nextToBed = c => !!c && Math.max(3 - c.x, 0, c.x - 4) + Math.max(3 - c.y, 0, c.y - 5) === 1;
   const cellIs = (c, x, y) => c?.x === x && c?.y === y;
   check('길목 점검의 집이 검사를 통과한다', (await page.run(plantHome, NOOK)) === NOOK.scenes.room.length);
   await open();
@@ -5643,21 +5664,24 @@ async function walk(page, base) {
   await desktop();
   await closeWindows();
   check('길목 점검: 고양이가 소파 위에서 시작한다', await until(page, () => !!document.querySelector('#wallpaper .room-pet[data-perch="sofa"]'), 3000));
+  await page.run(floorTap, 11, 3);
+  check('길목 점검: 바닥을 눌러 소파 옆 칸으로 걸어간다', cellIs((await waitPet(s => cellIs(s.me, 11, 3), 8000)).me, 11, 3));
   await page.run(clickOnce, '#wallpaper .furn[data-id="sofa"]');
   const nook = await waitPet(s => !s.perch && s.floor && !/^walk/.test(s.frame) && cellIs(s.me, 11, 3), 8000);
-  check('아바타가 소파를 쓰러 오면 고양이가 아바타가 지나온 칸 (11, 4)로 뛰어내려 소파 옆 칸 (11, 3)의 아바타가 나갈 길을 막는다',
+  check('소파 옆에서 소파를 쓰면 고양이가 지나온 칸 (11, 4)로 뛰어내려 길을 막는다',
     cellIs(nook.pet, 11, 4) && cellIs(nook.me, 11, 3), JSON.stringify(nook));
   await press(page, 'ArrowDown');
   const pushed = await waitPet(s => cellIs(s.me, 11, 5), 3000);
   check('돌아갈 길이 없으면 방향키로 고양이 쪽을 눌렀을 때 아바타가 고양이를 지나 너머 칸 (11, 5)로 나간다', cellIs(pushed.me, 11, 5) && cellIs(pushed.pet, 11, 4), JSON.stringify(pushed));
-  await page.run(clickOnce, '#wallpaper .furn[data-id="sofa"]');
+  await page.run(floorTap, 11, 3);
   const back = await waitPet(s => cellIs(s.me, 11, 3), 4000);
+  await page.run(clickOnce, '#wallpaper .furn[data-id="sofa"]');
   const sofaWords = await page.run(avatarSays);
-  check('소파를 다시 누르면 아바타가 고양이를 지나 소파 옆 칸으로 돌아가 소파를 쓴다', cellIs(back.me, 11, 3) && sofaWords === '푹 파묻히고 싶다.', JSON.stringify({ back, sofaWords }));
+  check('바닥을 누르면 고양이를 지나 소파 옆 칸으로 돌아가고 소파는 제자리에서 쓴다', cellIs(back.me, 11, 3) && sofaWords === '푹 파묻히고 싶다.', JSON.stringify({ back, sofaWords }));
   await page.run(clickOnce, '#wallpaper .furn[data-id="bed"]');
   const bedLine = await until(page, () => { const s = document.querySelector('#wallpaper .room-avatar-say:not(.room-pet-say)'); return !!s && !s.hidden && s.textContent === '눕자마자 잠들겠다.'; }, 6000);
   const atBed = await page.run(petScene);
-  check('갇힌 자리에서 침대를 누르면 선 자리에서 쓰지 않고 고양이를 지나 침대 옆 칸까지 걸어가 쓴다', bedLine && nextToBed(atBed.me), JSON.stringify(atBed));
+  check('갇힌 자리에서 침대를 눌러도 이동하지 않고 바로 쓴다', bedLine && cellIs(atBed.me, 11, 3), JSON.stringify(atBed));
   await page.run(home => localStorage.setItem('agarago.home.v3', home), perchHome);
   check('가구 확인을 마치고 바닥에서 시작하는 고양이로 다시 들어간다', await enterPerch(0));
   check('펫 그림은 폭 34~68px이다(한 칸 2px 안팎, 24칸)', cat.width >= 34 && cat.width <= 68, `${cat.width}`);
@@ -6555,6 +6579,7 @@ async function main() {
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
   try {
     await walk(page, base);
+    await runCameraChecks(page, base, r => check(r.name, r.ok, r.detail));
   } catch (e) {
     const last = results.at(-1)?.name || '처음';
     const why = String(e.message).split(/\r?\n/)[0];
