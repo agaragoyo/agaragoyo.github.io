@@ -45,6 +45,7 @@ const SCREENS = [
   ['라디오', 'radio', '.closeup form', []],
   ['코르크 보드', 'corkboard', '.closeup .cork-card', []],
   ['시험지', 'test-paper', '.closeup .exam-paper', ['고치기']],
+  ['옷장', 'wardrobe', '.closeup .closet-slot', []],
   ['컴퓨터', 'computer', '#windows .computer-app', ['고치기']],
   ['디카', 'camera', '#windows .camera-ready', []],
   ['디카 앨범', 'camera', '#windows .camera-ready', ['앨범 0']],

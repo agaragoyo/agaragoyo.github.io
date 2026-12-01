@@ -34,7 +34,8 @@
 //          없으면 윗면이 평평한 가구라 칸마다 가운데에 앉고, 책상 위 물건이 놓인 칸은 뺀다(src/rules.js의 perchesOf)
 // light:   true 이면 밤에 둘레를 밝힌다. 누르면 밤과 낮이 바뀐다
 // night:   true 이면 밤에는 assets/furniture/<id>-night.png 를 원래 그림 위에 겹쳐 보인다(옷장 문의 야광 별). 원래 그림과 크기를 같게 만든다
-// open:    true 이면 바탕화면에서 눌러 아바타가 쓴 뒤 혼잣말이 떠 있는 동안 assets/furniture/<id>-open.png 를 보인다(문이 열린 옷장)
+// open:    true 이면 바탕화면에서 눌러 아바타가 쓴 뒤 assets/furniture/<id>-open.png 를 보인다(문이 열린 옷장). 앱이 열리는 가구는 가까이 보기가 열려 있는 동안,
+//          혼잣말만 하는 가구는 혼잣말이 떠 있는 동안이다
 //          둘 다 돌려 놓으면 원래 그림처럼 좌우로 뒤집어 쓰고, 돌린 그림(<id>-r.png)이 있는 가구면 <id>-r-night.png, <id>-r-open.png 를 쓴다
 // gimmick: 눌렀을 때 하는 일. 'night' 밤/낮 바꾸기, 'scene:<id>' 그 공간으로 가기, 'app:<id>' 앱 열기.
 //          바탕화면에서 가구를 누르면 아바타가 옆으로 가서 쓴다. 없으면 아바타가 say의 혼잣말을 한다
@@ -54,7 +55,7 @@ export const FURNITURE = [
   { id: 'bed',       scene: 'room', name: '침대',     zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#c4b094', say: '눕자마자 잠들겠다.', placeSound: 'furniture-wood' },
   { id: 'sofa',      scene: 'room', name: '소파',     zone: 'floor', size: [3, 2], height: 32, perch: 28, perchAt: [1.64, 1.66], color: '#c9766a', say: '푹 파묻히고 싶다.' },
   { id: 'bookshelf', scene: 'room', name: '책장',     zone: 'floor', size: [2, 1], height: 98, color: '#685447', gimmick: 'app:bookshelf', sound: 'use-book', placeSound: 'furniture-wood' },
-  { id: 'wardrobe',  scene: 'room', name: '옷장',     zone: 'floor', size: [2, 1], height: 100, bleed: 2, night: true, open: true, color: '#e0d9a1', say: '입을 옷이 없네.', placeSound: 'furniture-wood' },
+  { id: 'wardrobe',  scene: 'room', name: '옷장',     zone: 'floor', size: [2, 1], height: 100, bleed: 2, night: true, open: true, color: '#e0d9a1', gimmick: 'app:wardrobe', say: '입을 옷이 없네.', placeSound: 'furniture-wood' },
   { id: 'armchair',  scene: 'room', name: '1인 소파', zone: 'floor', size: [2, 2], height: 34, perch: 24, perchAt: [1.46, 1.65], color: '#cdc39e', say: '여긴 내 지정석이야.' },
   { id: 'fridge',    scene: 'room', name: '냉장고',   zone: 'floor', size: [1, 1], height: 88, color: '#eddfd0', say: '출출한데 뭐 있나.' },
   { id: 'lamp',      scene: 'room', name: '스탠드',   zone: 'floor', size: [1, 1], height: 78, color: '#d1be9a', light: true, gimmick: 'night' },

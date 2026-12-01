@@ -15,6 +15,7 @@ import {
 import { sameCode } from './room-merge.js';
 import { reseat } from './seat.js';
 import { unpackHome, keepBest, usePet, wipeUser, dropPicture } from './home-store.js';
+import { setMyLook } from './look.js';
 import { drawers, swapTo, clearSeat, seatDone, promoteNext, dropDrawer } from './user-drawers.js';
 import { pinnedHere, pinnedRoom, brLines } from './neighbors.js';
 import { keyPicture } from './user-pictures.js';
@@ -273,6 +274,7 @@ export function createSignIn({ os, ownHome, showLogin, staleLogin, enter, toast,
     keepBest(full.records);
     adoptLogin(got);
     usePet(full.pet);
+    setMyLook(full.look); // 아바타의 옷(F14). 옷 정보가 없는 방이면 기본 모습이다
     os.tutorial.disarm();
     const home = unpackHome(full);
     seatDone();

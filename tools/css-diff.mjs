@@ -533,6 +533,10 @@ async function main() {
   await sleep(200);
   await check('시험지 문제 고치기');
   await esc(); await esc();
+  await use('wardrobe', () => document.querySelectorAll('.closeup .closet-slot').length === 8);
+  await check('옷장');
+  await force('.closet-slot', ['hover']);
+  await esc();
   await use('computer', () => !!document.querySelector('#windows .computer-app'));
   await check('컴퓨터 즐겨찾기');
   await page.run(() => document.querySelector('#windows .fav-row .btn').click());

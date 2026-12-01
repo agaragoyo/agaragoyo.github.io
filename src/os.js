@@ -31,6 +31,8 @@ import { createLogin } from './login.js';
 import { ownPicture, withPicture, openPictureWindow } from './user-pictures.js';
 import { withRecords } from './records.js';
 import { withPet } from './pet-link.js';
+import { withLook } from './look-link.js';
+import { myLook, setMyLook } from './look.js';
 import { createHomeSync } from './home-sync.js';
 import { openNameWindow } from './user-name.js';
 import { openGreetingWindow } from './user-greeting.js';
@@ -201,12 +203,12 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 이 컴퓨터에 사는 사람의 닉네임. 손님으로 쪽지를 붙일 때 닉네임 칸에 미리 넣는다(src/apps/corkboard-app.js)
   os.ownName = () => ownHome()?.owner || '';
 
-  // 서버의 방에 올리는 글자. 내 사진(F25)과 미니게임 최고 기록(F34), 고른 펫(F36)을 붙여 담는다(공유하기 창도 같다, src/apps/share-app.js)
+  // 서버의 방에 올리는 글자. 내 사진(F25)과 미니게임 최고 기록(F34), 고른 펫(F36), 아바타의 옷(F14)을 붙여 담는다(공유하기 창도 같다, src/apps/share-app.js)
   const petNow = () => {
     const v = settings.get('pet');
     return { id: v && v !== NO_PET ? petChoice(v).value : v, pats: settings.get('petPats') };
   };
-  const roomCode = os.roomCode = home => encodeHome(withPet(withRecords(withPicture(home)), petNow()));
+  const roomCode = os.roomCode = home => encodeHome(withLook(withPet(withRecords(withPicture(home)), petNow()), myLook()));
   // 이 집을 서버에 따라 올린다. 링크가 없거나 연습 방과 친구 집이면 하지 않는다
   const upHome = () => {
     if (os.mode !== 'edit' || os.realHome) return;
@@ -215,6 +217,14 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   };
   // 펫은 설정에 있어 saveHome을 지나지 않으므로, 펫을 바꾸거나 쓰다듬으면 여기서 따라 올린다(F36). 비밀번호가 있는지는 상관없다
   settings.subscribe(patch => { if ('pet' in patch || 'petPats' in patch) upHome(); });
+  // 옷장에서 옷을 갈아입는다(F14, src/apps/wardrobe-app.js). 옷은 방과 따로 저장해서 친구 집의 옷장에서 갈아입어도 내 옷이 바뀐다.
+  // 방을 저장하지 않으므로 펫처럼 여기서 따라 올린다. 친구 집에서 갈아입은 옷은 내 컴퓨터로 돌아올 때 올린다(enter)
+  os.setLook = look => {
+    setMyLook(look);
+    walker?.setLook(myLook());
+    upHome();
+  };
+  os.look = myLook;
   // 이 집의 코르크 보드(방에 건 가구). 없으면 undefined
   const corkboardOf = home => Object.values(home.scenes).flat().find(it => BY_ID[it.id]?.gimmick === 'app:corkboard');
 
@@ -305,6 +315,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     redraw() { // 방이 바뀌었으면 예전 방을 보던 창을 닫고 바탕화면 방을 다시 그린다. 게임 같은 다른 창은 둔다
       for (const key of ['room', 'share', 'user-name', 'user-greeting', 'user-picture']) os.wm.get(key)?.close();
       renderWallpaper();
+      walker?.setLook(myLook()); // 다른 브라우저에서 갈아입은 옷을 받았을 수 있다
       for (const w of os.wm.all()) w.refreshOwner?.();
     },
   });
@@ -375,9 +386,9 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     pet = null;
     flock?.destroy();
     flock = null;
-    // 친구 집을 구경하면 주인 아바타가 방에 서 있고, 손님인 내 아바타는 손님 옷 색을 입는다(2026-11-17까지 실험실 host-avatar)
+    // 친구 집을 구경하면 주인 아바타가 그 집 주인의 옷을 입고 방에 서 있다(2026-11-17까지 실험실 host-avatar). 내 아바타는 어디서나 내 옷을 입는다(F14)
     const withOwner = os.mode === 'visit';
-    ownerAvatar = withOwner ? mountOwner({ layer: el.wallpaper, items: () => os.home.scenes[os.place] }, os.home.owner) : null;
+    ownerAvatar = withOwner ? mountOwner({ layer: el.wallpaper, items: () => os.home.scenes[os.place] }, os.home.owner, os.home.look) : null;
     walker = mountAvatar({
       layer: el.wallpaper,
       items: () => os.home.scenes[os.place],
@@ -396,7 +407,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
         trySecret(os, text);
       },
       others: () => [ownerAvatar, pet, ...(flock?.birds() || [])].filter(Boolean),
-    }, 'basic', { guest: withOwner });
+    }, myLook());
     renderWallpaper();
     syncPet();
     greetGuest();
@@ -799,14 +810,18 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 가구 기믹. 가구 목록의 gimmick 대로 하고, 아직 기믹이 없는 가구는 빈 창 대신 아바타가 그 가구의 혼잣말 한 줄(data/furniture.js의 say)을 말한다.
   // 공포 모드에서는 혼잣말이 src/horror.js의 줄로 바뀐다. 기믹은 그대로이고, 불빛 가구('night')는 불을 켜서 공포 모드를 푼다.
   // 'scene:' 기믹은 바탕화면을 그 공간으로 옮긴다(지금은 공간이 내 방 하나라 쓰는 가구가 없다).
-  // el은 그 가구의 상자다. 쓰는 동안의 그림이 있는 가구(data/furniture.js의 open, 옷장)는 혼잣말이 떠 있는 동안 상자에 is-open을 달아
-  // 그 그림(문이 열린 옷장)을 보인다. 다시 쓰면 그때부터 다시 센다
+  // el은 그 가구의 상자다. 쓰는 동안의 그림이 있는 가구(data/furniture.js의 open, 옷장)는 상자에 is-open을 달아 그 그림(문이 열린 옷장)을 보인다.
+  // 앱이 열리는 가구면 문이 열린 그림에서 가까이 보기가 커져 나오고 닫으면 문도 닫히며(src/closeup.js), 혼잣말만 하는 가구면 말이 떠 있는 동안 보인다.
+  // 다시 쓰면 그때부터 다시 센다
   const openTimers = new WeakMap();
   os.openFurniture = (item, el = null) => {
     const def = BY_ID[item.id];
     if (def.gimmick === 'night') return os.toggleNight();
     if (def.gimmick?.startsWith('scene:')) return os.goScene(def.gimmick.slice(6));
-    if (def.gimmick?.startsWith('app:')) return os.openApp(def.gimmick.slice(4));
+    if (def.gimmick?.startsWith('app:')) {
+      if (def.open && el) el.classList.add('is-open');
+      return os.openApp(def.gimmick.slice(4));
+    }
     const ms = walker?.say(horror.on() ? horror.line(item) : furnitureLine(def));
     if (!def.open || !el || !ms) return;
     clearTimeout(openTimers.get(el));
