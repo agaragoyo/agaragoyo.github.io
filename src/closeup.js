@@ -91,8 +91,7 @@ export function openCloseup(os, { key, title, className = '', closeLabel = '닫�
     const pic = from.querySelector('img');
     if (!pic) return;
     // 방의 가구 그림이 판과 같은 길로 커지다 사라진다(판의 가운데와 넓이를 그대로 따라간다)
-    // 왼쪽 벽에 건 비스듬한 벽 그림은 가구 상자째 뒤집혀 있어서(iso.js의 placeEl의 flip) 그림에도 뒤집기를 단다
-    const ghost = h('div', { className: 'closeup-ghost' }, h('img', { src: pic.currentSrc || pic.src, alt: '', className: from.classList.contains('flip') ? 'mirror' : pic.className }));
+    const ghost = h('div', { className: 'closeup-ghost' }, h('img', { src: pic.currentSrc || pic.src, alt: '', className: pic.className }));
     Object.assign(ghost.style, { left: `${o.x}px`, top: `${o.y}px`, width: `${o.w}px`, height: `${o.h}px` });
     el.append(ghost);
     ghost.animate([{ transform: 'translate(0px, 0px) scale(1)' }, { transform: `translate(${-o.dx}px, ${-o.dy}px) scale(${1 / o.k})` }], OPEN);

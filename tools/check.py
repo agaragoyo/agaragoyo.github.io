@@ -281,6 +281,13 @@ def check_furniture(app_ids):
                 err(where, f"data/furniture.js '{m.group(1)}' 에 {key}: true 가 없어 쓰이지 않는다")
             elif not base.is_file() or png_size(p) != png_size(base):
                 err(where, f'{base.name} 와 크기가 같아야 원래 그림 위에 겹쳐진다')
+        elif m.group(2) and by_id[m.group(1)].get('zone') == 'wall':
+            # 벽 가구의 돌린 그림은 벽에 걸린 모습으로 그린 가구(drawnOn)를 맞은편 벽에 걸 때 쓴다(src/rules.js의 turned). 상자가 같아서 크기도 같다
+            base = ROOT / 'assets/furniture' / f"{m.group(1)}.png"
+            if 'drawnOn' not in by_id[m.group(1)]:
+                err(where, f"data/furniture.js '{m.group(1)}' 에 drawnOn 이 없어 쓰이지 않는다(벽 가구의 돌린 그림은 맞은편 벽에 걸 때 쓴다)")
+            elif not base.is_file() or png_size(p) != png_size(base):
+                err(where, f'{base.name} 와 크기가 같아야 맞은편 벽에서 같은 상자에 들어간다')
     for f in items:
         for key in ('night', 'open'):
             if f.get(key) == 'true' and not (ROOT / 'assets/furniture' / f"{f['id']}-{key}.png").is_file():
@@ -598,6 +605,19 @@ def check_furniture_fit():
             fix = f'칸({size[0]}×{size[1]})에 맞게 다시 그린다'
         if problems:
             warn(where, '. '.join(problems) + '. ' + fix)
+        # 맞은편 벽에 거는 돌린 그림(<id>-r.png, 벽시계)은 그 벽에 건 모습으로 잰다
+        turned_path = path.with_name(f"{f['id']}-r.png")
+        if zone == 'wall' and f.get('drawnOn') in ('R', 'L') and turned_path.is_file():
+            where = turned_path.relative_to(ROOT).as_posix()
+            try:
+                iw, ih, rows = png_alpha(turned_path.read_bytes())
+            except ValueError as e:
+                warn(where, f'칸에 맞는지 재지 못했다. {e}. 8비트 RGBA PNG로 내보내 다시 올린다')
+                continue
+            other = {**f, 'drawnOn': 'L' if f['drawnOn'] == 'R' else 'R'}
+            problems = fit_drawn(other, size[0], size[1], iw, ih, rows, painted_bottoms(rows), tw, th, wh)
+            if problems:
+                warn(where, '. '.join(problems) + '. 맞은편 벽에 건 모습으로 그린다')
 
 
 # 튜토리얼 (src/tutorial.js). 쓰는 단계의 기믹이 없으면 그 단계에서 막히고, 화면에서 찾는 이름이 바뀌면 화살표가 조용히 사라진다.

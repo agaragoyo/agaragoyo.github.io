@@ -4762,6 +4762,22 @@ async function walk(page, base) {
   const quietDrops = [await dropInPlace('radio'), await dropInPlace('corkboard')].join();
   const quietSound = await page.run(takeSounds, 'furniture');
   check('책상 위 물건(라디오)과 벽 가구(코르크 보드)를 놓으면 놓는 소리가 없다', quietDrops === 'radio ok,corkboard ok' && quietSound.played === '', `${quietDrops} ${JSON.stringify(quietSound)}`);
+  // 오른쪽 벽에 걸린 모습으로 그린 코르크 보드(오른쪽 벽 x 0)를 끌어 모서리 건너 왼쪽 벽으로 가져가면 끄는 그림이 뒤집히고, 돌아오면 원래 그림이다(src/room.js의 showLead)
+  const cork = await page.run(centreOf, '.room-app .items .furn[data-id="corkboard"] .hit');
+  const wallCorner = await page.run(() => document.querySelector('.room-app .items .furn[data-id="corkboard"]').getBoundingClientRect().left);
+  const ghostFace = () => { const img = document.querySelector('.ghost .furn img'); return img ? (img.classList.contains('mirror') ? 'mirror' : 'plain') : 'none'; };
+  await mouse(page, 'mousePressed', cork);
+  await mouse(page, 'mouseMoved', { x: cork.x - 4, y: cork.y + 2 });
+  await mouse(page, 'mouseMoved', { x: 2 * wallCorner - cork.x, y: cork.y });
+  await sleep(150);
+  const corkLeft = await page.run(ghostFace);
+  await mouse(page, 'mouseMoved', cork);
+  await sleep(150);
+  const corkRight = await page.run(ghostFace);
+  await press(page, 'Escape');
+  await mouse(page, 'mouseReleased', cork);
+  await sleep(200);
+  check('코르크 보드를 끌어 왼쪽 벽으로 가져가면 끄는 그림이 뒤집히고 오른쪽 벽으로 돌아오면 원래 그림이다', corkLeft === 'mirror' && corkRight === 'plain', `${corkLeft} ${corkRight}`);
   await tap(page, await page.run(centreOf, '.room-app .items .furn[data-id="bookshelf"] .hit'));
   await hover(page, bookshelf);
   await tap(page, bookshelf);
@@ -6361,7 +6377,8 @@ async function walk(page, base) {
 
   // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계) ----------
   // 1×1칸이던 벽시계를 벽 끝에, 코르크 보드를 맨 위 줄에 건 옛 저장본을 연다. 둘은 같은 벽의 가까운 빈자리로 옮겨지고(src/share.js의 GREW_WALL),
-  // 창문만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드와 시계는 왼쪽 벽에서만 뒤집힌다(src/iso.js의 placementOf)
+  // 창문만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드와 시계는 왼쪽 벽에서 돌린 모습이다(src/rules.js의 turned).
+  // 코르크 보드는 그림을 뒤집고, 시계는 숫자와 바늘을 그대로 둔 돌린 그림(-r.png)을 쓴다
   const OLD_WALLS = [
     { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 11, y: 3 },
     { id: 'corkboard', wall: 'L', x: 1, y: 5 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
@@ -6373,12 +6390,14 @@ async function walk(page, base) {
   await page.run(room => localStorage.setItem('agarago.home.v3', JSON.stringify({ v: 3, owner: '벽 가구', scenes: { room }, likes: {}, greeting: '' })), OLD_WALLS);
   await toOldDesk();
   check('벽 끝의 옛 벽시계와 맨 위 줄의 코르크 보드는 같은 벽의 가까운 빈자리로 옮겨지고 사라지는 벽 가구가 없다', (await page.run(drawnRoom)) === await wantRoom(NEW_WALLS), await page.run(drawnRoom));
+  await until(page, () => [...document.querySelectorAll('#wallpaper .furn')].every(e => e.querySelector('img')), 5000);
   const wallLook = () => [...document.querySelectorAll('#wallpaper .furn')].map(e => {
+    const img = e.querySelector('img');
     const t = e.style.transform;
-    return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : t.includes('scaleX(-1)') && e.classList.contains('flip') ? 'flip' : t || 'none'}`;
+    return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : img.classList.contains('mirror') ? 'mirror' : /-r\.png$/.test(img.src) ? 'r' : t || 'none'}`;
   }).sort().join(' ');
-  check('창문만 벽 각도로 기울고 코르크 보드와 시계는 그린 대로 걸리며 왼쪽 벽에서만 뒤집힌다',
-    (await page.run(wallLook)) === 'apple-clock:flip corkboard:flip corkboard:none wall-clock:none window:skew', await page.run(wallLook));
+  check('창문만 벽 각도로 기울고 왼쪽 벽의 코르크 보드는 뒤집히며 사과 벽시계는 판을 그대로 둔 돌린 그림을 쓴다',
+    (await page.run(wallLook)) === 'apple-clock:r corkboard:mirror corkboard:none wall-clock:none window:skew', await page.run(wallLook));
 
   // ---------- 긴 글(known-issues 83) ----------
   // 주인과 손님이 쓰는 글을 칸마다 한도까지 가장 나쁜 글로 채운 집(LONG)을 내 집으로 심고, 그 글이 나오는 화면을 차례로 연다.

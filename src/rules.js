@@ -5,6 +5,14 @@ import { BY_ID } from '../data/furniture.js';
 
 export const isWall = item => BY_ID[item.id].zone === 'wall';
 
+// 가구 그림을 돌린 모습으로 쓰면 1, 아니면 0. 바닥 가구는 돌려 놓았을 때(r: 1)이고, 벽에 걸린 모습으로 그린 벽 가구(data/furniture.js의 drawnOn)는
+// 그린 벽의 맞은편 벽에 걸었을 때다. 돌린 모습은 <id>-r.png가 있으면 그 그림을, 없으면 원래 그림을 좌우로 뒤집어 쓴다(src/room.js의 imageFor)
+export const turned = item => {
+  const def = BY_ID[item.id];
+  if (def.zone === 'wall') return def.drawnOn && item.wall !== def.drawnOn ? 1 : 0;
+  return item.r ? 1 : 0;
+};
+
 // 칸 수 [가로, 세로]. 바닥 가구를 돌려 놓으면(r: 1) 가로와 세로가 바뀐다.
 export function dims(item) {
   const [w, d] = BY_ID[item.id].size;

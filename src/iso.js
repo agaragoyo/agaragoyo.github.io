@@ -51,8 +51,7 @@ export const depthOf = item => {
   return item.x + w / 2 + item.y + d / 2;
 };
 
-// 가구 한 개가 놓이는 자리: 가구 상자의 왼쪽 위(무대 px)와, 벽 가구를 벽에 눕히는 기울기(skewY 도, 바닥 가구는 0),
-// 좌우를 뒤집을지(flip. 벽에 걸린 모습으로 그린 그림을 그린 벽의 맞은편 벽에 걸 때만 true).
+// 가구 한 개가 놓이는 자리: 가구 상자의 왼쪽 위(무대 px)와, 벽 가구를 벽에 눕히는 기울기(skewY 도, 바닥 가구는 0).
 // items: 같은 방의 가구들. 책상 위의 물건은 책상 윗면으로 올려 그린다(rules.js의 drawnAt). 방 그림을 파일로 만들 때(room-image.js)도 이 값으로 그린다.
 export function placementOf(items, item) {
   const def = BY_ID[item.id];
@@ -61,26 +60,23 @@ export function placementOf(items, item) {
     const left = item.wall === 'R' ? item.x : item.x + w; // 화면에서 왼쪽 끝이 되는 쪽
     const p = wallPoint(item.wall, left, item.y + h);
     // 벽에 걸린 모습으로 그린 그림(drawnOn)은 기울이지 않는다. 상자 위 끝은 칸의 기운 네모에서 가장 높은 모서리(두 벽이 만나는 모서리 쪽 끝, u = item.x)보다
-    // rise만큼 위다. 그린 벽에는 그대로, 맞은편 벽에는 좌우를 뒤집어 건다(옆면과 기울기가 벽을 따른다)
-    if (def.drawnOn) return { left: p.x, top: wallPoint(item.wall, item.x, item.y + h).y - (def.rise || 0), skew: 0, flip: item.wall !== def.drawnOn };
-    return { left: p.x, top: p.y, skew: item.wall === 'R' ? SKEW : -SKEW, flip: false };
+    // rise만큼 위다. 맞은편 벽에서는 돌린 그림을 쓴다(rules.js의 turned)
+    if (def.drawnOn) return { left: p.x, top: wallPoint(item.wall, item.x, item.y + h).y - (def.rise || 0), skew: 0 };
+    return { left: p.x, top: p.y, skew: item.wall === 'R' ? SKEW : -SKEW };
   }
   const at = drawnAt(items, item);
   const p = tile(at.x, at.y);
   // 윗면에 모은 물건의 자리는 소수로 떨어진다. 그림의 한 점(무대 2px)에 맞춰 다른 가구와 점의 줄을 맞춘다
   const snap = at.elev ? v => Math.round(v / 2) * 2 : v => v;
-  return { left: snap(p.x - (dims(item)[1] * TW) / 2 - (def.bleed || 0)), top: snap(p.y - def.height - at.elev), skew: 0, flip: false };
+  return { left: snap(p.x - (dims(item)[1] * TW) / 2 - (def.bleed || 0)), top: snap(p.y - def.height - at.elev), skew: 0 };
 }
 
-// el(가구 그림)을 방 안 제자리에 놓는다. items: 같은 방의 가구들.
-// 가구 상자는 왼쪽 위를 기준으로 바뀐다(style.css의 .item). 뒤집을 때는 상자 폭만큼 옮겨 제자리에서 뒤집고, 끄는 동안 벽을 옮기면 다시 맞춘다.
-// flip 클래스는 가까이 보기(src/closeup.js)가 커지는 그림을 같은 쪽으로 뒤집을 때 본다
+// el(가구 그림)을 방 안 제자리에 놓는다. items: 같은 방의 가구들
 export function placeEl(el, items, item) {
-  const { left, top, skew, flip } = placementOf(items, item);
+  const { left, top, skew } = placementOf(items, item);
   el.style.left = left + 'px';
   el.style.top = top + 'px';
-  el.style.transform = skew ? `skewY(${skew}deg)` : flip ? `translateX(${boxSize(BY_ID[item.id]).w}px) scaleX(-1)` : '';
-  el.classList.toggle('flip', flip);
+  el.style.transform = skew ? `skewY(${skew}deg)` : '';
 }
 
 const pts = list => list.map(p => `${p.x},${p.y}`).join(' ');
@@ -92,10 +88,11 @@ export function placeholderSVG(def, r = 0) {
   const c = def.color;
   const label = `<text x="${bw / 2}" y="__Y__" class="furn-label">${def.name}</text>`;
   if (def.zone === 'wall' && def.drawnOn) {
-    // 벽에 걸린 모습으로 그린 벽 가구는 그린 벽에 건 모습의 기운 판이다. 맞은편 벽에서는 상자째 뒤집혀(placeEl) 글자가 거울 글씨가 되므로 이름은 쓰지 않는다
+    // 벽에 걸린 모습으로 그린 벽 가구는 건 벽의 칸을 덮는 기운 판이다. r: 그린 벽의 맞은편 벽에 걸었으면 1(rules.js의 turned).
+    // 판은 오른쪽 벽에서 오른쪽 끝이, 왼쪽 벽에서 왼쪽 끝이 내려간다. 판이 작아 이름은 쓰지 않는다
     const t = def.rise || 0;
     const h = def.size[1] * WH;
-    const x = def.drawnOn === 'L' ? v => bw - v : v => v; // 왼쪽 벽에 건 모습이면 판의 높은 끝이 오른쪽이다
+    const x = (def.drawnOn === 'L') !== !!r ? v => bw - v : v => v; // 왼쪽 벽에 걸린 판이면 좌우를 뒤집는다
     const quad = d => pts([{ x: x(d), y: t + d * 1.5 }, { x: x(bw - d), y: t + bw / 2 + d / 2 }, { x: x(bw - d), y: t + bw / 2 + h - d * 1.5 }, { x: x(d), y: t + h - d / 2 }]);
     return `<svg width="${bw}" height="${bh}" viewBox="0 0 ${bw} ${bh}">
       <polygon class="hit" points="${quad(1)}" style="fill:${mix(c, 'black', 55)}; stroke:#0005; stroke-width:2" />
