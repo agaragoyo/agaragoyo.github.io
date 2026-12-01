@@ -480,6 +480,9 @@ async function main() {
   await page.run(() => { for (const t of document.querySelectorAll('#tasks .task')) t.click(); });
   await closeWindows();
 
+  await use('camera', () => !!document.querySelector('.camera-app'));
+  await check('디카 포토부스');
+  await page.run(() => document.querySelector('.camera-app').closest('.win').querySelector('.win-close').click());
   await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'));
   await check('책장');
   await clickText('.closeup .shelf-tools .btn', '고치기');

@@ -355,6 +355,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 로그인 화면을 보이면서 바탕화면을 떠나므로 하던 튜토리얼은 멈추고(돌아오면 이어진다), 연습 방이었으면 연습을 끝낸다.
   function switchTo(mode, home, boardId = null) {
     const my = ++run;
+    hideToast(); // 앞서 방문한 집의 안내가 돌아온 내 집까지 따라오지 않게 한다.
     os.wm.closeAll();
     show('login');
     enter(mode, home, my, boardId);
@@ -404,7 +405,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       toast(`${os.home.owner}의 집에 놀러 왔습니다. 바닥을 눌러 걷고, 가구를 눌러 사용해 보세요.`, 6000);
     } else if (!walkTipShown && !os.tutorial.active) { // 튜토리얼을 하는 동안에는 걷는 법을 튜토리얼 끝에서 알려 준다
       walkTipShown = true;
-      toast('방 바닥을 누르거나 방향키로 걷고, Enter로 말할 수 있습니다.', 5000);
+      toast('방 바닥을 누르거나 방향키/WASD로 걷고, Enter로 말할 수 있습니다.', 5000);
     }
     renderDesktopIcons();
     tick();
@@ -553,12 +554,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 튜토리얼 연습 방을 걷는 동안에는 그림에 담는 집(저장된 집)과 가구가 달라서 들어갈 때 서는 칸을 쓴다.
   os.avatarSpot = scene => (!os.realHome && scene.id === os.place && walker?.spot()) || doorstep(scene) || null;
 
-  // 방의 현관문을 눌렀을 때. 아바타가 문 앞까지 걸어간 뒤 이웃집 목록 창을 띄우고, 그 창에서 갈 집을 고른다(src/neighbors.js).
+  // 방의 현관문을 누르면 제자리에서 목록을 열고 갈 집을 고른다(src/neighbors.js).
   // 지금 바탕화면에 있는 집은 목록에 넣지 않는다.
-  os.useDoor = door => {
-    const list = () => openNeighbors(os);
-    if (walker) walker.approachWall(door.wall, door.x, door.w, list);
-    else list();
+  os.useDoor = () => {
+    walker?.halt();
+    openNeighbors(os);
   };
   let walkTipShown = false; // 걷는 법 안내는 페이지를 열고 처음 바탕화면에 왔을 때 한 번만
 
@@ -771,12 +771,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     if (app.href) return openLinkApp(os, app);
   };
 
-  // 바탕화면에서 가구를 눌렀을 때. 아바타가 그 옆으로 걸어간 뒤 기믹을 쓴다(심즈처럼 캐릭터가 가서 쓴다).
-  // 그 가구 위에 고양이가 올라가 있으면 아바타가 다 왔을 때 뛰어내려 비킨다(src/pet.js의 vacate).
+  // 바닥 누르기만 이동이다. 가구는 제자리에서 바로 쓰고, 위에 앉은 고양이는 비킨다.
   // from은 그 가구의 상자다. 가까이 보기를 열면 판이 그 자리에서 커지며 다가온다(src/closeup.js가 여는 동안에만 읽는다)
-  // 쓰는 순간에 그 가구의 소리(data/furniture.js의 sound)를 낸다. 소리는 걸어간 뒤에 나지만, 사파리가 막지 않게 누른 지금 만들어 둔다(known-issues 101).
-  // 불빛 가구가 내는 불 끄고 켜는 소리(os.toggleNight)도 걸어간 뒤에 나므로 같이 만들어 둔다
+  // 그 가구의 소리(data/furniture.js의 sound)는 누른 순간에 준비하고 낸다.
   os.useFurniture = (item, from) => {
+    walker?.halt();
     const def = BY_ID[item.id];
     if (def.sound) prime(def.sound);
     else if (def.gimmick === 'night') prime('light');
@@ -791,8 +790,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       }
       os.tutorial.used(item.id);
     };
-    if (walker) walker.approach(item, use);
-    else use();
+    use();
   };
 
   // 가구 기믹. 가구 목록의 gimmick 대로 하고, 아직 기믹이 없는 가구는 빈 창 대신 아바타가 그 가구의 혼잣말 한 줄(data/furniture.js의 say)을 말한다.
