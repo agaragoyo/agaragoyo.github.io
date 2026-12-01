@@ -6335,6 +6335,27 @@ async function walk(page, base) {
   await toOldDesk();
   check('다시 열어도 바닥의 물건이 책상으로 올라가지 않고 그대로다', (await page.run(drawnRoom)) === deskAfter && deskAfter === await wantRoom(deskSaved), await page.run(drawnRoom));
 
+  // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계) ----------
+  // 1×1칸이던 벽시계를 벽 끝에, 코르크 보드를 맨 위 줄에 건 옛 저장본을 연다. 둘은 같은 벽의 가까운 빈자리로 옮겨지고(src/share.js의 GREW_WALL),
+  // 창문만 벽 각도로 기울며, 오른쪽 벽에 비스듬히 그린 코르크 보드는 왼쪽 벽에서만 뒤집힌다(src/iso.js의 placementOf)
+  const OLD_WALLS = [
+    { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 11, y: 3 },
+    { id: 'corkboard', wall: 'L', x: 1, y: 5 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
+  ];
+  const NEW_WALLS = [
+    { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 10, y: 3 },
+    { id: 'corkboard', wall: 'L', x: 1, y: 4 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
+  ];
+  await page.run(room => localStorage.setItem('agarago.home.v3', JSON.stringify({ v: 3, owner: '벽 가구', scenes: { room }, likes: {}, greeting: '' })), OLD_WALLS);
+  await toOldDesk();
+  check('벽 끝의 옛 벽시계와 맨 위 줄의 코르크 보드는 같은 벽의 가까운 빈자리로 옮겨지고 사라지는 벽 가구가 없다', (await page.run(drawnRoom)) === await wantRoom(NEW_WALLS), await page.run(drawnRoom));
+  const wallLook = () => [...document.querySelectorAll('#wallpaper .furn')].map(e => {
+    const t = e.style.transform;
+    return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : t.includes('scaleX(-1)') && e.classList.contains('flip') ? 'flip' : t || 'none'}`;
+  }).sort().join(' ');
+  check('창문만 벽 각도로 기울고 벽시계는 그린 대로 걸리며 코르크 보드는 왼쪽 벽에서만 뒤집힌다',
+    (await page.run(wallLook)) === 'apple-clock:none corkboard:flip corkboard:none wall-clock:none window:skew', await page.run(wallLook));
+
   // ---------- 긴 글(known-issues 83) ----------
   // 주인과 손님이 쓰는 글을 칸마다 한도까지 가장 나쁜 글로 채운 집(LONG)을 내 집으로 심고, 그 글이 나오는 화면을 차례로 연다.
   // 화면마다 재는 probe의 cutText가 글이 상자 밖으로 나갔거나 말없이 잘린 곳, 말줄임표로 끝났는데 마우스를 올려도 전체가 보이지 않는 곳을 센다

@@ -224,10 +224,11 @@ export async function renderRoomImage(items, scene, avatar = null, decor = null)
       if (sprites[k]) drawAvatar(g, a, sprites[k]);
       return;
     }
-    const { left, top, skew } = placementOf(items, item);
+    const { left, top, skew, flip } = placementOf(items, item);
     g.save();
     g.translate(left, top);
     if (skew) g.transform(1, Math.tan((skew * Math.PI) / 180), 0, 1, 0, 0); // skewY, 벽 가구
+    if (flip) { g.translate(boxSize(BY_ID[item.id]).w, 0); g.scale(-1, 1); } // 비스듬히 그린 벽 가구를 왼쪽 벽에 걸 때(iso.js의 placeEl)
     drawSprite(g, sprites[k]);
     g.restore();
   });

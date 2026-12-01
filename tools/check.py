@@ -248,6 +248,16 @@ def check_furniture(app_ids):
                 err(where, 'base 는 책상 위 물건(zone: top)의 밑면이 차지하는 칸 [가로, 세로]이고 0보다 크고 1.5 이하인 수다')
         if 'bleed' in f and (f.get('zone') == 'wall' or not f['bleed'].isdigit() or not 1 <= int(f['bleed']) <= 12):
             err(where, 'bleed(상자를 좌우로 넓히는 폭)는 바닥 가구와 책상 위 물건에만 두는 1~12의 정수다(무대 px). 더 넓으면 칸 수를 늘린다')
+        # 비스듬히 그린 벽 그림(src/iso.js의 boxSize, placementOf). 바닥 가구에 두면 사이트가 읽지 않아 조용히 무시된다
+        # 기울이지 않고 그린 대로 거는 벽 그림(src/iso.js의 asDrawn). 비스듬히 그린 그림(slant)과 정면에서 그린 물건(upright) 가운데 하나다
+        for key in ('slant', 'upright'):
+            if key in f and (f.get('zone') != 'wall' or f[key] != 'true'):
+                err(where, f"{key} 는 벽 가구(zone: 'wall')에만 두는 true 다")
+        if f.get('slant') == 'true' and f.get('upright') == 'true':
+            err(where, 'slant(비스듬히 그린 그림)와 upright(정면에서 그린 물건)는 함께 두지 않는다')
+        drawn = f.get('slant') == 'true' or f.get('upright') == 'true'
+        if 'rise' in f and (not drawn or not f['rise'].isdigit() or int(f['rise']) % 2 or not 2 <= int(f['rise']) <= 36):
+            err(where, 'rise(그림이 칸 위 변보다 위로 나오는 높이)는 slant나 upright 벽 가구에만 두는 2~36의 짝수다(무대 px, 그림 한 점이 2px)')
         g = f.get('gimmick')
         if g:
             if g.startswith('app:') and g[4:] not in app_ids:
@@ -370,6 +380,7 @@ def check_horror_lines():
 # ---------- 가구 그림이 칸에 맞는지 ----------
 # 가구 그림은 data/furniture.js 의 칸(size)과 높이(height)로 만든 상자에 맞춰 줄어 아래 가운데에 붙는다(src/iso.js 의 boxSize,
 # style.css 의 .furn img). 사이트와 같은 식으로 그림을 상자에 얹어 재고, 바닥 밖으로 나오거나 가장 아래 점이 앞 꼭짓점에서 벗어나거나 벽 가구가 기울어 있으면 경고한다.
+# 기울이지 않고 그린 대로 거는 벽 그림(slant 코르크 보드, upright 벽시계)은 기울기 대신 그림판의 비율과 칸 밖으로 나온 곳을 본다.
 # 칸을 다 채우지 않는 것은 괜찮다. 받은 그림이 기준이라 칸이 남아도 늘리지 않는다(2026-11-23).
 # 이미 올라간 그림도 있고 고치는 데 시간이 걸리므로 오류가 아니라 경고다. 그림이 없는 가구와 돌린 그림(-r.png)은 보지 않는다.
 FIT_ALPHA = 64              # 알파가 이 값 이상인 점을 칠해진 점으로 본다
@@ -524,17 +535,47 @@ def fit_wall(low):
     return [f'아래 변이 {fit_num(deg, FIT_WALL_DEG)}도 기울어 있다'] if deg > FIT_WALL_DEG else []
 
 
+def fit_slant(f, w, h, iw, ih, rows, low, tw, th, wh):
+    """기울이지 않고 그린 대로 거는 벽 가구(slant, upright). 아래 변의 기울기 대신, 그림판이 상자(칸의 기운 네모 위로 rise까지)와 같은 비율인지와
+    그림이 칸의 아래 변보다 아래로, 칸의 위 변에서 rise보다 위로 나오는지 오른쪽 벽에 건 모습으로 잰다. slant는 왼쪽 벽에서 그대로 뒤집히고,
+    뒤집지 않는 upright는 왼쪽 벽의 칸(좌우로 뒤집은 네모)에도 들어야 해서 그림을 뒤집어 한 번 더 잰다."""
+    rise = int(f['rise']) if f.get('rise', '').isdigit() else 0
+    bw, bh = w * tw / 2, h * wh + w * th / 2 + rise  # src/iso.js 의 boxSize
+    if abs(ih * bw / iw - bh) > 0.5:  # 상자 폭에 맞춘 그림판의 높이가 상자와 반 px 넘게 다르면 칸에서 어긋난다
+        return [f'그림판({iw}×{ih})의 비율이 비스듬한 상자({bw:.0f}×{bh:.0f} 무대 px)와 다르다']
+    s = bw / iw
+    painted = bytes(int(a >= FIT_ALPHA) for a in range(256))
+    tops = [bytes(col).find(1) for col in zip(*(row.translate(painted) for row in rows))]
+    if f.get('upright') == 'true' and not f.get('_mirrored'):
+        again = fit_slant({**f, '_mirrored': True}, w, h, iw, ih, [r[::-1] for r in rows], low[::-1], tw, th, wh)
+        if again:
+            return [f'왼쪽 벽에서 {p}' for p in again]
+    up = down = 0
+    for x, y in enumerate(low):
+        if y < 0:
+            continue
+        line = (x + 0.5) * s * th / tw  # 상자 왼쪽 위 모서리에서 오른쪽 아래로 내려가는 칸 위 변(rise만큼 올린 것)
+        up = max(up, line - tops[x] * s)
+        down = max(down, (y + 1) * s - (line + h * wh + rise))
+    out = []
+    if up > FIT_STICK_OUT:
+        out.append(f'칸 위 변에서 rise({rise}px)보다 {fit_num(up, FIT_STICK_OUT)}px 더 위로 나온다')
+    if down > FIT_STICK_OUT:
+        out.append(f'칸 아래 변보다 {fit_num(down, FIT_STICK_OUT)}px 아래로 나온다')
+    return out
+
+
 def check_furniture_fit():
-    consts = dict(re.findall(r'export const (TW|TH)\s*=\s*(\d+)', read('src/config.js')))
+    consts = dict(re.findall(r'export const (TW|TH|WH)\s*=\s*(\d+)', read('src/config.js')))
     iso = read('src/iso.js')
-    box = '((w + d) * TW) / 2' in iso and '((w + d) * TH) / 2 + def.height' in iso
+    box = all(s in iso for s in ('((w + d) * TW) / 2', '((w + d) * TH) / 2 + def.height', 'h * WH + (asDrawn(def) ? (w * TH) / 2 + (def.rise || 0) : 0)'))
     rule = re.search(r'\.furn img\s*\{([^}]*)\}', read('style.css'))
     contain = rule and re.search(r'object-fit:\s*contain', rule.group(1)) and re.search(r'object-position:\s*bottom', rule.group(1))
-    if len(consts) != 2 or not box or not contain:
-        err('src/iso.js', '가구 상자의 크기를 구하는 식(boxSize)이나 TW, TH, 그림을 상자에 얹는 규칙(style.css 의 .furn img)을 찾지 못했다. '
+    if len(consts) != 3 or not box or not contain:
+        err('src/iso.js', '가구 상자의 크기를 구하는 식(boxSize)이나 TW, TH, WH, 그림을 상자에 얹는 규칙(style.css 의 .furn img)을 찾지 못했다. '
             '바꿨다면 tools/check.py 의 check_furniture_fit도 같이 고친다')
         return
-    tw, th = int(consts['TW']), int(consts['TH'])
+    tw, th, wh = int(consts['TW']), int(consts['TH']), int(consts['WH'])
     for f in entries(read('data/furniture.js')):
         path = ROOT / 'assets/furniture' / f"{f['id']}.png"
         size = [int(n) for n in re.findall(r'\d+', f.get('size', ''))]
@@ -553,9 +594,12 @@ def check_furniture_fit():
         if max(low) < 0:
             warn(where, '칠해진 곳이 없다. 그림이 통째로 투명하다')
             continue
-        if zone == 'wall':
+        if zone == 'wall' and (f.get('slant') == 'true' or f.get('upright') == 'true'):
+            problems = fit_slant(f, size[0], size[1], iw, ih, rows, low, tw, th, wh)
+            fix = '그림판을 상자의 두 배 크기로 맞추고 칸의 아래 변에 그림 아래를 맞춘다(data/furniture.js 의 slant, upright 설명)'
+        elif zone == 'wall':
             problems = fit_wall(low)
-            fix = '사이트가 벽에 맞춰 기울이므로 정면에서 본 그림으로 다시 그린다'
+            fix = '사이트가 벽에 맞춰 기울이므로 정면에서 본 그림으로 다시 그린다. 이미 비스듬히 그린 그림이면 slant, 기울이지 않을 물건이면 upright 를 적는다'
         else:
             problems = fit_floor(f, size[0], size[1], iw, ih, low, tw, th)
             fix = f'칸({size[0]}×{size[1]})에 맞게 다시 그린다'

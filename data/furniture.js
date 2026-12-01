@@ -4,7 +4,14 @@
 // 없으면 원래 그림을 좌우로 뒤집어 쓴다(아이소메트릭에서는 뒤집으면 다른 방향을 보는 모습이 된다).
 //
 // scene: 이 가구를 놓을 수 있는 공간 (src/config.js 의 SCENES)
-// zone: 'wall'  벽에만 건다. size: [벽을 따라 칸 수, 높이 줄 수]
+// zone: 'wall'  벽에만 건다. size: [벽을 따라 칸 수, 높이 줄 수]. 그림은 정면에서 본 모습이고 사이트가 벽 각도로 기울여 건다(src/iso.js의 placeEl)
+//       slant: true 이면 그림이 이미 오른쪽 벽에 비스듬히(2:1) 걸린 모습이다. 사이트는 기울이지 않고, 오른쪽 벽에는 그린 그대로, 왼쪽 벽에는 좌우를 뒤집어 건다.
+//              그림판은 칸을 담는 비스듬한 네모(가로 칸 × 36, 세로 줄 × 36 + 가로 칸 × 18 무대 px)에 rise를 위로 더한 크기의 두 배다(src/iso.js의 boxSize)
+//       upright: true 이면 벽에 건 물건을 정면에서 그린 그림을 기울이지 않고 그린 그대로 건다(벽시계). 기울이면 점이 찌그러지고 앞면이 벽에 납작하게 붙어
+//              벽에 그려 넣은 것처럼 보인다. 그림판은 slant와 같고, 그림은 그 한가운데(칸 네모의 가운데)에 둔다. 숫자가 거울 글씨가 되지 않게 왼쪽 벽에서도 뒤집지 않는다
+//       rise:  slant나 upright 그림이 칸의 위 변보다 위로 나오는 가장 큰 높이(무대 px, 짝수). 고리처럼 칸 밖에 그린 부분이다. 그림판이 그만큼 위로 크고,
+//              그 높이까지 벽 안에 들어와야 걸 수 있다(src/rules.js의 headroom. 22px이면 칸 위에 한 줄이 남아야 해서 맨 위 줄에는 걸지 못한다)
+//       벽 가구의 size나 rise를 키우면 예전 방에서 벽 밖으로 나가거나 겹치게 되므로 src/share.js의 GREW_WALL에 id를 적는다(같은 벽의 가장 가까운 빈자리로 옮긴다)
 //       'floor' 바닥에 놓는다. size: [오른쪽 아래 방향 칸 수, 왼쪽 아래 방향 칸 수], height: 화면 높이(px)
 //       'top'   바닥에 놓거나 surface 가구 위에 올린다. size, height는 floor와 같다
 //       'top'이던 가구를 'floor'로 바꾸면 src/share.js의 WAS_TOP에도 적는다. 그래야 예전 저장본과 링크에서 책상 위에 있던 것이 빈 바닥으로 내려온다(TV)
@@ -65,7 +72,7 @@ export const FURNITURE = [
   { id: 'clock',     scene: 'room', name: '탁상시계', zone: 'top', size: [1, 1], height: 22, color: '#e07a5f', say: '벌써 {시각}이네.' },
   { id: 'radio',     scene: 'room', name: '라디오',   zone: 'top', size: [1, 1], height: 24, color: '#e0dacc', gimmick: 'app:radio', sound: 'use-electronic' },
   { id: 'fishbowl',  scene: 'room', name: '어항',     zone: 'top', size: [1, 1], height: 32, color: '#9fd8e8', say: '멍하니 보게 된다.' },
-  // 시험지: 주인이 낸 객관식 문제를 손님이 풀고 점수를 받는다(src/apps/test-paper-app.js). 그림이 오기 전까지는 종이색 상자로 보인다
+  // 시험지: 주인이 낸 객관식 문제를 손님이 풀고 점수를 받는다(src/apps/test-paper-app.js)
   { id: 'test-paper', scene: 'room', name: '시험지', zone: 'top', size: [1, 1], height: 22, base: [1, 1], color: '#f3eedd', gimmick: 'app:test-paper' },
   // 내 방: 벽
   { id: 'window',    scene: 'room', name: '창문',     zone: 'wall', size: [3, 3], color: '#c2cec8', say: '바깥 날씨는 어떨까.', sound: 'use-window' },
@@ -74,9 +81,12 @@ export const FURNITURE = [
   { id: 'wide-beads-window', scene: 'room', name: '비즈 발 넓은 창문', zone: 'wall', size: [4, 3], color: '#b1c6c1', say: '비즈에 햇빛이 반짝이네.', sound: 'use-window' },
   { id: 'frame',     scene: 'room', name: '액자',     zone: 'wall', size: [2, 2], color: '#c97b6b', say: '사진 잘 나왔네.' },
   { id: 'poster',    scene: 'room', name: '포스터',   zone: 'wall', size: [2, 3], color: '#8e9490', say: '볼수록 멋있어.' },
-  { id: 'wall-clock', scene: 'room', name: '벽시계',  zone: 'wall', size: [1, 1], color: '#f2e6cb', say: '{시각}이구나.' },
-  // 코르크 보드: 손님이 쪽지를 붙이는 방명록(시험, src/apps/corkboard-app.js). 그림이 오기 전까지는 코르크색 액자 상자로 보인다
-  { id: 'corkboard', scene: 'room', name: '코르크 보드', zone: 'wall', size: [3, 2], color: '#c69a64', gimmick: 'app:corkboard' },
+  // 벽시계는 2026-12-01에 그림에 맞춰 1×1칸에서 2×2칸이 됐다. 예전 방에서 벽 밖으로 나가거나 옆 가구와 겹치면 src/share.js의 GREW_WALL이 옮긴다
+  { id: 'wall-clock', scene: 'room', name: '벽시계',  zone: 'wall', size: [2, 2], upright: true, color: '#cb9de7', say: '{시각}이구나.' },
+  { id: 'apple-clock', scene: 'room', name: '사과 벽시계', zone: 'wall', size: [2, 3], upright: true, color: '#bed441', say: '어느새 {시각}.' },
+  // 코르크 보드: 손님이 쪽지를 붙이는 방명록(시험, src/apps/corkboard-app.js). 그림은 오른쪽 벽에 비스듬히 걸린 모습이고(slant),
+  // 틀이 2줄보다 4점쯤 커서 틀 위쪽과 고리가 칸 위로 나온다(고리 끝이 칸 위 변에서 20.5px)
+  { id: 'corkboard', scene: 'room', name: '코르크 보드', zone: 'wall', size: [3, 2], slant: true, rise: 22, color: '#c69a64', gimmick: 'app:corkboard' },
 ];
 
 export const BY_ID = Object.fromEntries(FURNITURE.map(f => [f.id, f]));

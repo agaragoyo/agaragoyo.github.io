@@ -1,7 +1,7 @@
 // 방 그리기와 가구 옮기기(끌어 놓기, 눌러서 집고 놓기).
 import { N, WALL_ROWS, ROOM_H, DRAG_THRESHOLD, DOUBLE_CLICK_MS } from './config.js';
 import { BY_ID } from '../data/furniture.js';
-import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, isWall } from './rules.js';
+import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, headroom, isWall } from './rules.js';
 import { toTile, fromWall, boxSize, placeEl, placeholderSVG, depthOf, sceneSVG, lightPoint } from './iso.js';
 import { clamp, dropRepeat } from './util.js';
 import { play } from './sound.js';
@@ -300,7 +300,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
         id: leadId,
         wall: f.wall,
         x: clamp(Math.round(f.u - grab.u), 0, N - w),
-        y: clamp(Math.round(f.v - grab.v), 0, WALL_ROWS - d),
+        y: clamp(Math.round(f.v - grab.v), 0, WALL_ROWS - d - headroom(lead)), // 칸 위로 나오는 그림(rise)까지 벽 안에 둔다
       }];
     }
     let x;

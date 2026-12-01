@@ -1,6 +1,6 @@
 // 배치 규칙. 화면과 무관한 순수 함수만 둔다 (공유 링크 검사에도 같이 쓴다).
 // 방 상태의 가구 한 개: 바닥 쪽은 { id, x, y } (바닥 칸), 벽 가구는 { id, wall: 'L'|'R', x: u, y: v }
-import { N, WALL_ROWS } from './config.js';
+import { N, WALL_ROWS, WH } from './config.js';
 import { BY_ID } from '../data/furniture.js';
 
 export const isWall = item => BY_ID[item.id].zone === 'wall';
@@ -114,6 +114,9 @@ export function coversDoor(scene, item) {
   return item.x < d.x + d.w && d.x < item.x + w && item.y < d.h;
 }
 
+// 벽 가구의 그림이 칸 위로 나오는 줄 수(data/furniture.js의 rise를 줄로 올림). 그만큼 칸 위에 벽이 남아야 건다. 고리가 벽 위 끝 너머로 나오지 않게 한다
+export const headroom = def => Math.ceil((def.rise || 0) / WH);
+
 // others: 이미 놓여 있는 가구들. item 을 그 사이에 놓을 수 있는지.
 export function canPlace(others, item) {
   const def = BY_ID[item.id];
@@ -121,7 +124,7 @@ export function canPlace(others, item) {
   if (item.x < 0 || item.y < 0) return false;
   if (def.zone === 'wall') {
     if (item.wall !== 'L' && item.wall !== 'R') return false;
-    if (item.x + w > N || item.y + h > WALL_ROWS) return false;
+    if (item.x + w > N || item.y + h + headroom(def) > WALL_ROWS) return false;
     return !others.some(o => isWall(o) && o.wall === item.wall && overlaps(o, item));
   }
   if (item.x + w > N || item.y + h > N) return false;
@@ -149,4 +152,18 @@ export function nearestSpot(others, item, box = null) {
     if (best) return best.spot;
   }
   return null;
+}
+
+// 벽 가구 item을 같은 벽에서 others 사이에 걸 수 있는 가장 가까운 자리. 그 공간의 현관문(scene의 door) 자리는 피하고, 없으면 null.
+// 칸을 키워 예전 저장본과 링크의 자리에서 벽 밖으로 나가거나 옆의 벽 가구와 겹치게 된 가구를 옮길 때 쓴다(src/share.js의 sanitizeItems)
+export function nearestWallSpot(others, item, scene) {
+  let best = null;
+  for (let y = 0; y < WALL_ROWS; y++) {
+    for (let x = 0; x < N; x++) {
+      const spot = { id: item.id, wall: item.wall, x, y };
+      const d = (x - item.x) ** 2 + (y - item.y) ** 2;
+      if ((!best || d < best.d) && canPlace(others, spot) && !coversDoor(scene, spot)) best = { d, spot };
+    }
+  }
+  return best ? best.spot : null;
 }
