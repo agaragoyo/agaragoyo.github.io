@@ -9,6 +9,13 @@ import { h } from '../util.js';
 import { openCloseup } from '../closeup.js';
 import { AVATARS, DEFAULT_LOOK } from '../../data/avatars.js';
 
+// 틀과 칸 테두리 그림(style.css의 .closet-set, .closet-ring 배경)은 CSS가 받아서, 옷장을 처음 여는 순간에야 받으면 틀 없이 옷만 떠 보인다
+// (2026-12-01 배포 직후 배포 주소에서 두 번 그랬다, known-issues 145). 라디오, TV, 책장처럼 이 모듈을 읽을 때 미리 받아 둔다
+const FRAME = new Image();
+FRAME.src = 'assets/closeup/closet-frame.png';
+const RING = new Image();
+RING.src = 'assets/closeup/closet-ring.png';
+
 const SLOTS = AVATARS.filter(a => a.id !== DEFAULT_LOOK); // 칸에 거는 옷 여덟 벌. i번째 옷은 (i >> 1)번째 열, (i & 1)번째 줄이다
 
 export function openWardrobeApp(os) {
