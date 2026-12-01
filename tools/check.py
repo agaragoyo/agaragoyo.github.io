@@ -1590,6 +1590,11 @@ def check_closeup_frame():
             rows, cols = ([int(n) for n in re.findall(r'calc\((\d+) \* var\(--dot\)\)', part)] for part in m.group(1).split('/'))
             if sum(rows) > h or sum(cols) > w:
                 err('style.css', f'{sel} 의 grid-template 이 틀 그림({w}×{h}점) 밖으로 나간다(가로 {sum(cols)}점, 세로 {sum(rows)}점)')
+    # 틀 그림은 CSS 배경이라 화면을 처음 여는 순간에야 받으면 틀 없이 안쪽만 뜬다. 그 화면의 앱이 모듈을 읽을 때 new Image()로 미리 받는지 본다(known-issues 145)
+    apps = ' '.join(p.read_text(encoding='utf-8') for p in sorted((ROOT / 'src/apps').glob('*.js')))
+    for name, sel, _ in CLOSEUP_FRAMES:
+        if f"'assets/closeup/{name}'" not in apps:
+            err(f'assets/closeup/{name}', f'{sel} 의 그림을 미리 받는 곳이 없다. 그 화면의 앱(src/apps/)이 모듈을 읽을 때 new Image()로 받아 둔다(known-issues 145)')
     known = {name for name, _, _ in CLOSEUP_FRAMES}
     for path in sorted((ROOT / 'assets/closeup').glob('*.png')):
         if path.name not in known:
