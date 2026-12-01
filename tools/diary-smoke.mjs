@@ -67,6 +67,7 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
     document.querySelectorAll('.diary-ring').length > 0 && getComputedStyle(document.querySelector('.diary-book')).backgroundImage.includes('svg')
     && getComputedStyle(document.querySelector('.diary-page')).backgroundImage.includes('radial-gradient')));
   check('기록 전에는 빈 목록과 0자 표시가 보인다', await page.run(() => !!document.querySelector('.diary-empty') && document.querySelector('.diary-count').textContent === '0 / 100자' && document.querySelector('.diary-form button').disabled));
+  await snap('diary-pages-empty');
   await fill('가'.repeat(99) + '😀');
   check('한글과 이모지를 각각 한 자로 세어 100자까지 적는다', await page.run(() => document.querySelector('.diary-count').textContent === '100 / 100자' && document.querySelector('.diary-input').value.endsWith('😀')));
   const before = await page.run(() => Date.now());
@@ -89,6 +90,8 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   const composing = await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 101);
   await page.run(() => document.querySelector('.diary-input').dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
   check('한글을 조합하는 동안에는 끊지 않고 조합이 끝나면 길이를 맞춘다', composing && await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 100));
+  await fill('가'.repeat(99) + '👨‍👩‍👧‍👦');
+  check('여러 코드로 이루어진 가족 이모지도 한 글자로 남긴다', await page.run(() => document.querySelector('.diary-input').value.endsWith('👨‍👩‍👧‍👦') && document.querySelector('.diary-count').textContent === '100 / 100자'));
   const secret = '나만 보는 첫 기록. 오늘은 분홍 꽃 속지에 소소한 이야기를 남겼다.';
   await save(secret);
   await save('<img src=x onerror="window.__diaryXss=1">');

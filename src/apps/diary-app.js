@@ -2,7 +2,7 @@
 import { h, reduceMotion } from '../util.js';
 import { prime, play } from '../sound.js';
 import { STORAGE_DIARY, STORAGE_SEAT } from '../config.js';
-import { createDiaryStore, DIARY_LIMIT, diaryLength } from '../diary-store.js';
+import { createDiaryStore, DIARY_LIMIT, diaryCharacters, diaryLength } from '../diary-store.js';
 
 const day = at => new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(at);
 const clock = at => new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(at);
@@ -43,6 +43,8 @@ export function openDiaryApp(os, app) {
         clearTimeout(flipTimer);
         list.replaceChildren();
         input.value = '';
+        count.textContent = `0 / ${DIARY_LIMIT}자`;
+        loaded = false;
         input.disabled = submit.disabled = cover.disabled = true;
         book.hidden = true;
         stage.hidden = false;
@@ -53,7 +55,7 @@ export function openDiaryApp(os, app) {
       function change(e) {
         if (!store.allowed()) { locked(); return; }
         // 한글 조합을 끊지 않고, 이모지의 두 글자 짝도 자르지 않는다.
-        if (!e?.isComposing) input.value = Array.from(input.value).slice(0, DIARY_LIMIT).join('');
+        if (!e?.isComposing && diaryLength(input.value) > DIARY_LIMIT) input.value = diaryCharacters(input.value).slice(0, DIARY_LIMIT).join('');
         const length = diaryLength(input.value);
         count.textContent = `${length} / ${DIARY_LIMIT}자`;
         submit.disabled = saving || !loaded || !input.value.trim() || length > DIARY_LIMIT;
@@ -100,8 +102,8 @@ export function openDiaryApp(os, app) {
           await store.add(input.value);
           if (closed) return;
           if (!store.allowed()) { locked(); return; }
-          input.value = '';
           renderRecords();
+          input.value = '';
           list.scrollTop = 0;
           date.textContent = day(Date.now());
           status.textContent = '기록을 남겼습니다.';
