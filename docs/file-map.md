@@ -13,11 +13,11 @@
 | --- | --- |
 | 새 미니게임이나 앱 만들기 | `apps/_template/`를 복사하고 `data/apps.js`에 한 줄 (`apps/README.md`) |
 | 창 안에서 돌지 않는 바깥 게임을 새 탭으로 열기 | `data/apps.js`에 `href: 'https://...'` (`src/apps/link-app.js`가 새 탭에서 열린다고 알리고 연다) |
-| 가구를 눌렀을 때 앱 열기 | `data/apps.js`에 `folder: 'furniture'`, `data/furniture.js`의 그 가구에 `gimmick: 'app:<id>'` |
+| 가구를 눌렀을 때 앱 열기 | `data/apps.js`에 `folder: 'furniture'`, `data/furniture.js`의 그 가구에 `gimmick: 'app:<id>'`. 책상 위 물건(`zone: 'top'`)이면 `node tools/link-fuzz.mjs`도 돌린다(known-issues 146) |
 | OS가 직접 그리는 기본 앱 만들기 | `src/apps/<이름>-app.js`에 `open<이름>App(os, app)`, `src/apps/index.js`에 등록, `data/apps.js`에 `builtin: '<이름>'`. 요소는 `src/util.js`의 `h()`로 만들고, 창은 `os.wm.open({ key, app, title, width, height, build })`로 연다. `build`가 돌려준 함수는 창을 닫을 때 불린다 |
 | 주인이 가구에 담아 두는 것(즐겨찾기 사이트, 책, CD, 작품)의 칸과 검사 | `src/likes.js`의 `SANITIZE`에 가구 id로 한 칸(검사와 글자 수 제한). 공유 링크에 담는 곳은 `src/share.js`의 `encodeHome`. 화면은 위의 "OS가 직접 그리는 기본 앱"으로 만들고 `folder: 'furniture'`. 손님 화면에도 뜨므로 글은 `h()`의 자식으로, 주소는 `safeLink`를 거쳐 넣는다(`src/apps/computer-app.js`가 예) |
 | 가구를 가까이 보는 화면(게임기처럼 바탕을 덮고 가구를 크게 띄우기) | `src/closeup.js`의 `openCloseup`, 모양은 `style.css`의 "가구 가까이 보기" 절 |
-| 가구 추가, 크기나 색 바꾸기 | `data/furniture.js`. 그림은 `assets/furniture/<id>.png`. 새 가구는 `src/share.js`의 `LINK_CODES`(공유 링크의 가구 번호) 끝에 id 한 줄을 더한다. 중간에 끼우면 이미 보낸 링크의 가구가 바뀐다. 픽셀 그림의 크기와 칸은 known-issues 92, 칸을 줄이거나 위에 물건을 올리는 가구를 바꿀 때는 118 |
+| 가구 추가, 크기나 색 바꾸기 | `data/furniture.js`. 그림은 `assets/furniture/<id>.png`. 새 가구는 `src/share.js`의 `LINK_CODES`(공유 링크의 가구 번호) 끝에 id 한 줄을 더한다. 중간에 끼우면 이미 보낸 링크의 가구가 바뀐다. 픽셀 그림의 크기와 칸은 known-issues 92, 칸을 줄이거나 위에 물건을 올리는 가구를 바꿀 때는 118, 책상 위 물건의 불빛(`light`)을 바꿀 때는 146 |
 | 아이콘 그림 고치기(기본 앱, 시작 메뉴, 가구 화면 앱, 추억의 플래시 게임, 시작 단추) | `src/icons.js`의 `PIXEL`. 한 글자가 한 칸이고 색은 아이콘마다 `colors`에 있다. 앱 목록에서는 `icon: 'builtin:<이름>'`으로 고른다. 칸 수가 어긋나거나 없는 이름을 쓰면 `python tools/check.py`가 알려 준다. 팀 그림으로 바꾸기 전의 기본 앱 아이콘은 `src/icons-previous.js`에 있다 |
 | 공간 추가(지금은 내 방 하나) | `src/config.js`의 `SCENES`. 방의 현관문 자리는 `door`. 그 공간의 가구는 가구 줄의 `scene`에 공간 id를 적는다 |
 | 이웃집 더하기와 바꾸기(로그인 화면의 이웃집, 현관문으로 여는 이웃집 목록 창) | `data/neighbors.js`에 닉네임과 링크 번호(`link`) 한 줄. 서버에서 방을 받아 오는 일과 목록 창(`openNeighbors`)은 `src/neighbors.js` |

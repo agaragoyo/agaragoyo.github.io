@@ -1166,3 +1166,9 @@ grep -n '^## .*\[라디오\]' known-issues.md   # 한 영역의 제목
 - 원인: 틀(`.closet-set`)과 칸 테두리(`.closet-ring`)는 `style.css`의 배경 그림이라 화면이 처음 열리는 순간에야 받기 시작한다. 배포 직후처럼 그림을 처음 받는 데 오래 걸리면 그동안 틀이 비어 보인다.
   라디오, TV, 책장은 모듈을 읽을 때 미리 받아 두는데 옷장은 빠뜨렸다.
 - 규칙: 가까이 보기의 그림(`tools/check.py`의 `CLOSEUP_FRAMES`)은 그 화면의 앱(`src/apps/`)이 모듈을 읽을 때 `new Image()`로 미리 받는다. `check_closeup_frame`이 미리 받는 곳이 없는 그림을 오류로 알린다.
+
+## 146. [방][도구] 가구에 앱을 붙이자 옛 책상이 든 방의 이전 결과가 바뀌어 main에서 link-fuzz가 실패했다
+
+- 증상: 디카에 앱을 붙인 PR을 합친 뒤 main에서 `node tools/link-fuzz.mjs`가 "옮긴 자리가 다르다" 2개를 냈다. PR 점검(CI)은 `check.py`만 돌려 알리지 않았다(2026-12-01).
+- 원인: 옛 3×2 책상을 줄일 때 남길 물건은 앱이 열리는 것, 불빛, 나머지 차례로 고른다(`src/share.js`의 `shrinkDesks`). 그래서 `data/furniture.js`의 `gimmick`이나 `light`만 바꿔도 이전 결과가 달라지는데, 그때 link-fuzz를 돌리라는 말이 없었다.
+- 규칙: 책상 위 물건(`zone: 'top'`)에 앱(`app:`)이나 `light`를 더하거나 빼면 link-fuzz를 돌린다. 새 자리가 `shrinkDesks` 주석의 규칙대로인지 확인한 뒤 정해진 방의 `want`를 고친다.
