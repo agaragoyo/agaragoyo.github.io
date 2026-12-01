@@ -42,7 +42,7 @@
 // say:     기믹이 없는 가구를 눌렀을 때 아바타가 하는 혼잣말 한 줄. 반말로, 이름만 되풀이하지 않고 그 물건을 본 사람이 할 말로 쓴다.
 //          말풍선 한 줄에 들어가는 13자 이하(공백과 문장부호 포함)여야 하고 작은따옴표(')는 쓰지 않는다(tools/check.py가 본다).
 //          {시각}은 지금 시각("3시 40분")으로 바뀐다(시계). say가 없는 가구는 "옷장이네."처럼 이름을 말한다.
-//          줄을 꺼내는 곳은 src/furniture-line.js의 furnitureLine(def). 옷장, 디카, 다이어리, 냉장고, 화분, 포스터는 인터랙션이 생기기 전까지 쓰는 임시 줄이다
+//          줄을 꺼내는 곳은 src/furniture-line.js의 furnitureLine(def). 옷장, 디카, 냉장고, 화분, 포스터는 인터랙션이 생기기 전까지 쓰는 임시 줄이다
 // sound:   바탕화면에서 아바타가 이 가구를 쓸 때(누르기와 오른쪽 단추 메뉴의 사용하기) 내는 효과음. src/sound.js의 EFFECTS 이름이다(tools/check.py가 본다).
 //          불빛 가구('night')는 sound 없이 불 끄고 켜는 소리를 낸다
 // placeSound: 방 꾸미기에서 이 가구를 놓을 때 내는 효과음. 바닥 가구(zone 'floor')만 소리를 낸다. 없으면 'furniture'(가구 놓는 소리)이고, 나무로 된 가구는
@@ -68,7 +68,7 @@ export const FURNITURE = [
   { id: 'computer',  scene: 'room', name: '컴퓨터',   zone: 'top', size: [1, 1], height: 44, base: [1, 1.3], color: '#d7d3c8', gimmick: 'app:computer', sound: 'use-electronic' },
   { id: 'console',   scene: 'room', name: '게임기',   zone: 'top', size: [1, 1], height: 12, color: '#9895a4', gimmick: 'app:console', sound: 'use-console' },
   { id: 'camera',    scene: 'room', name: '디카',     zone: 'top', size: [1, 1], height: 12, color: '#b6b6b2', gimmick: 'app:camera' },
-  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', say: '오늘은 뭘 적지.', sound: 'use-book' },
+  { id: 'diary',     scene: 'room', name: '다이어리', zone: 'top', size: [1, 1], height: 4, color: '#af7570', gimmick: 'app:diary' },
   { id: 'desk-lamp', scene: 'room', name: '파란 탁상 조명', zone: 'top', size: [1, 1], height: 58, bleed: 6, color: '#b7dff8', light: true, gimmick: 'night' },
   { id: 'desk-lamp-2', scene: 'room', name: '분홍 탁상 조명', zone: 'top', size: [1, 1], height: 62, color: '#fbcbc4', light: true, gimmick: 'night' },
   { id: 'mug',       scene: 'room', name: '머그컵',   zone: 'top', size: [1, 1], height: 6, color: '#f2f0ea', say: '따뜻한 차가 당기네.' },
