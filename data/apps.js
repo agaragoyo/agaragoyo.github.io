@@ -74,6 +74,8 @@ export const APPS = [
   { id: 'corkboard', title: '코르크 보드', icon: 'builtin:corkboard', builtin: 'corkboard', folder: 'furniture' },
   // 시험지는 주인이 문제를 내고 손님이 풀어 점수를 받는다. 문제는 가구에 담는 것(likes['test-paper'])이다
   { id: 'test-paper', title: '시험지', icon: 'builtin:exam', builtin: 'test-paper', folder: 'furniture' },
+  // 옷장은 아바타의 옷 여덟 벌 가운데 하나를 골라 갈아입는다(F14). 고른 옷은 방과 따로 저장한다(src/look.js)
+  { id: 'wardrobe', title: '옷장', icon: 'builtin:wardrobe', builtin: 'wardrobe', folder: 'furniture' },
 
   // 게임 폴더. 묶음(group)은 'mini'(아가라고요용으로 만든 작은 게임), 'installed'(따로 만든 큰 게임), 'flash'(새 탭으로 여는 추억의 게임).
   // 레포 밖 게임은 게임 안에 배경음악이 있어서 music: 'own' 이다.

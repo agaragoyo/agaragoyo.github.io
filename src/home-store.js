@@ -1,6 +1,6 @@
 // 이 브라우저에 저장된 사용자의 것을 풀고 지운다(F36). 서버에서 받은 방(decodeHome으로 푼 집)을 이 브라우저의 집으로 삼는 길은 둘이다.
 // 다른 브라우저에서 고친 내 방으로 바꿀 때(src/home-sync.js)와 로그인할 때(src/sign-in.js)다. 둘 다 여기의 함수를 쓴다.
-// 집 상태에는 사진, 기록, 펫을 두지 않는다. 사진은 STORAGE_PICTURE, 기록은 '<앱 id>.best', 펫은 설정에 따로 저장한다.
+// 집 상태에는 사진, 기록, 펫, 아바타의 옷을 두지 않는다. 사진은 STORAGE_PICTURE, 기록은 '<앱 id>.best', 펫은 설정, 옷은 STORAGE_LOOK(src/look.js)에 따로 저장한다.
 // 지우는 일(wipeUser)은 이 컴퓨터 초기화, 이 컴퓨터에서 지우기, 사용자 바꿔 끼우기(src/user-drawers.js)가 같이 쓴다.
 // 지우는 키와 서랍에 넣는 키는 같은 목록(userKeys)이라, 사용자의 것인 키가 새로 생겨도 둘이 어긋나지 않는다.
 import { STORAGE_ROOM, STORAGE_SETTINGS, STORAGE_SEAT, STORAGE_PICTURE, STORAGE_USERS } from './config.js';
@@ -12,7 +12,7 @@ import { saveJSON } from './util.js';
 
 // 받은 방을 내 집으로 저장하고 그 집을 돌려준다. 방에 사진이 있으면 사진도 바꾼다.
 // 집을 맨 나중에 쓴다. 로그인하다 꺼져도 집이 없으면 사용자가 생기지 않은 것이라, 반쯤 받은 사용자가 로그인 화면에 서지 않는다(src/user-drawers.js)
-export function unpackHome({ picture, records: _records, pet: _pet, ...home }) {
+export function unpackHome({ picture, records: _records, pet: _pet, look: _look, ...home }) {
   if (picture) saveOwnPicture(picture);
   saveJSON(STORAGE_ROOM, home);
   return home;

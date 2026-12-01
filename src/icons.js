@@ -1291,6 +1291,28 @@ const PIXEL = {
       '................',
     ],
   },
+  // 가구 화면 앱: 옷장(F14). 옷장 화면 그림(assets/closeup/closet-frame.png)처럼 분홍 장에 흰 칸 여덟 개와 금색 반짝이
+  wardrobe: {
+    colors: { k: '#47201a', S: '#e79a85', y: '#e8b923', w: '#f9f2ed', p: '#ebcfc2' },
+    16: [
+      '................',
+      'kkkkkkkkkkkkkkk.',
+      'kSSSSSSySSSSSSk.',
+      'kkkkkkkkkkkkkkk.',
+      '.kwwpwwpwwpwwk..',
+      '.kwwpwwpwwpwwk..',
+      '.kwwpwwpwwpwwk..',
+      '.kpppppppppppk..',
+      '.kwwpwwpwwpwwk..',
+      '.kwwpwwpwwpwwk..',
+      '.kwwpwwpwwpwwk..',
+      '.kpppppppppppk..',
+      'kkkkkkkkkkkkkkk.',
+      'kSSSSSSSSSSSSSk.',
+      'kkkkkkkkkkkkkkk.',
+      '.kk.........kk..',
+    ],
+  },
   // 가구 화면 앱: 코르크 보드
   corkboard: {
     colors: {

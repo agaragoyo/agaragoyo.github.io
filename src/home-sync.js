@@ -15,6 +15,7 @@ import {
 } from './cloud.js';
 import { mergeRooms, decide } from './room-merge.js';
 import { unpackHome, keepBest, usePet } from './home-store.js';
+import { setMyLook } from './look.js';
 import { moved } from './seat.js';
 import { preloadFurniture } from './room.js';
 import { openTwoRooms } from './apps/two-rooms-app.js';
@@ -98,11 +99,12 @@ export function createHomeSync({ os, roomCode, runOf, isCurrent, busy, redraw, n
 
   // 결론을 이 컴퓨터에 쓴다. 서버의 방을 쓰기로 했으면 저장된 방과 사진을 바꾸고, 펫은 설정에, 기록은 큰 쪽을 게임마다 남긴다(src/home-store.js).
   // 여기까지 하면 이 컴퓨터의 바탕이 서버의 방이 된다
-  function settle(theirs, { room, pet, records }, merge) {
+  function settle(theirs, { room, pet, look, records }, merge) {
     const adopt = room === 'theirs';
     if (adopt) os.home = unpackHome(merge.theirs);
     acceptServer(theirs, adopt); // 예전 방의 올리던 글자를 버린 다음에 펫을 바꾼다
     if (pet) usePet(pet);
+    if (look !== undefined) setMyLook(look); // 아바타의 옷(F14). 다른 브라우저에서 갈아입었으면 따라 바꾼다
     keepBest(records);
   }
 

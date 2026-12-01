@@ -91,4 +91,6 @@ export const STORAGE_NEWS = 'agarago.news';
 export const STORAGE_USERS = 'agarago.users';
 // 앉은 사용자의 서랍 번호. 사용자의 것이라 서랍에 같이 들어가, 서랍과 앉은 자리를 오가도 같은 번호를 쓴다
 export const STORAGE_DRAWER = 'agarago.drawer';
+// 내 아바타가 입은 옷의 id(src/look.js, F14). 사용자의 것이라 서랍에 같이 들어가고 지우는 일이 같이 지운다. 기본 모습이면 키가 없다
+export const STORAGE_LOOK = 'agarago.look';
 export const MAX_USERS = 5;
