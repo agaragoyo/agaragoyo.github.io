@@ -23,6 +23,7 @@
 | 이웃집 더하기와 바꾸기(로그인 화면의 이웃집, 현관문으로 여는 이웃집 목록 창) | `data/neighbors.js`에 닉네임과 링크 번호(`link`) 한 줄. 서버에서 방을 받아 오는 일과 목록 창(`openNeighbors`)은 `src/neighbors.js` |
 | 아이디로 찾아가기(공유하기 창의 아이디 정하기와 지우기, 이웃집 목록 창 아래와 로그인 화면 오른쪽 단의 친구 아이디 칸) | 서버와 아이디 검사는 `src/cloud.js`의 "아이디" 절(`claimHandle`, `findHandle`, `dropHandle`, `HANDLE_RE`), 정하는 화면은 `src/apps/share-app.js`, 아이디로 방을 찾는 칸과 단추와 오류 글은 `src/neighbors.js`의 `handleInput`(두 칸이 같이 쓴다), 이웃집 목록 창의 칸은 `handleForm`, 로그인 화면의 칸은 `src/login.js`의 `handleTile`, 규칙은 `firestore.rules`의 `match /handles/`. 아이디의 글자나 길이를 바꾸면 `HANDLE_RE`와 규칙을 같이 고치고 콘솔에 게시한다(`check_cloud`가 둘이 같은지 본다) |
 | 바탕화면에 공간 바로 가기 두기 | `data/apps.js`에 `scene: '<공간 id>'`. 누르면 창 대신 바탕화면이 그 공간으로 옮겨 간다. 지금 보이는 공간의 바로 가기는 숨긴다(지금은 공간이 하나라 쓰는 앱이 없다) |
+| 앱을 바탕화면에서 빼고 시작 메뉴에만 두기 | `data/apps.js`에 `noDesktop: true`. 지금은 게임 폴더가 쓴다(게임은 방의 게임기로 한다) |
 | 최근에 놀러 간 집(로그인 화면 오른쪽 단 맨 위, 짧은 링크나 아이디로 다녀온 방) | 기억하고 고치는 일은 `src/neighbors.js`의 `recentVisits`, `rememberVisit`, `syncVisit`(저장 키는 `src/config.js`의 `STORAGE_RECENT`, 세 집 `MAX_RECENT`), 들어갈 때 적는 곳은 `src/os.js`의 `enter`, 로그인 화면의 칸은 `src/login.js`의 `recentTile`, 칸 모양은 이웃집과 같은 `gridTile`과 `style.css`의 `.friend-tile` |
 | 현관문(누르면 이웃집 목록 창)과 바탕화면의 공간 옮기기 | `src/os.js`의 `useDoor`, `goScene`, 문 그림은 `data/door.js`(정면에서 본 글자 격자), 그리는 곳은 `src/iso.js`의 `doorSVG` |
 | 이웃집에 손님으로 들어가기와 돌아오기 | `src/os.js`의 `visit`, `goHome`(손님 바탕화면의 나도 만들기와 내 컴퓨터로) |
@@ -184,7 +185,7 @@
 | --- | --- |
 | `src/apps/index.js` | 기본 앱 등록부(`BUILTIN_APPS`). 새 기본 앱은 여기에 한 줄 더한다 |
 | `src/apps/room-app.js` | 방 꾸미기. 공간 탭(바탕화면에 보이는 공간부터), 벽지와 바닥 고르기(벽이 있는 공간에서만), 선반, 창 크기에 맞춰 1280×840 방을 줄이기 |
-| `src/apps/folder-app.js` | 폴더(게임 폴더). 그 폴더에 속한 앱 아이콘을 보여 준다. 게임 폴더는 앱의 `group` 칸으로 묶음을 나눠 묶음 이름 아래에 늘어놓는다 |
+| `src/apps/folder-app.js` | 폴더(시작 메뉴의 게임 폴더). 그 폴더에 속한 앱 아이콘을 보여 준다. 게임 폴더는 앱의 `group` 칸으로 묶음을 나눠 묶음 이름 아래에 늘어놓는다 |
 | `src/apps/two-rooms-app.js` | "두 곳에서 고친 방" 창(F36). 두 방의 그림(`src/room-image.js`)을 줄여 나란히 보이고 고친 시각과 가구 수, "이 방 남기기" 단추를 둔다. 저절로 뜨는 창이라 언제 띄울지는 `src/home-sync.js`가 정한다 |
 | `src/apps/share-app.js` | 공유하기. "링크 만들기"로 방을 서버에 올려 링크(`#s=`)를 만들고 복사하거나 지우며(이웃집에 고정한 방은 지울 수 없고 이유를 보인다), 링크를 만든 뒤에는 방에 아이디를 정하거나 지우고(칸에는 닉네임에서 쓸 수 있는 글자를 미리 넣는다), 인사말(화면 보호기와 친구가 들어올 때의 주인 아바타 말풍선이 같이 쓴다, 칸은 `src/user-greeting.js`)을 적고 화면 보호기를 미리 보고, 공간마다 방 그림을 PNG 파일로 내려받는다(그림은 `src/room-image.js`가 만든다). 올린 방을 더는 고칠 수 없게 되었을 때 뜨는 "공유 링크 끊김" 창(`openLinkLost`)도 여기 있다 |
 | `src/apps/mine-app.js` | 나도 만들기와 내 컴퓨터로. 친구 컴퓨터를 구경하는 손님에게만 보이는 아이콘으로, 이 컴퓨터에 내 집이 없으면 로그인 화면으로, 있으면 곧장 내 바탕화면으로 보낸다 |

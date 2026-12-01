@@ -432,8 +432,9 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   os.canSee = app => (os.mode === 'visit'
     ? !app.editOnly && (app.ownHome === undefined || app.ownHome === os.hasOwnHome)
     : !app.visitOnly) && !(app.noPractice && os.realHome) && app.scene !== os.place && (!app.labs || labsOpen());
+  // 게임 폴더처럼 noDesktop인 앱은 바탕화면에 두지 않고 시작 메뉴에만 둔다(data/apps.js). 게임은 방의 게임기로 한다
   function renderDesktopIcons() {
-    os.renderIcons(el.icons, APPS.filter(a => !a.folder && os.canSee(a)));
+    os.renderIcons(el.icons, APPS.filter(a => !a.folder && !a.noDesktop && os.canSee(a)));
   }
   // 실험실을 열거나 닫으면 아이콘을 다시 그리고, 닫을 때는 실험실 창도 닫는다
   settings.subscribe(patch => {
@@ -713,9 +714,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
 
   function openStartMenu() {
     const menu = el.startMenu;
+    // 앱 줄에는 바탕화면 아이콘처럼 앱 id를 단다. 점검 도구가 바탕화면에 아이콘이 없는 앱(게임 폴더)을 이 줄로 연다
     const item = (app, label, onClick) => h('button', {
       type: 'button',
       className: 'start-item',
+      ...(app.id && { dataset: { app: app.id } }),
       onclick: () => { menu.hidden = true; onClick(); },
     }, iconEl(app, 24), h('span', {}, label));
     // 맨 위의 사용자 그림과 이름. 내 컴퓨터에서는 내 사진과 내 이름이고, 사진을 누르면 사진 바꾸기 창(src/user-pictures.js)이,

@@ -22,7 +22,7 @@ import { h } from './util.js';
 
 export const CLOCK = '04:44'; // 공포 모드의 작업 표시줄 시계
 // 기울일 벽 가구. 앞에 있는 것부터 찾아 기울인다. 창문은 벽에 박혀 있어서 기울이지 않는다
-const TILT = ['frame', 'poster', 'wall-clock', 'corkboard'];
+const TILT = ['frame', 'poster', 'wall-clock', 'apple-clock', 'corkboard'];
 const BEAT = 250; // 단계 시계가 방이 보이는지 보고 시간을 세는 간격(ms)
 
 // 공포 모드에서 가구를 눌렀을 때 아바타가 하는 혼잣말. 말투는 아바타 말풍선(반말 혼잣말, 한 줄에 13자 이하)이고
@@ -65,6 +65,7 @@ export const LINES = {
   frame: '사진 속 눈이 날 보네.',
   poster: '포스터가 달라졌어?',
   'wall-clock': '계속 4시 44분이야.',
+  'apple-clock': '여기도 4시 44분이야.',
   corkboard: '쪽지가 하나 늘었어.',
 };
 export const START = '누가 불 껐어?';  // 불이 꺼지고 한 박자 뒤

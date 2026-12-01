@@ -27,6 +27,7 @@ const LIMIT = 4.5; // WCAG AA가 보통 크기 글자에 요구하는 대비
 // 시대는 2005로 정했다(2026-11-10). 그 전에는 1998, 2005, 2010을 차례로 쟀다. 지금은 결과 줄의 이름표로만 쓴다(화면에는 시대를 가리는 속성이 없다).
 const ERAS = ['2005'];
 // 바탕화면에서 두 번 눌러 여는 아이콘이다(data/apps.js의 id). 이 순서대로 열어 마지막 창이 앞에 온다.
+// games(게임 폴더)는 바탕화면에 아이콘이 없어 시작 메뉴의 줄로 연다(data/apps.js의 noDesktop, openIcon).
 // shu-ramen은 게임 폴더 창 안의 새 탭 앱이라 누르면 새 탭 확인 창이 열린다.
 // labs(실험실)는 암호를 말해야 아이콘이 생기므로, 열기 전에 설정으로 실험실을 연다(openLabs).
 // pet(펫 창)은 새 사용자라 기본 펫(회색 고양이)이 있어 큰 그림, 쓰다듬기 단추와 성격 한 줄, 색 묶음이 다 보인다. 2026-11-18까지는 시작 메뉴의 펫 바꾸기 창을 따로 열었다.
@@ -86,10 +87,16 @@ function newUser(name) {
 
 function openIcon(id) {
   const icon = document.querySelector(`.desk-icon[data-app="${id}"]`);
-  if (!icon) return false;
-  icon.click(); // 두 번 누르기는 클릭 간격으로 판정한다(os.js의 renderIcons)
-  icon.click();
-  return true;
+  if (icon) {
+    icon.click(); // 두 번 누르기는 클릭 간격으로 판정한다(os.js의 renderIcons)
+    icon.click();
+    return true;
+  }
+  // 바탕화면에 두지 않는 앱(게임 폴더)은 시작 메뉴를 열어 그 앱의 줄을 누른다
+  document.querySelector('.start-btn')?.click();
+  const item = document.querySelector(`#start-menu .start-item[data-app="${id}"]`);
+  item?.click();
+  return !!item;
 }
 
 // 실험실을 연다(말풍선에 암호를 말한 것과 같다, src/labs.js). 바탕화면에 실험실 아이콘이 생긴다
@@ -405,7 +412,7 @@ async function main() {
   await page.run(openLabs);
   await sleep(100);
   for (const id of OPEN) {
-    if (!(await page.run(openIcon, id))) throw new Stop(`바탕화면에서 ${id} 아이콘을 찾지 못했다. data/apps.js의 id가 바뀌었으면 tools/night-contrast.mjs의 OPEN도 고친다.`);
+    if (!(await page.run(openIcon, id))) throw new Stop(`바탕화면과 시작 메뉴에서 ${id} 아이콘을 찾지 못했다. data/apps.js의 id가 바뀌었으면 tools/night-contrast.mjs의 OPEN도 고친다.`);
     await sleep(300);
   }
   await until(page, s => s.windows >= OPEN.length, `창 ${OPEN.length}개가 열리지 않았다`, 5000);

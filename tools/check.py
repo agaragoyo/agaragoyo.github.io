@@ -120,6 +120,8 @@ def check_apps():
             err(where, f"folder: 'games' 인 앱은 group 을 {groups} 가운데 하나로 적는다")
         if a.get('group') and a.get('folder') != 'games':
             err(where, "group 은 folder: 'games' 인 앱에만 쓴다")
+        if a.get('noDesktop') and a.get('folder') not in (None, 'null'):
+            err(where, 'noDesktop 은 바탕화면과 시작 메뉴에 나오는 앱(folder 없음)에만 쓴다. 폴더 안의 앱은 원래 바탕화면에 없다')
     # apps/ 아래 폴더는 목록에 올라가 있어야 한다(_로 시작하는 폴더는 틀이라 뺀다)
     listed = {a.get('src', '').split('/')[1] for a in apps if a.get('src', '').startswith('apps/')}
     for d in sorted(p for p in (ROOT / 'apps').iterdir() if p.is_dir()):
@@ -173,7 +175,8 @@ def check_pixel_icons():
     boards = {}
     for a in entries(read('data/apps.js')):
         icon = a.get('icon', '')
-        if icon.startswith('builtin:') and icon[8:] in names and a.get('folder') != 'furniture':
+        # 바탕화면에 두지 않는 앱(noDesktop, 게임 폴더)은 시작 메뉴의 24칸 그림만 쓰므로 바탕화면 판에 넣지 않는다
+        if icon.startswith('builtin:') and icon[8:] in names and a.get('folder') != 'furniture' and not a.get('noDesktop'):
             boards.setdefault(a.get('folder', 'null'), []).append((a['id'], '48' in names[icon[8:]]))
     for board, items in boards.items():
         has = [i for i, h in items if h]
@@ -248,6 +251,12 @@ def check_furniture(app_ids):
                 err(where, 'base 는 책상 위 물건(zone: top)의 밑면이 차지하는 칸 [가로, 세로]이고 0보다 크고 1.5 이하인 수다')
         if 'bleed' in f and (f.get('zone') == 'wall' or not f['bleed'].isdigit() or not 1 <= int(f['bleed']) <= 12):
             err(where, 'bleed(상자를 좌우로 넓히는 폭)는 바닥 가구와 책상 위 물건에만 두는 1~12의 정수다(무대 px). 더 넓으면 칸 수를 늘린다')
+        # 비스듬히 그린 벽 그림(src/iso.js의 boxSize, placementOf). 바닥 가구에 두면 사이트가 읽지 않아 조용히 무시된다
+        # 벽에 걸린 모습으로 그린 그림(src/iso.js의 placementOf). 바닥 가구에 두면 사이트가 읽지 않아 조용히 무시된다
+        if 'drawnOn' in f and (f.get('zone') != 'wall' or f['drawnOn'] not in ('R', 'L')):
+            err(where, "drawnOn(그림이 걸린 모습으로 그려진 벽)은 벽 가구(zone: 'wall')에만 두는 'R'이나 'L'이다")
+        if 'rise' in f and ('drawnOn' not in f or not f['rise'].isdigit() or int(f['rise']) % 2 or not 2 <= int(f['rise']) <= 36):
+            err(where, 'rise(그림이 칸 위 변보다 위로 나오는 높이)는 drawnOn 벽 가구에만 두는 2~36의 짝수다(무대 px, 그림 한 점이 2px)')
         g = f.get('gimmick')
         if g:
             if g.startswith('app:') and g[4:] not in app_ids:
@@ -275,6 +284,13 @@ def check_furniture(app_ids):
                 err(where, f"data/furniture.js '{m.group(1)}' 에 {key}: true 가 없어 쓰이지 않는다")
             elif not base.is_file() or png_size(p) != png_size(base):
                 err(where, f'{base.name} 와 크기가 같아야 원래 그림 위에 겹쳐진다')
+        elif m.group(2) and by_id[m.group(1)].get('zone') == 'wall':
+            # 벽 가구의 돌린 그림은 벽에 걸린 모습으로 그린 가구(drawnOn)를 맞은편 벽에 걸 때 쓴다(src/rules.js의 turned). 상자가 같아서 크기도 같다
+            base = ROOT / 'assets/furniture' / f"{m.group(1)}.png"
+            if 'drawnOn' not in by_id[m.group(1)]:
+                err(where, f"data/furniture.js '{m.group(1)}' 에 drawnOn 이 없어 쓰이지 않는다(벽 가구의 돌린 그림은 맞은편 벽에 걸 때 쓴다)")
+            elif not base.is_file() or png_size(p) != png_size(base):
+                err(where, f'{base.name} 와 크기가 같아야 맞은편 벽에서 같은 상자에 들어간다')
     for f in items:
         for key in ('night', 'open'):
             if f.get(key) == 'true' and not (ROOT / 'assets/furniture' / f"{f['id']}-{key}.png").is_file():
@@ -370,6 +386,7 @@ def check_horror_lines():
 # ---------- 가구 그림이 칸에 맞는지 ----------
 # 가구 그림은 data/furniture.js 의 칸(size)과 높이(height)로 만든 상자에 맞춰 줄어 아래 가운데에 붙는다(src/iso.js 의 boxSize,
 # style.css 의 .furn img). 사이트와 같은 식으로 그림을 상자에 얹어 재고, 바닥 밖으로 나오거나 가장 아래 점이 앞 꼭짓점에서 벗어나거나 벽 가구가 기울어 있으면 경고한다.
+# 벽에 걸린 모습으로 그린 그림(drawnOn, 코르크 보드와 벽시계)은 기울기 대신 그림판의 비율과 칸 밖으로 나온 곳을 본다.
 # 칸을 다 채우지 않는 것은 괜찮다. 받은 그림이 기준이라 칸이 남아도 늘리지 않는다(2026-11-23).
 # 이미 올라간 그림도 있고 고치는 데 시간이 걸리므로 오류가 아니라 경고다. 그림이 없는 가구와 돌린 그림(-r.png)은 보지 않는다.
 FIT_ALPHA = 64              # 알파가 이 값 이상인 점을 칠해진 점으로 본다
@@ -524,17 +541,44 @@ def fit_wall(low):
     return [f'아래 변이 {fit_num(deg, FIT_WALL_DEG)}도 기울어 있다'] if deg > FIT_WALL_DEG else []
 
 
+def fit_drawn(f, w, h, iw, ih, rows, low, tw, th, wh):
+    """벽에 걸린 모습으로 그린 벽 가구(drawnOn). 아래 변의 기울기 대신, 그림판이 상자(칸의 기운 네모 위로 rise까지)와 같은 비율인지와
+    그림이 칸의 아래 변보다 아래로, 칸의 위 변에서 rise보다 위로 나오는지 그린 벽에 건 모습으로 잰다(맞은편 벽에서는 그대로 뒤집힌다)."""
+    rise = int(f['rise']) if f.get('rise', '').isdigit() else 0
+    bw, bh = w * tw / 2, h * wh + w * th / 2 + rise  # src/iso.js 의 boxSize
+    if abs(ih * bw / iw - bh) > 0.5:  # 상자 폭에 맞춘 그림판의 높이가 상자와 반 px 넘게 다르면 칸에서 어긋난다
+        return [f'그림판({iw}×{ih})의 비율이 비스듬한 상자({bw:.0f}×{bh:.0f} 무대 px)와 다르다']
+    if f.get('drawnOn') == 'L':  # 왼쪽 벽에 건 모습은 뒤집어 오른쪽 벽의 칸으로 잰다
+        rows, low = [r[::-1] for r in rows], low[::-1]
+    s = bw / iw
+    painted = bytes(int(a >= FIT_ALPHA) for a in range(256))
+    tops = [bytes(col).find(1) for col in zip(*(row.translate(painted) for row in rows))]
+    up = down = 0
+    for x, y in enumerate(low):
+        if y < 0:
+            continue
+        line = (x + 0.5) * s * th / tw  # 상자 왼쪽 위 모서리에서 오른쪽 아래로 내려가는 칸 위 변(rise만큼 올린 것)
+        up = max(up, line - tops[x] * s)
+        down = max(down, (y + 1) * s - (line + h * wh + rise))
+    out = []
+    if up > FIT_STICK_OUT:
+        out.append(f'칸 위 변에서 rise({rise}px)보다 {fit_num(up, FIT_STICK_OUT)}px 더 위로 나온다')
+    if down > FIT_STICK_OUT:
+        out.append(f'칸 아래 변보다 {fit_num(down, FIT_STICK_OUT)}px 아래로 나온다')
+    return out
+
+
 def check_furniture_fit():
-    consts = dict(re.findall(r'export const (TW|TH)\s*=\s*(\d+)', read('src/config.js')))
+    consts = dict(re.findall(r'export const (TW|TH|WH)\s*=\s*(\d+)', read('src/config.js')))
     iso = read('src/iso.js')
-    box = '((w + d) * TW) / 2' in iso and '((w + d) * TH) / 2 + def.height' in iso
+    box = all(s in iso for s in ('((w + d) * TW) / 2', '((w + d) * TH) / 2 + def.height', 'h * WH + (def.drawnOn ? (w * TH) / 2 + (def.rise || 0) : 0)'))
     rule = re.search(r'\.furn img\s*\{([^}]*)\}', read('style.css'))
     contain = rule and re.search(r'object-fit:\s*contain', rule.group(1)) and re.search(r'object-position:\s*bottom', rule.group(1))
-    if len(consts) != 2 or not box or not contain:
-        err('src/iso.js', '가구 상자의 크기를 구하는 식(boxSize)이나 TW, TH, 그림을 상자에 얹는 규칙(style.css 의 .furn img)을 찾지 못했다. '
+    if len(consts) != 3 or not box or not contain:
+        err('src/iso.js', '가구 상자의 크기를 구하는 식(boxSize)이나 TW, TH, WH, 그림을 상자에 얹는 규칙(style.css 의 .furn img)을 찾지 못했다. '
             '바꿨다면 tools/check.py 의 check_furniture_fit도 같이 고친다')
         return
-    tw, th = int(consts['TW']), int(consts['TH'])
+    tw, th, wh = int(consts['TW']), int(consts['TH']), int(consts['WH'])
     for f in entries(read('data/furniture.js')):
         path = ROOT / 'assets/furniture' / f"{f['id']}.png"
         size = [int(n) for n in re.findall(r'\d+', f.get('size', ''))]
@@ -553,14 +597,30 @@ def check_furniture_fit():
         if max(low) < 0:
             warn(where, '칠해진 곳이 없다. 그림이 통째로 투명하다')
             continue
-        if zone == 'wall':
+        if zone == 'wall' and 'drawnOn' in f:
+            problems = fit_drawn(f, size[0], size[1], iw, ih, rows, low, tw, th, wh)
+            fix = '그림판을 상자의 두 배 크기로 맞추고 칸의 아래 변에 그림 아래를 맞춘다(data/furniture.js 의 drawnOn 설명)'
+        elif zone == 'wall':
             problems = fit_wall(low)
-            fix = '사이트가 벽에 맞춰 기울이므로 정면에서 본 그림으로 다시 그린다'
+            fix = '사이트가 벽에 맞춰 기울이므로 정면에서 본 그림으로 다시 그린다. 벽에 걸린 모습으로 그린 그림이면 drawnOn 을 적는다'
         else:
             problems = fit_floor(f, size[0], size[1], iw, ih, low, tw, th)
             fix = f'칸({size[0]}×{size[1]})에 맞게 다시 그린다'
         if problems:
             warn(where, '. '.join(problems) + '. ' + fix)
+        # 맞은편 벽에 거는 돌린 그림(<id>-r.png, 벽시계)은 그 벽에 건 모습으로 잰다
+        turned_path = path.with_name(f"{f['id']}-r.png")
+        if zone == 'wall' and f.get('drawnOn') in ('R', 'L') and turned_path.is_file():
+            where = turned_path.relative_to(ROOT).as_posix()
+            try:
+                iw, ih, rows = png_alpha(turned_path.read_bytes())
+            except ValueError as e:
+                warn(where, f'칸에 맞는지 재지 못했다. {e}. 8비트 RGBA PNG로 내보내 다시 올린다')
+                continue
+            other = {**f, 'drawnOn': 'L' if f['drawnOn'] == 'R' else 'R'}
+            problems = fit_drawn(other, size[0], size[1], iw, ih, rows, painted_bottoms(rows), tw, th, wh)
+            if problems:
+                warn(where, '. '.join(problems) + '. 맞은편 벽에 건 모습으로 그린다')
 
 
 # 튜토리얼 (src/tutorial.js). 쓰는 단계의 기믹이 없으면 그 단계에서 막히고, 화면에서 찾는 이름이 바뀌면 화살표가 조용히 사라진다.

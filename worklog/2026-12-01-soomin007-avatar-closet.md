@@ -19,13 +19,13 @@
 - `src/room-image.js`, `src/apps/share-app.js`, `src/apps/two-rooms-app.js`: 방 그림의 아바타도 그 방의 옷을 입는다
 - `style.css`: `.room-avatar` 크기와 옷장 화면
 - `tools/check.py`(그림 크기, 틀 목록, 옷 차례), `tools/headless.mjs`(점검용 집에 옷장), `tools/smoke.mjs`(옷장 확인, 새 발끝과 머리 높이, 주인과 손님의 옷), `tools/link-fuzz.mjs`(옷 무작위 값과 옷 맞추기), `tools/night-contrast.mjs`, `tools/css-diff.mjs`
-- `README.md`, `docs/guide.md`, `docs/file-map.md`, `docs/requirements.md`(F8, F14, 가구 표, 정한 것), `docs/tasks.md`, `known-issues.md`(142, 143)
+- `README.md`, `docs/guide.md`, `docs/file-map.md`, `docs/requirements.md`(F8, F14, 가구 표, 정한 것), `docs/tasks.md`, `known-issues.md`(143, 144)
 
 ## 정한 것과 이유
 - 세 가지는 실제 방 사진 위에서 움직이는 비교 화면을 보고 Admin이 골랐다. 걷기는 발 들기(통통 걷기, 발 들기와 통통 가운데),
   주인과 손님은 주인 이름표만(내 발밑 노란 칸, 내 머리 위 '나' 가운데), 옷 정보가 없는 방은 모두 기본 모습(지금 아바타와 닮은 태권도 남자 가운데)이다.
 - 받은 옷 그림은 681×878px에 31×40점(한 점 21.95px)이고 오른쪽 그림은 왼쪽 그림을 뒤집은 것과 똑같아서 왼쪽만 넣고 화면에서 뒤집는다.
-  격자 맞추기 점수는 깨끗한 7벌이 16~20이고, 기본 모습과 태권도 남자는 모자와 몸만 AI 격자라 3~9였다(known-issues 143).
+  격자 맞추기 점수는 깨끗한 7벌이 16~20이고, 기본 모습과 태권도 남자는 모자와 몸만 AI 격자라 3~9였다(known-issues 144).
   모자는 칸 가운데 색으로도 모양이 살아서 그대로 두고, 기본 모습의 몸은 태권도 남자의 몸 모양(어깨, 팔, 다리 자리)을 본으로 민소매와 팬티를 글자 지도로 다시 그렸다.
 - 눈은 원본이 1.4×3.4점이라 모든 옷에서 왼눈 7열, 오른눈 14열의 1×4점으로 맞췄다. 칸 가운데 색으로 뽑으면 오른눈 옆에 한 점이 튀어나왔다.
 - 걷는 그림은 발 블록(발목부터 발 아래 겉선까지)을 한 점 올리고 그 아래 줄에 그림자를 깔아 만들었다. 그림자 점(반투명)은 따라 올리지 않는다.

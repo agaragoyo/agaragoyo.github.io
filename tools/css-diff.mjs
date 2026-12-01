@@ -259,6 +259,11 @@ async function main() {
       const b = document.querySelector(`#icons .desk-icon[data-app="${i}"]`);
       b?.click();
       b?.click();
+      // 바탕화면에 두지 않는 앱(게임 폴더, data/apps.js의 noDesktop)은 시작 메뉴를 열어 그 앱의 줄을 누른다
+      if (!b) {
+        document.querySelector('.start-btn')?.click();
+        document.querySelector(`#start-menu .start-item[data-app="${i}"]`)?.click();
+      }
       return wins() > before;
     }, id);
     if (!opened) lost(`창 ${id}`);
