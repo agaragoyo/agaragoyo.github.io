@@ -70,6 +70,7 @@ export const APPS = [
   { id: 'bookshelf', title: '책장', icon: 'builtin:bookshelf', builtin: 'bookshelf', folder: 'furniture' },
   { id: 'radio', title: '라디오', icon: 'builtin:radio', builtin: 'radio', folder: 'furniture' },
   { id: 'tv', title: 'TV', icon: 'builtin:tv', builtin: 'tv', folder: 'furniture' },
+  { id: 'camera', title: '디카', icon: 'assets/furniture/camera.png', builtin: 'camera', folder: 'furniture' },
   // 코르크 보드는 주인이 아니라 손님이 쪽지를 붙인다(방명록, 시험). 쪽지는 서버(src/cloud.js)에 있다
   { id: 'corkboard', title: '코르크 보드', icon: 'builtin:corkboard', builtin: 'corkboard', folder: 'furniture' },
   // 시험지는 주인이 문제를 내고 손님이 풀어 점수를 받는다. 문제는 가구에 담는 것(likes['test-paper'])이다

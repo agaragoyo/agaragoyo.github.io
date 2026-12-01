@@ -100,7 +100,7 @@ export function createTutorial(os) {
       id: 'night',
       lesson: 1,
       use: true,
-      text: () => `${lightName} 누르면 아바타가\n걸어가서 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
+      text: () => `${lightName} 누르면\n바로 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
       done: () => false, // 쓰면 used()가 passed에 적는다
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
@@ -137,7 +137,7 @@ export function createTutorial(os) {
   const END = {
     id: 'end',
     title: '튜토리얼 끝',
-    text: () => `튜토리얼을 마쳤습니다.\n바닥을 누르거나 방향키를 누르면\n아바타가 걷습니다.${os.realHome ? '' : again()}`,
+    text: () => `튜토리얼을 마쳤습니다.\n바닥은 이동, 가구는 사용입니다.\nW ↗  A ↖  S ↙  D ↘ (한 칸씩)${os.realHome ? '' : again()}`,
     target: () => null,
   };
 
@@ -165,12 +165,16 @@ export function createTutorial(os) {
     h('div', { className: 'coach-head' }, title, blocks, action), text, hint);
   const ring = h('div', { className: 'coach-ring', hidden: true });
   const arrow = h('div', { className: 'coach-arrow', hidden: true });
+  const shade = h('div', { className: 'coach-shade', hidden: true, 'aria-hidden': 'true' });
+  // 구멍은 겹쳐도 밝게 남는다. 선반을 안내할 때는 놓을 방도 함께 밝힌다.
+  shade.innerHTML = '<svg width="1280" height="840"><defs><mask id="coach-light" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="840"><rect width="1280" height="840" fill="white"/><g fill="black"></g></mask></defs><rect width="1280" height="840" fill="#0009" mask="url(#coach-light)"/></svg>';
   arrow.innerHTML = '<svg viewBox="0 0 40 48" width="40" height="48"><path d="M12 2h16v21h10L20 46 2 23h10z" fill="#ffd23c" stroke="#2b2b33" stroke-width="3" stroke-linejoin="round"/></svg>';
-  os.stage.append(card, ring, arrow);
+  os.stage.append(shade, card, ring, arrow);
 
   let raf = 0;
   let shown = null;  // 카드에 보이는 단계
   let aimed = null;  // 화살표가 가리키는 자리. 그대로면 다시 그리지 않는다
+  let deferredEnd = false; // 끝 카드를 닫지 않고 현관문을 다시 열었을 때도 목록 위에는 띄우지 않는다.
 
   function render(view, index) {
     shown = view;
@@ -212,10 +216,14 @@ export function createTutorial(os) {
   function aim(view) {
     const el = view.target();
     const box = boxOf(el);
-    const key = box && [box.x, box.y, box.w, box.h].join();
+    const room = view.card ? boxOf(roomWin()?.el.querySelector('.room')) : null;
+    const key = JSON.stringify([box, room]);
     if (key === aimed) return;
     aimed = key;
     ring.hidden = arrow.hidden = !box;
+    shade.hidden = !box;
+    shade.querySelector('g').innerHTML = [box, room].filter(Boolean).map(b =>
+      `<rect x="${b.x - 6}" y="${b.y - 6}" width="${b.w + 12}" height="${b.h + 12}" rx="6"/>`).join('');
     if (!box) return;
     Object.assign(ring.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
     const dir = el.matches('.card') ? 'rise' : view.side ? 'left' : box.y < ARROW_H + 8 ? 'up' : 'down';
@@ -227,6 +235,20 @@ export function createTutorial(os) {
 
   function tick() {
     raf = requestAnimationFrame(tick);
+    // 목록을 읽거나 친구 집으로 가는 동안에는 안내와 완료 카드를 겹쳐 띄우지 않는다.
+    if (os.mode !== 'edit' || os.wm.get('neighbor')) {
+      card.hidden = ring.hidden = arrow.hidden = shade.hidden = true;
+      os.stage.classList.remove('coach-use', 'coaching');
+      shown = null;
+      if (os.mode === 'edit' && os.wm.get('neighbor') && !state.passed.neighbor) pass('neighbor');
+      return;
+    }
+    if (deferredEnd) {
+      deferredEnd = false;
+      stop();
+      render(END, STEPS.length);
+      return;
+    }
     const step = current();
     if (!step) {
       finish();
@@ -241,13 +263,14 @@ export function createTutorial(os) {
 
   function stop() {
     cancelAnimationFrame(raf);
-    ring.hidden = arrow.hidden = true;
+    ring.hidden = arrow.hidden = shade.hidden = true;
     os.stage.classList.remove('coach-use', 'coaching');
     shown = null;
   }
 
   function hide() {
     stop();
+    deferredEnd = false;
     card.hidden = true;
   }
 
@@ -335,6 +358,21 @@ export function createTutorial(os) {
     },
     // 시작 메뉴의 다시 보기.
     restart: askPractice,
+    // 목록을 여는 바로 그 순간에 적어, 다음 화면을 그리기 전에 방문해도 끝낸 단계가 남는다.
+    neighborsOpened() {
+      if (os.mode !== 'edit') return;
+      const ended = shown === END;
+      if (!state.active && !ended) return;
+      if (state.active) pass('neighbor');
+      if (ended) {
+        deferredEnd = true;
+        cancelAnimationFrame(raf);
+        raf = requestAnimationFrame(tick);
+      }
+      card.hidden = ring.hidden = arrow.hidden = shade.hidden = true;
+      os.stage.classList.remove('coach-use', 'coaching');
+      shown = null;
+    },
     // 바탕화면에서 가구를 쓴 뒤 부른다.
     used(id) {
       if (state.active && os.mode === 'edit' && id === light) pass('night');
