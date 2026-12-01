@@ -1195,7 +1195,7 @@ function friendGrid() {
   const stage = document.getElementById('stage');
   const k = stage.getBoundingClientRect().width / stage.offsetWidth;
   const col = document.querySelector('.users-friends');
-  const box = e => { const r = e.getBoundingClientRect(); return [r.left / k, r.top / k, r.width / k]; };
+  const box = e => { const r = e.getBoundingClientRect(); return [r.left / k, r.top / k, r.width / k, r.height / k]; };
   const inside = a => { const p = a.querySelector('svg').getBoundingClientRect(), b = a.getBoundingClientRect(); return p.left >= b.left && p.right <= b.right && p.top >= b.top && p.bottom <= b.bottom; };
   return {
     grid: col.classList.contains('friend-grid'),
@@ -1203,6 +1203,11 @@ function friendGrid() {
     tiles: [...col.querySelectorAll('.friend-tile')].map(box),
     small: col.querySelectorAll('.friend-tile small').length,
     whole: [...col.querySelectorAll('.friend-tile .avatar.has-pic')].every(inside),
+    sideBySide: [...col.querySelectorAll('.friend-tile')].every(tile => {
+      const icon = tile.querySelector('.avatar').getBoundingClientRect();
+      const name = tile.querySelector('.user-name').getBoundingClientRect();
+      return name.left >= icon.right && Math.abs(name.top + name.height / 2 - icon.top - icon.height / 2) < 1 && icon.width / k < 44;
+    }),
   };
 }
 
@@ -6223,14 +6228,18 @@ async function walk(page, base) {
     && document.querySelectorAll('.users-friends .user.neighbor').length === n
     && !!document.querySelector('.users-friends')?.lastElementChild?.matches('.user.by-handle')
     && !!document.querySelector('.user.by-handle input[aria-label="친구 아이디"]'), listedLinks.length));
-  // 오른쪽 단의 격자(src/login.js의 gridTile): 무리마다 제목 한 번(세 칸 폭 376px), 폭 120px 칸이 8px 간격으로 한 줄에 셋, 칸에는 사진과 이름만 있다
+  // 오른쪽 단: 작은 사진 오른쪽에 이름이 있고, 줄들이 한 열로 내려간다.
   const grid = await page.run(friendGrid);
-  const [t0, t1, t2, t3] = grid.tiles;
-  check('오른쪽 단은 무리마다 제목을 한 번 두고 폭 120px 칸을 8px 간격 3열로 세우며 칸에는 사진과 이름만 있다', grid.grid
-    && JSON.stringify(grid.heads) === JSON.stringify([['최근에 놀러 간 집', 376], ['이웃집', 376]])
-    && Math.round(t1[0] - t0[0]) === 128 && Math.round(t2[0] - t1[0]) === 128 && Math.abs(t1[1] - t0[1]) < 1 && Math.abs(t2[1] - t0[1]) < 1
-    && Math.abs(t3[0] - t0[0]) < 1 && t3[1] > t0[1] && grid.tiles.every(t => Math.round(t[2]) === 120) && grid.small === 0, JSON.stringify(grid));
-  check('오른쪽 단 격자의 칸 사진은 상자 안에 다 들어간다', grid.whole);
+  check('오른쪽 단은 작은 사진 오른쪽에 이름이 있는 세로 목록이며 줄이 겹치지 않는다', grid.grid
+    && grid.heads.map(h => h[0]).join() === '최근에 놀러 간 집,이웃집'
+    && grid.tiles.every((t, i) => Math.abs(t[0] - grid.tiles[0][0]) < 1 && t[2] <= 300 && (!i || t[1] >= grid.tiles[i - 1][1] + grid.tiles[i - 1][3] - 1))
+    && grid.small === 0 && grid.sideBySide, JSON.stringify(grid));
+  check('오른쪽 목록의 작은 사진은 상자 안에 다 들어간다', grid.whole);
+  check('친구 추가 칸에는 큰 집 아이콘 대신 입력칸 앞에 +가 있다', await page.run(() => {
+    const form = document.querySelector('.user.by-handle');
+    return form.querySelector('.user-name').firstChild.textContent === '친구 추가' && !form.querySelector('.avatar')
+      && form.querySelector('.friend-add-icon').textContent === '+' && form.querySelector('input').previousElementSibling.matches('.friend-add-icon');
+  }));
   // 로그인 화면의 친구 아이디 칸에 v를 치고 놀러 가기를 누른 뒤 찾기가 끝나기를 기다려 풍선의 글을 돌려준다. 풍선이 없으면 빈 글자다
   const loginSays = async v => {
     await page.run(t => {

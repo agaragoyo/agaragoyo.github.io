@@ -1216,6 +1216,8 @@ body.moving-window iframe { pointer-events: none; }
    왼쪽 .users-own은 로고와 안내 아래의 나(내 사용자와 이 컴퓨터 초기화, 또는 새 사용자 만들기)이고 오른쪽 끝을 안내에 맞춘다 */
 .users { display: grid; gap: 14px; padding-left: 60px; justify-items: start; }
 .users.users-own { margin-top: 24px; padding-left: 0; justify-items: end; }
+/* 새 사용자 묶음은 왼쪽 단의 안쪽 여백으로 조금 들여 사진이 바깥으로 튀어나와 보이지 않게 한다. */
+.users-own:has(> .user.new) { transform: translateX(48px); }
 .user {
   display: flex;
   align-items: center;
@@ -1247,23 +1249,22 @@ form.user { cursor: var(--cur-arrow); }
 }
 .user-name { display: grid; gap: 4px; font-size: 24px; }
 .user-name small { font-size: 15px; color: #e6e2ff; }
-/* 최근에 놀러 간 집과 이웃집(src/login.js의 gridTile)은 오른쪽 단에 사진 칸 격자로 선다(넷플릭스 프로필 고르기, 윈도우 XP 사용자 계정 창).
-   칸 폭 120px의 3열이라 최근에 놀러 간 집 세 집(src/neighbors.js의 MAX_RECENT)이 한 줄, 이웃집 여섯 집(MAX_NEIGHBORS)이 두 줄이다.
-   칸마다 사진(자리 tile) 아래에 이름 한 줄만 쓰고, 넘치면 말줄임표로 끝낸다(전체 이름은 title, known-issues 83). 사진이 없는 옛 링크의 글자 그림은 현관문과 같은 나무색이다.
-   사진 상자는 무대 배율마다 고른 칸 사진 크기(--user-pic-tile, 48px의 0.7~1.4배)에 테두리를 더한 크기다(known-issues 97).
-   예전 이웃집 칸은 상자를 48px로 묶어서 그보다 크게 그려진 사진의 가운데만 보였다. 글자 그림과 받는 중인 칸도 같은 크기라 한 줄의 이름 높이가 맞는다.
-   무리마다 위에 제목(.friend-head)을 한 번 두고, 친구 아이디 칸은 격자 아래에 단의 폭으로 선다. 친구 링크로 왔을 때는 격자를 쓰지 않는다 */
-.users-friends.friend-grid { grid-template-columns: repeat(3, 120px); gap: 6px 8px; }
+/* 최근에 놀러 간 집과 이웃집은 작은 사진 오른쪽에 이름이 있는 세로 목록이다.
+   사진 상자는 자리 tile(28px)의 배율별 실제 크기와 테두리를 함께 쓴다(known-issues 97).
+   내 사용자 쪽 사진과 두 단의 비율은 그대로 두며, 링크로 온 친구 집 하나에는 이 목록 모양을 쓰지 않는다. */
+.users-friends.friend-grid { grid-template-columns: 280px; gap: 4px; }
 .friend-head { grid-column: 1 / -1; justify-self: stretch; margin: 6px 0 0; padding: 0 0 4px 6px; border-bottom: 1px solid #ffffff55; font-size: 15px; font-weight: normal; color: #e6e2ff; }
-.user.friend-tile { flex-direction: column; gap: 4px; width: 120px; padding: 8px 4px 6px; }
-.user.friend-tile .avatar { width: calc(var(--user-pic-tile, 48px) + 6px); height: calc(var(--user-pic-tile, 48px) + 6px); font-size: 22px; background: linear-gradient(#b07a4a, #8a5a32); }
-.user.friend-tile .user-name { display: block; max-width: 112px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; text-align: center; }
+.user.friend-tile { flex-direction: row; gap: 10px; width: 280px; padding: 3px 6px; border-radius: 6px; }
+.user.friend-tile .avatar { width: calc(var(--user-pic-tile, 28px) + 4px); height: calc(var(--user-pic-tile, 28px) + 4px); border-width: 2px; font-size: 16px; background: linear-gradient(#b07a4a, #8a5a32); }
+.user.friend-tile .user-name { display: block; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; text-align: left; }
 .friend-grid .user.by-handle { grid-column: 1 / -1; margin-top: 10px; }
-/* 친구 아이디로 놀러 가기(src/login.js의 handleTile). 이웃집 격자 아래에 서고, 그림 자리에는 이웃집 창의 집 아이콘(32px)을 연한 하늘색 바탕에 둔다.
-   칸 줄과 오류 풍선은 새 사용자 만들기의 닉네임 칸(.new-row, .name-tip)과 같다 */
-.user.by-handle { gap: 12px; padding: 6px 14px 6px 10px; }
-.user.by-handle .avatar { width: 48px; height: 48px; background: #dbe9ff; }
-.user.by-handle .user-name { gap: 6px; font-size: 20px; }
+/* 친구 추가: 큰 집 아이콘을 없애고 아이디 입력칸 바로 앞에 +를 둔다. */
+.user.by-handle { width: 280px; padding: 6px; }
+.user.by-handle .user-name { width: 100%; min-width: 0; gap: 6px; font-size: 16px; }
+.user.by-handle .user-name small { font-size: 12px; }
+.user.by-handle .new-row { width: 100%; gap: 6px; align-items: center; }
+.user.by-handle .new-row input { flex: 1; width: 0; min-width: 0; }
+.friend-add-icon { flex: none; width: 16px; text-align: center; font: bold 22px/1 monospace; }
 /* 이웃집 목록 창(src/neighbors.js의 openNeighbors, 방의 현관문으로 연다). 줄마다 주인 사진(사진이 없으면 로그인 화면의 이웃집처럼 나무색 글자 그림), 이름, 놀러 가기 단추.
    줄 높이 60px(ROW_H)로 창 높이를 정하고, 그보다 줄이 많으면 목록만 스크롤한다. 이름은 두 줄까지 쓰고 넘치면 글자 사이에서도 바꾼다(.tight, known-issues 83) */
 .neighbor-app { display: flex; flex-direction: column; }
@@ -1330,7 +1331,7 @@ form.user { cursor: var(--cur-arrow); }
 .user-pic svg { display: block; width: var(--pic-size); height: var(--pic-size); shape-rendering: var(--pic-render); }
 .user-pic[data-slot="48"] { --pic-size: var(--user-pic-48, 48px); --pic-render: var(--user-pic-48-render, crispEdges); }
 .user-pic[data-slot="36"] { --pic-size: var(--user-pic-36, 36px); --pic-render: var(--user-pic-36-render, crispEdges); }
-.user-pic[data-slot="tile"] { --pic-size: var(--user-pic-tile, 48px); --pic-render: var(--user-pic-tile-render, crispEdges); } /* 로그인 화면 친구 집 격자의 칸 사진 */
+.user-pic[data-slot="tile"] { --pic-size: var(--user-pic-tile, 28px); --pic-render: var(--user-pic-tile-render, crispEdges); } /* 로그인 화면 친구 집 목록의 작은 사진 */
 .avatar.has-pic { width: auto; height: auto; overflow: hidden; border-radius: 4px; background: none; }
 /* 사진을 고르는 줄. 고른 사진에 테두리를 두른다(로그인 화면의 파란 바탕에서는 흰색, 창 안에서는 고른 아이콘과 같은 파란색) */
 .pic-picker { display: flex; flex-wrap: wrap; gap: 4px; }
@@ -1631,17 +1632,39 @@ button.user.other:disabled:hover { background: none; }
 .wall-swatch svg, .floor-swatch svg { display: block; width: 100%; height: 100%; shape-rendering: crispEdges; }
 .wall-swatch[aria-pressed="true"], .floor-swatch[aria-pressed="true"] { border-color: var(--win-bar-b); box-shadow: 0 0 0 2px var(--win-bar-b); }
 
-/* 디카 포토부스. 창 틀과 단추는 기존 OS 모양을 그대로 쓴다. */
-.camera-app { display: flex; flex-direction: column; gap: 10px; }
-.camera-screen { position: relative; flex: none; align-self: center; width: min(100%, 560px); aspect-ratio: 4 / 3; overflow: hidden; background: #252534; color: #fff; }
-.camera-screen video, .camera-screen canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
-.camera-screen [hidden] { display: none; }
-.camera-video { object-fit: cover; transform: scaleX(-1); }
-.camera-frame { pointer-events: none; }
-.camera-placeholder { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; }
-.camera-frame-picker select { padding: 4px 8px; font: inherit; background: var(--win-paper); color: var(--win-text); }
-.camera-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* 디카 창 안쪽만 은색 디카와 액정 모양으로 그린다. 바깥 OS 창과 방에는 영향을 주지 않는다. */
+.camera-app { display: flex; flex-direction: column; gap: 8px; }
+.camera-shell { display: flex; flex-direction: column; gap: 8px; padding: 12px; background: linear-gradient(110deg, #eeeef0, #c8c9cf 48%, #ededee); color: #35343d; border: 2px solid #95949e; border-radius: 12px; box-shadow: inset 2px 2px #fff, inset -2px -2px #aaa8b1; }
+.camera-brand { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 0 4px; font: 11px monospace; letter-spacing: 1px; }
+.camera-brand b { font-size: 15px; }
+.camera-tabs { display: flex; gap: 6px; }
+.camera-tabs .btn { min-width: 84px; }
+.camera-tabs .btn[aria-pressed="true"] { background: #e4e1d5; color: #35343d; box-shadow: inset 1px 1px #8d8990; }
+.camera-screen { position: relative; flex: none; align-self: center; width: min(100%, 456px); aspect-ratio: 4 / 3; overflow: hidden; box-sizing: content-box; background: #17241f; color: #f0f3d7; border: 8px solid #34353c; border-radius: 5px; box-shadow: 0 1px #fff, inset 0 0 16px #000; }
+.camera-screen canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; image-rendering: auto; }
+.camera-app [hidden] { display: none !important; }
+.camera-placeholder { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; margin: 0; padding: 24px; text-align: center; }
+.camera-placeholder b { font: bold 24px monospace; letter-spacing: 3px; color: #e2e7c6; }
+.camera-placeholder span { font-size: 14px; color: #e2e7c6; }
+.camera-lcd-info { position: absolute; inset: 10px 12px auto; display: flex; justify-content: space-between; color: #fff; font: bold 11px monospace; text-shadow: 1px 1px 2px #000; pointer-events: none; }
+.camera-screen.is-booting { animation: camera-power-on .6s steps(4, end); }
+.camera-screen.is-flashing::after { content: ''; position: absolute; inset: 0; background: #fff; pointer-events: none; animation: camera-flash .2s steps(3, end) forwards; }
+@keyframes camera-power-on { from { opacity: .25; } to { opacity: 1; } }
+@keyframes camera-flash { from { opacity: .8; } to { opacity: 0; } }
+.camera-frame-picker { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+.camera-frame-picker select { padding: 4px 8px; font: inherit; background: #f8f6ed; color: #35343d; }
+.camera-frame-picker > span { margin-left: auto; font-size: 12px; color: #514854; }
+.camera-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.camera-shutter { font-weight: bold; }
+.camera-storage-note { font-size: 12px; color: #514854; }
 .camera-status { margin: 0; min-height: 42px; }
+.camera-album-strip { display: flex; flex: none; gap: 6px; overflow-x: auto; overflow-y: hidden; height: 98px; box-sizing: border-box; padding: 3px; background: #b3b3bb; border: 1px inset #ddd; }
+.camera-thumb { flex: 0 0 84px; padding: 2px; border: 2px solid transparent; background: #f8f6ed; color: #35343d; font: 10px/14px monospace; cursor: pointer; }
+.camera-thumb[aria-pressed="true"] { border-color: #674c77; }
+.camera-thumb img { display: block; width: 76px; height: 48px; object-fit: contain; image-rendering: auto; }
+.camera-thumb span { display: block; padding-top: 2px; }
+.camera-delete-confirm { position: absolute; z-index: 2; left: 12px; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px; background: #f8f6ed; color: #35343d; border: 1px solid #8c8186; box-shadow: 2px 2px 6px #0005; font-size: 13px; }
+@media (prefers-reduced-motion: reduce) { .camera-screen.is-booting, .camera-screen.is-flashing::after { animation: none; } .camera-screen.is-flashing::after { display: none; } }
 
 /* ---------- 밤 모드 (스탠드, 탁상 조명으로 켜고 끈다) ---------- */
 .stage[data-theme="night"] {
