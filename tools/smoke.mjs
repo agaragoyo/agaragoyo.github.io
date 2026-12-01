@@ -1426,8 +1426,8 @@ async function walk(page, base) {
   async function homeSync() {
     const SYNC_ID = 'Sync0001';
     const without = (...ids) => ({ ...HOME, scenes: { room: HOME.scenes.room.filter(it => !ids.includes(it.id)) } });
-    const MINE = without('console');       // 가구 9개
-    const THEIRS = without('tv', 'bed');   // 가구 8개
+    const MINE = without('console');       // 게임기를 뺀 방
+    const THEIRS = without('tv', 'bed');   // TV와 침대를 뺀 방
     const count = home => home.scenes.room.length;
     const cloudState = () => page.run(() => JSON.parse(localStorage.getItem('agarago.cloud') || '{}'));
     const kept = await page.run(() => ({ ...localStorage }));
@@ -1564,10 +1564,11 @@ async function walk(page, base) {
         && [...w.querySelectorAll('.two-rooms-card b')].map(b => b.textContent).join() === '이 컴퓨터의 방,서버의 방'
         && [...w.querySelectorAll('.btn')].map(b => b.textContent).join() === '이 방 남기기,이 방 남기기';
     }));
-    check('그림 아래에 고친 시각과 가구 수를 보인다', await page.run(() => {
+    check('그림 아래에 고친 시각과 가구 수를 보인다', await page.run(counts => {
       const texts = [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent);
-      return /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 9개$/.test(texts[0]) && /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 8개$/.test(texts[1]);
-    }), JSON.stringify(await page.run(() => [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent))));
+      return texts.length === 2 && texts.every((text, i) => /^\d{1,2}월 \d{1,2}일 \d\d:\d\d에 고침, 가구 \d+개$/.test(text)
+        && text.endsWith(`가구 ${counts[i]}개`));
+    }, [count(MINE), count(THEIRS)]), JSON.stringify(await page.run(() => [...document.querySelectorAll('.two-rooms-card .meta')].map(m => m.textContent))));
     check('두 방의 그림이 그려진다', await until(page, () => [...document.querySelectorAll('.two-rooms-pic')].every(c => {
       const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
       const seen = new Set();
@@ -1600,7 +1601,7 @@ async function walk(page, base) {
     check('고르지 않고 닫으면 그 뒤에 고쳐도 올려 보지 않고 다시 묻지도 않는다', (await commits()).length === 0 && (await sendBack()) === 0
       && (await page.run(id => window.__cloudRoom(id), SYNC_ID)) === theirsCode && !(await page.run(winTitle, '두 곳에서 고친 방')), JSON.stringify(await commits()));
     check('고르지 않고 닫은 방은 내 컴퓨터로 다시 들어오면 다시 묻는다', await leave() && await until(page, winTitle, 6000, '두 곳에서 고친 방'));
-    check('다시 물을 때는 그사이에 고친 이 컴퓨터의 방을 보인다', await page.run(() => /가구 9개/.test(document.querySelector('.two-rooms-card .meta').textContent)) && (await page.run(savedOwner)) === '닫은뒤');
+    check('다시 물을 때는 그사이에 고친 이 컴퓨터의 방을 보인다', await page.run(n => document.querySelector('.two-rooms-card .meta').textContent.endsWith(`가구 ${n}개`), count(MINE)) && (await page.run(savedOwner)) === '닫은뒤');
     await closeOne();
 
     // --- 앉아 있는 동안 거절됨 ---
@@ -1613,10 +1614,10 @@ async function walk(page, base) {
     check('앉아 있는 동안 서버만 바뀌었으면 방을 다시 그리고 알린다', await until(page, () => document.getElementById('toast').textContent === '다른 브라우저에서 고친 방으로 바꿨습니다.', 9000)
       && ids(await page.run(savedHome)) === ids(THEIRS) && await page.run(() => !document.querySelector('#wallpaper .furn[data-id="tv"]') && !!document.querySelector('#wallpaper .furn[data-id="console"]')), JSON.stringify([await page.run(toastText), await page.run(() => document.querySelectorAll('#wallpaper .furn').length)]));
     check('앉아 있는 동안 서버의 방으로 바꾸면 예전 방을 보던 인사말 바꾸기 창을 닫는다', await page.run(() => !document.querySelector('#windows input[aria-label="인사말"]')));
-    check('앉아 있는 동안 서버의 방으로 바꿔도 고른 펫은 남고 서버에 올라간다', await until(page, async () => {
+    check('앉아 있는 동안 서버의 방으로 바꿔도 고른 펫은 남고 서버에 올라간다', await until(page, async n => {
       const { decodeHome } = await import(new URL('src/share.js', document.baseURI).href);
-      return decodeHome(window.__cloudSent.at(-1) || '')?.pet?.id === 'cat/gray' && decodeHome(window.__cloudSent.at(-1)).scenes.room.length === 8;
-    }, 8000), JSON.stringify(await commits()));
+      return decodeHome(window.__cloudSent.at(-1) || '')?.pet?.id === 'cat/gray' && decodeHome(window.__cloudSent.at(-1)).scenes.room.length === n;
+    }, 8000, count(THEIRS)), JSON.stringify(await commits()));
     // 둘 다 바뀜(앉아 있는 동안)
     await page.run((id, code) => window.__otherEdits(id, code), SYNC_ID, mineCode);
     await rename('앉은동안');
