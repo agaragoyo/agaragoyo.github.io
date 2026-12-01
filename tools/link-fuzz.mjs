@@ -5,6 +5,7 @@
 //
 // 필요한 것: Node 22.7 이상(확장자가 .js인 모듈을 그대로 불러온다). 브라우저와 서버는 쓰지 않는다.
 // `src/share.js`, `src/likes.js`, `src/rules.js`, `src/custom-picture.js`, `src/pet-link.js`, `src/look-link.js`, `src/room-merge.js`를 고치거나 가구에 담는 것(likes)의 칸을 더했으면 돌린다.
+// `data/furniture.js`에서 책상 위 물건(zone 'top')의 앱(gimmick)이나 불빛(light)을 바꿨을 때도 돌린다(옛 책상에 남는 물건이 달라진다, known-issues 146).
 // 가구에 담는 것의 종류를 더하면 아래 randomHome의 likes와 invariants, 꽉 채운 방에도 그 칸을 더해야 그 칸까지 두드린다.
 // 담는 개수나 글자 수 한도(src/likes.js의 LIMIT)를 늘릴 때도 돌려 꽉 채운 방에 남은 자리를 본다.
 // 방 꾸밈(decor, 벽지와 바닥), 주인 사진(picture), 게임 기록(records), 펫(pet), 아바타의 옷(look)처럼 집 상태에 칸을 더할 때도 randomHome과 invariants에 더한다.
@@ -432,7 +433,8 @@ function moveDesks(room, where, tv = false) {
   }
   return now;
 }
-// 정해진 방: 옛 책상 위에 물건이 0, 1, 2, 3, 6개일 때, 돌린 책상, 책상 두 개, 빈 바닥이 없는 방. want는 새 방의 가구(책상은 빼고)다
+// 정해진 방: 옛 책상 위에 물건이 0, 1, 2, 3, 6개일 때, 돌린 책상, 책상 두 개, 빈 바닥이 없는 방. want는 새 방의 가구(책상은 빼고)다.
+// 남는 물건은 앱이 열리는지(gimmick 'app:')와 불빛(light)에 달려 있어, data/furniture.js에서 그것을 바꾸면 want도 규칙대로 다시 셈한다(known-issues 146)
 const at = (id, x, y, r) => ({ id, x, y, ...(r ? { r: 1 } : {}) });
 const deskOnly = room => room.filter(i => i.id !== DESK).map(spot).sort().join(' ');
 for (const [where, room, want] of [
@@ -444,8 +446,8 @@ for (const [where, room, want] of [
   ['물건 셋(앱이 먼저, 나머지는 그 칸 그대로)', [at('desk', 4, 4), at('desk-lamp', 4, 4), at('radio', 6, 4), at('books', 5, 5)], 'books@5,5 desk-lamp@4,4 radio@5,4'],
   ['물건 셋(새 책상 칸에 있던 것은 앞으로)', [at('desk', 4, 4), at('books', 4, 4), at('desk-lamp', 5, 4), at('radio', 6, 5)], 'books@4,5 desk-lamp@4,4 radio@5,4'],
   ['물건 여섯', [at('desk', 4, 4), at('diary', 4, 4), at('camera', 5, 4), at('books', 6, 4), at('console', 4, 5), at('clock', 5, 5), at('computer', 6, 5)],
-    'books@6,4 camera@6,5 clock@5,5 computer@5,4 console@4,4 diary@4,5'],
-  ['돌린 책상 위에 넷', [at('desk', 4, 4, 1), at('camera', 5, 4), at('computer', 5, 5), at('console', 5, 6), at('diary', 4, 6)], 'camera@5,4 computer@4,4 console@4,5 diary@4,6'],
+    'books@6,4 camera@5,4 clock@5,5 computer@6,5 console@4,4 diary@4,5'],
+  ['돌린 책상 위에 넷', [at('desk', 4, 4, 1), at('camera', 5, 4), at('computer', 5, 5), at('console', 5, 6), at('diary', 4, 6)], 'camera@4,4 computer@4,5 console@5,6 diary@4,6'],
   ['책상 두 개', [at('desk', 2, 2), at('desk', 5, 2), at('mug', 2, 2), at('books', 3, 2), at('clock', 4, 2), at('mug', 5, 2), at('books', 6, 3), at('radio', 7, 3)],
     'books@3,2 books@6,3 clock@4,2 mug@2,2 mug@5,2 radio@6,2'],
 ]) {
