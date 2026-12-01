@@ -4285,6 +4285,9 @@ async function walk(page, base) {
     .filter(r => getComputedStyle(r).visibility === 'visible').map(r => r.parentElement.dataset.look).join() === 'winter-girl', 2000));
   await tap(page, await pointOn(page, '.closeup .closet-slot[data-look="winter-girl"]'));
   check('옷을 누르면 그 칸에 착용 중이 붙고 방의 아바타가 그 옷을 입고 저장된다', await until(page, wearing, 2000, 'winter-girl winter-girl winter-girl'), await page.run(wearing));
+  await hover(page, await pointOn(page, '.closeup .closet-slot[data-look="xmas-tree"]'));
+  check('다른 칸에 마우스를 올려도 입은 옷의 칸에는 노란 테두리가 남는다', await until(page, () => [...document.querySelectorAll('.closeup .closet-ring')]
+    .filter(r => getComputedStyle(r).visibility === 'visible').map(r => r.parentElement.dataset.look).join() === 'winter-girl,xmas-tree', 2000));
   await probe('옷장');
   await tap(page, await pointOn(page, '.closeup .closet-slot[data-look="winter-girl"]'));
   check('입은 옷을 다시 누르면 벗어서 기본 모습이 된다', await until(page, wearing, 2000, '- basic -'), await page.run(wearing));

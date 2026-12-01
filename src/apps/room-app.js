@@ -42,6 +42,7 @@ export function openRoomApp(os, appInfo) {
     flush: true,
     build(body, win) {
       body.classList.add('room-app');
+      win.el.classList.add('room-win'); // 이 창만 제목 줄이 다른 창보다 10% 높다(style.css의 .win.room-win)
       body.innerHTML = `
         <div class="room-root">
           <div class="room"><div class="items"></div></div>
