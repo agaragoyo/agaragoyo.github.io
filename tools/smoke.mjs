@@ -6426,17 +6426,19 @@ async function walk(page, base) {
   await toOldDesk();
   check('다시 열어도 바닥의 물건이 책상으로 올라가지 않고 그대로다', (await page.run(drawnRoom)) === deskAfter && deskAfter === await wantRoom(deskSaved), await page.run(drawnRoom));
 
-  // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계) ----------
+  // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계, 창문) ----------
   // 1×1칸이던 벽시계를 벽 끝에, 코르크 보드를 맨 위 줄에 건 옛 저장본을 연다. 둘은 같은 벽의 가까운 빈자리로 옮겨지고(src/share.js의 GREW_WALL),
-  // 창문만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드와 시계는 왼쪽 벽에서 돌린 모습이다(src/rules.js의 turned).
-  // 코르크 보드는 그림을 뒤집고, 시계는 숫자와 바늘을 그대로 둔 돌린 그림(-r.png)을 쓴다
+  // 정면 그림인 포스터만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드, 시계, 창문은 왼쪽 벽에서 돌린 모습이다(src/rules.js의 turned).
+  // 코르크 보드와 창문은 그림을 뒤집고, 시계는 숫자와 바늘을 그대로 둔 돌린 그림(-r.png)을 쓴다
   const OLD_WALLS = [
     { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 11, y: 3 },
-    { id: 'corkboard', wall: 'L', x: 1, y: 5 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
+    { id: 'poster', wall: 'R', x: 8, y: 0 },
+    { id: 'corkboard', wall: 'L', x: 1, y: 5 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 }, { id: 'wide-window', wall: 'L', x: 7, y: 1 },
   ];
   const NEW_WALLS = [
     { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 10, y: 3 },
-    { id: 'corkboard', wall: 'L', x: 1, y: 4 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 },
+    { id: 'poster', wall: 'R', x: 8, y: 0 },
+    { id: 'corkboard', wall: 'L', x: 1, y: 4 }, { id: 'apple-clock', wall: 'L', x: 5, y: 1 }, { id: 'wide-window', wall: 'L', x: 7, y: 1 },
   ];
   await page.run(room => localStorage.setItem('agarago.home.v3', JSON.stringify({ v: 3, owner: '벽 가구', scenes: { room }, likes: {}, greeting: '' })), OLD_WALLS);
   await toOldDesk();
@@ -6447,8 +6449,8 @@ async function walk(page, base) {
     const t = e.style.transform;
     return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : img.classList.contains('mirror') ? 'mirror' : /-r\.png$/.test(img.src) ? 'r' : t || 'none'}`;
   }).sort().join(' ');
-  check('창문만 벽 각도로 기울고 왼쪽 벽의 코르크 보드는 뒤집히며 사과 벽시계는 판을 그대로 둔 돌린 그림을 쓴다',
-    (await page.run(wallLook)) === 'apple-clock:r corkboard:mirror corkboard:none wall-clock:none window:skew', await page.run(wallLook));
+  check('포스터만 벽 각도로 기울고 왼쪽 벽의 코르크 보드와 긴 창문은 뒤집히며 사과 벽시계는 판을 그대로 둔 돌린 그림을 쓴다',
+    (await page.run(wallLook)) === 'apple-clock:r corkboard:mirror corkboard:none poster:skew wall-clock:none wide-window:mirror window:none', await page.run(wallLook));
 
   // ---------- 긴 글(known-issues 83) ----------
   // 주인과 손님이 쓰는 글을 칸마다 한도까지 가장 나쁜 글로 채운 집(LONG)을 내 집으로 심고, 그 글이 나오는 화면을 차례로 연다.

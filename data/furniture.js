@@ -5,7 +5,7 @@
 //
 // scene: 이 가구를 놓을 수 있는 공간 (src/config.js 의 SCENES)
 // zone: 'wall'  벽에만 건다. size: [벽을 따라 칸 수, 높이 줄 수]. 그림은 정면에서 본 모습이고 사이트가 벽 각도로 기울여 건다(src/iso.js의 placeEl)
-//       drawnOn: 그림이 이미 벽에 걸린 모습으로 그려져 있으면 그 벽('R' 오른쪽, 'L' 왼쪽). 비스듬히 그린 코르크 보드와 오른쪽 옆면이 보이게 그린 벽시계가 'R'이다.
+//       drawnOn: 그림이 이미 벽에 걸린 모습으로 그려져 있으면 그 벽('R' 오른쪽, 'L' 왼쪽). 비스듬히 그린 코르크 보드, 오른쪽 옆면이 보이게 그린 벽시계와 창문 넷이 'R'이다.
 //              사이트는 벽 각도로 기울이지 않고(기울이면 점이 찌그러지고 벽에 그려 넣은 것처럼 보인다), 그린 벽에는 그대로 건다. 맞은편 벽에서는 돌린 모습이라
 //              바닥 가구를 돌려 놓을 때처럼 <id>-r.png가 있으면 그 그림을, 없으면 원래 그림을 좌우로 뒤집어 건다(src/rules.js의 turned).
 //              벽시계의 -r 그림은 몸통과 판의 모양만 뒤집고 숫자와 바늘은 원래 방향으로 다시 얹은 것이다(거울 글씨가 되지 않게).
@@ -53,7 +53,9 @@ export const FURNITURE = [
   { id: 'dining-table', scene: 'room', name: '식탁', zone: 'floor', size: [2, 2], height: 32, surface: true, tabletop: [0.19, 0.39, 1.83, 1.67], perch: 32, perchAt: [1.4, 1.3], color: '#efe7cf', say: '슬슬 밥 먹을까.', placeSound: 'furniture-wood' },
   { id: 'dining-chair', scene: 'room', name: '식탁 의자', zone: 'floor', size: [1, 1], height: 44, color: '#e5b487', say: '잠깐 앉았다 갈까.', placeSound: 'furniture-wood' },
   { id: 'bed',       scene: 'room', name: '침대',     zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#c4b094', say: '눕자마자 잠들겠다.', placeSound: 'furniture-wood' },
+  { id: 'nightstand', scene: 'room', name: '협탁',    zone: 'floor', size: [1, 1], height: 56, surface: true, perch: 56, color: '#fdf3ed', say: '서랍에 뭐가 있더라.', placeSound: 'furniture-wood' },
   { id: 'sofa',      scene: 'room', name: '소파',     zone: 'floor', size: [3, 2], height: 32, perch: 28, perchAt: [1.64, 1.66], color: '#c9766a', say: '푹 파묻히고 싶다.' },
+  { id: 'coffee-table', scene: 'room', name: '커피 테이블', zone: 'floor', size: [2, 1], height: 28, surface: true, tabletop: [0.19, 0.02, 1.8, 0.99], perch: 28, color: '#fdf0e9', say: '여기서 간식 먹어야지.', placeSound: 'furniture-wood' },
   { id: 'bookshelf', scene: 'room', name: '책장',     zone: 'floor', size: [2, 1], height: 98, color: '#685447', gimmick: 'app:bookshelf', sound: 'use-book', placeSound: 'furniture-wood' },
   { id: 'wardrobe',  scene: 'room', name: '옷장',     zone: 'floor', size: [2, 1], height: 100, bleed: 2, night: true, open: true, color: '#e0d9a1', gimmick: 'app:wardrobe', say: '입을 옷이 없네.', placeSound: 'furniture-wood' },
   { id: 'armchair',  scene: 'room', name: '1인 소파', zone: 'floor', size: [2, 2], height: 34, perch: 24, perchAt: [1.46, 1.65], color: '#cdc39e', say: '여긴 내 지정석이야.' },
@@ -78,10 +80,13 @@ export const FURNITURE = [
   // 시험지: 주인이 낸 객관식 문제를 손님이 풀고 점수를 받는다(src/apps/test-paper-app.js)
   { id: 'test-paper', scene: 'room', name: '시험지', zone: 'top', size: [1, 1], height: 22, base: [1, 1], color: '#f3eedd', gimmick: 'app:test-paper' },
   // 내 방: 벽
-  { id: 'window',    scene: 'room', name: '창문',     zone: 'wall', size: [3, 3], color: '#c2cec8', say: '바깥 날씨는 어떨까.', sound: 'use-window' },
-  { id: 'wide-window', scene: 'room', name: '넓은 창문', zone: 'wall', size: [4, 3], color: '#cdd6d1', say: '탁 트여서 시원하다.', sound: 'use-window' },
-  { id: 'beads-window', scene: 'room', name: '비즈 발 창문', zone: 'wall', size: [3, 3], color: '#a7bfba', say: '바람 불면 찰랑이겠다.', sound: 'use-window' },
-  { id: 'wide-beads-window', scene: 'room', name: '비즈 발 넓은 창문', zone: 'wall', size: [4, 3], color: '#b1c6c1', say: '비즈에 햇빛이 반짝이네.', sound: 'use-window' },
+  // 창문 넷은 2026-12-01에 오른쪽 벽에 걸린 모습으로 그린 픽셀 그림으로 바꿨다(drawnOn). 새 그림이 보통 창문과 세로로 긴 창문, 그 둘에 분홍 커튼을 단 것이라
+  // 넓은 창문(wide-window)은 긴 창문으로, 비즈 발 창문(beads-window)은 커튼 창문으로 바뀌었다. id는 예전 방과 링크가 그대로 열리게 두었다.
+  // 그림의 벽 쪽 선이 방의 벽(2:1, 26.6도)보다 얕은 16~22도라, 기울기가 어긋나도 칸 밖으로 나가지 않게 칸의 비스듬한 네모 한가운데에 두었다
+  { id: 'window',    scene: 'room', name: '창문',     zone: 'wall', size: [3, 3], drawnOn: 'R', color: '#c7e3fa', say: '바깥 날씨는 어떨까.', sound: 'use-window' },
+  { id: 'wide-window', scene: 'room', name: '긴 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#c7e3fa', say: '햇살이 잘 들어온다.', sound: 'use-window' },
+  { id: 'beads-window', scene: 'room', name: '커튼 창문', zone: 'wall', size: [3, 3], drawnOn: 'R', color: '#f2a199', say: '밖에 나가 놀고 싶다.', sound: 'use-window' },
+  { id: 'wide-beads-window', scene: 'room', name: '긴 커튼 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#f2a199', say: '구름이 몽글몽글하네.', sound: 'use-window' },
   { id: 'frame',     scene: 'room', name: '액자',     zone: 'wall', size: [2, 2], color: '#c97b6b', say: '사진 잘 나왔네.' },
   { id: 'poster',    scene: 'room', name: '포스터',   zone: 'wall', size: [2, 3], color: '#8e9490', say: '볼수록 멋있어.' },
   // 벽시계는 2026-12-01에 그림에 맞춰 1×1칸에서 2×2칸이 됐다. 예전 방에서 벽 밖으로 나가거나 옆 가구와 겹치면 src/share.js의 GREW_WALL이 옮긴다
