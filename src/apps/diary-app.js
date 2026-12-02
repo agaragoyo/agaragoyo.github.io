@@ -11,18 +11,21 @@ export function openDiaryApp(os, app) {
   os.hideToast?.();
   return os.wm.open({
     key: app.id, app, title: '다이어리', width: 860, height: 610,
-    build(body) {
+    build(body, win) {
       body.classList.add('diary-app');
+      win.el.classList.add('diary-win');
+      win.el.setAttribute('role', 'dialog');
+      win.el.setAttribute('aria-label', '다이어리');
       const store = createDiaryStore(() => os.mode === 'edit' && !os.realHome && !os.tutorial?.active);
       let opened = false, closed = false, saving = false, loaded = false;
       let flipTimer = null;
       const status = h('p', { className: 'meta diary-status', role: 'status' });
       const list = h('div', { className: 'diary-records', 'aria-label': '지난 다이어리 기록' });
       const count = h('span', { className: 'diary-count', 'aria-live': 'polite' }, `0 / ${DIARY_LIMIT}자`);
-      const input = h('textarea', { className: 'diary-input', rows: 6, 'aria-label': '다이어리 내용', placeholder: '오늘의 이야기를 100자 이내로 적어 주세요.', oninput: change, oncompositionend: () => change({ isComposing: false }) });
+      const input = h('textarea', { className: 'diary-input', rows: 6, disabled: true, 'aria-label': '다이어리 내용', placeholder: '오늘의 이야기를 100자 이내로 적어 주세요.', oninput: change, oncompositionend: () => change({ isComposing: false }) });
       const submit = h('button', { type: 'submit', className: 'btn', disabled: true }, '기록 남기기');
       const date = h('p', { className: 'diary-today' }, day(Date.now()));
-      const book = h('div', { className: 'diary-book', hidden: true },
+      const book = h('div', { className: 'diary-book', hidden: true, inert: true },
         h('section', { className: 'diary-page diary-history' }, h('h2', {}, '지난 기록'), list),
         h('section', { className: 'diary-page diary-writing' }, h('h2', {}, '오늘의 기록'), date,
           h('form', { className: 'diary-form', onsubmit: save }, input,
@@ -45,8 +48,10 @@ export function openDiaryApp(os, app) {
         input.value = '';
         count.textContent = `0 / ${DIARY_LIMIT}자`;
         loaded = false;
+        body.classList.remove('diary-ready', 'diary-opening');
         input.disabled = submit.disabled = cover.disabled = true;
         book.hidden = true;
+        book.inert = true;
         stage.hidden = false;
         stage.classList.remove('is-opening');
         coverHint.textContent = os.realHome || os.tutorial?.active ? '연습 방에서는 다이어리를 쓸 수 없습니다.' : '주인만 읽고 쓸 수 있는 다이어리입니다.';
@@ -71,17 +76,23 @@ export function openDiaryApp(os, app) {
         if (!store.allowed()) { locked(); return; }
         opened = true;
         cover.disabled = true;
-        try { renderRecords(); loaded = true; }
-        catch { status.textContent = '기록을 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요.'; }
-        input.disabled = !loaded;
+        body.classList.add('diary-opening');
+        status.textContent = '';
         book.hidden = false;
         prime('use-book'); play('use-book');
-        if (loaded) status.textContent = '한 번에 100자까지 기록할 수 있습니다. 날짜와 시각은 자동으로 찍힙니다.';
         const finish = () => {
           if (closed) return;
           if (!store.allowed()) { locked(); return; }
+          // 펼치는 중에는 기본 속지만 보이고, 마지막 종이가 넘어간 뒤 기록과 작성 칸을 표시한다.
+          try {
+            renderRecords(); loaded = true;
+            status.textContent = '한 번에 100자까지 기록할 수 있습니다. 날짜와 시각은 자동으로 찍힙니다.';
+          } catch { status.textContent = '기록을 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요.'; }
+          input.disabled = !loaded;
           stage.hidden = true;
+          body.classList.remove('diary-opening');
           body.classList.add('diary-ready');
+          book.inert = false;
           change();
           if (loaded) input.focus({ preventScroll: true });
         };

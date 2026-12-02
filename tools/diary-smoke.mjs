@@ -58,16 +58,37 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   check('책상 위의 다이어리가 저장된 방에서도 유지된다', (await page.run(plantHome, HOME)) === 2);
   await mine(); await open();
   check('다이어리를 누르면 속지 대신 표지가 먼저 보인다', await page.run(() => !document.querySelector('.diary-cover-stage').hidden && document.querySelector('.diary-book').hidden));
+  check('표지를 열기 전에는 기록을 그리지 않고 작성도 막는다', await page.run(() => !document.querySelector('.diary-entry') && document.querySelector('.diary-input').disabled && document.querySelector('.diary-book').inert));
+  check('다이어리의 파란 제목 줄과 테두리는 없고 창 조작 단추는 남는다', await page.run(() => {
+    const win = document.querySelector('.diary-win');
+    return getComputedStyle(win).backgroundImage === 'none' && getComputedStyle(win).boxShadow === 'none'
+      && getComputedStyle(win.querySelector('.win-bar')).backgroundImage === 'none'
+      && getComputedStyle(win.querySelector('.win-title')).display === 'none'
+      && [...win.querySelectorAll('.win-btn')].every(b => b.getClientRects().length > 0);
+  }));
   await snap('diary-cover');
   await click('.diary-cover');
   check('표지를 누르면 여러 장의 종이가 펼쳐지는 연출이 시작된다', await page.run(() => !!document.querySelector('.diary-cover-stage.is-opening') && document.querySelectorAll('.diary-leaf').length === 3));
+  await sleep(350);
+  check('펼치는 도중에는 기본 속지만 보이고 제목·입력칸·기록은 보이지 않는다', await page.run(() => {
+    const book = document.querySelector('.diary-book');
+    return !document.querySelector('.diary-ready') && !book.hidden && book.inert && !document.querySelector('.diary-entry')
+      && [...book.querySelectorAll('.diary-page > *')].every(el => getComputedStyle(el).visibility === 'hidden')
+      && document.querySelector('.diary-status').textContent === '';
+  }));
   await snap('diary-opening');
   await until(() => !!document.querySelector('.diary-ready'));
+  check('펼침이 끝난 뒤에만 글씨와 작성 칸을 표시한다', await page.run(() => !document.querySelector('.diary-book').inert
+    && getComputedStyle(document.querySelector('.diary-page h2')).visibility === 'visible' && !document.querySelector('.diary-input').disabled));
   check('펼쳐진 속지에 꽃 테두리와 도트 종이, 가운데 바인더 링이 있다', await page.run(() =>
     document.querySelectorAll('.diary-ring').length > 0 && getComputedStyle(document.querySelector('.diary-book')).backgroundImage.includes('svg')
     && getComputedStyle(document.querySelector('.diary-page')).backgroundImage.includes('radial-gradient')));
   check('기록 전에는 빈 목록과 0자 표시가 보인다', await page.run(() => !!document.querySelector('.diary-empty') && document.querySelector('.diary-count').textContent === '0 / 100자' && document.querySelector('.diary-form button').disabled));
   await snap('diary-pages-empty');
+  await click('.diary-win .win-min');
+  check('파란 줄을 없앤 뒤에도 최소화할 수 있다', await page.run(() => document.querySelector('.diary-win').hidden));
+  await page.run(() => [...document.querySelectorAll('#tasks button')].find(b => b.textContent.includes('다이어리')).click());
+  check('작업 표시줄로 다이어리를 다시 열 수 있다', await page.run(() => !document.querySelector('.diary-win').hidden));
   await fill('가'.repeat(99) + '😀');
   check('한글과 이모지를 각각 한 자로 세어 100자까지 적는다', await page.run(() => document.querySelector('.diary-count').textContent === '100 / 100자' && document.querySelector('.diary-input').value.endsWith('😀')));
   const before = await page.run(() => Date.now());
@@ -106,7 +127,11 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
     const shared = decodeHome(encodeHome(home));
     return !JSON.stringify(shared).includes(text) && !Object.hasOwn(shared, 'diary') && !shared.likes?.diary;
   }, secret));
-  await close(); await mine(); await open(); await unfold();
+  await close(); await mine(); await open();
+  await click('.diary-cover');
+  await sleep(350);
+  check('저장된 일기가 있어도 펼치는 중에는 기록을 읽어 표시하지 않는다', await page.run(() => !document.querySelector('.diary-entry') && !document.querySelector('.diary-ready')));
+  await until(() => !!document.querySelector('.diary-ready'));
   check('페이지를 다시 열어도 내 사용자 기록과 시각이 남는다', (await records()).length === 3 && await page.run(t => document.querySelector('.diary-records').textContent.includes(t), secret));
   await page.run(() => {
     window.__diarySet = Storage.prototype.setItem;

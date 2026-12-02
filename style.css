@@ -1638,8 +1638,20 @@ button.user.other:disabled:hover { background: none; }
 .wall-swatch[aria-pressed="true"], .floor-swatch[aria-pressed="true"] { border-color: var(--win-bar-b); box-shadow: 0 0 0 2px var(--win-bar-b); }
 
 /* 다이어리. 표지와 페이지 연출은 이 창 안에만 두고, 실제 기록은 사용자별로 따로 저장한다. */
+.win.diary-win, .win.diary-win.inactive { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.win.diary-win > .win-bar { padding: 0 6px; border-radius: 0; background: transparent; text-shadow: none; }
+.win.diary-win > .win-bar > :not(.win-btns) { display: none; }
+.win.diary-win .win-btns { margin-left: auto; }
+.win.diary-win .win-btn { border-color: #c7b6c1; background: #faf6f9; color: #594b59; }
+.win.diary-win .win-btn:hover { background: #efdee7; }
+.win.diary-win > .win-body { padding: 4px 8px 8px; background: transparent; overflow: hidden; }
+.win.diary-win .diary-cover-stage { background: transparent; }
+.win.diary-win .diary-cover-hint { padding: 4px 8px; border-radius: 4px; background: var(--win-paper); }
+.win.diary-win .diary-status { padding: 4px 8px; border-radius: 4px; background: var(--win-paper); }
 .diary-app { display: flex; flex-direction: column; gap: 10px; }
 .diary-app [hidden] { display: none !important; }
+.diary-app:not(.diary-ready) .diary-page > * { visibility: hidden; }
+.diary-app.diary-opening .diary-status { visibility: hidden; }
 .diary-desk { position: relative; flex: 1; min-height: 0; }
 .diary-cover-stage { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 20px; perspective: 1200px; background: var(--win-paper); }
 .diary-cover { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; width: 270px; height: 360px; padding: 28px; border: 2px solid #693a35; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(0deg, #a85852 0 2px, #aa5b55 2px 4px); color: #fff0cf; box-shadow: inset 16px 0 #87423c, inset 19px 0 #bc7770, 7px 7px 0 #dfd6bf, 9px 9px 0 #7d7168, 12px 14px 14px #0003; font: inherit; cursor: var(--cur-hand); transform-origin: left center; }
