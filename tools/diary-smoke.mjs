@@ -1,4 +1,4 @@
-// 다이어리의 표지·펼침, 100자 기록·시각·비공개·사용자 분리와 저장 실패를 실제 크롬에서 본다.
+// 다이어리의 표지·펼침, 200자 기록·시각·비공개·사용자 분리와 저장 실패를 실제 크롬에서 본다.
 //   node tools/diary-smoke.mjs
 //   node tools/diary-smoke.mjs --screenshots=C:/path/to/output
 import fs from 'node:fs';
@@ -103,7 +103,7 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   check('펼쳐진 속지에 꽃 테두리와 도트 종이, 가운데 바인더 링이 있다', await page.run(() =>
     document.querySelectorAll('.diary-ring').length > 0 && getComputedStyle(document.querySelector('.diary-book')).backgroundImage.includes('svg')
     && getComputedStyle(document.querySelector('.diary-page')).backgroundImage.includes('radial-gradient')));
-  check('기록 전에는 빈 목록과 0자 표시가 보인다', await page.run(() => !!document.querySelector('.diary-empty') && document.querySelector('.diary-count').textContent === '0 / 100자' && document.querySelector('.diary-form button').disabled));
+  check('기록 전에는 빈 목록과 0자 표시가 보인다', await page.run(() => !!document.querySelector('.diary-empty') && document.querySelector('.diary-count').textContent === '0 / 200자' && document.querySelector('.diary-form button').disabled));
   await snap('diary-pages-empty');
   await page.run(() => { document.activeElement?.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
   await until(() => !document.querySelector('.diary-closeup'));
@@ -113,30 +113,75 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   await until(() => !document.querySelector('.diary-closeup'));
   check('어두운 바깥을 눌러도 다이어리를 내려놓는다', await page.run(() => !document.querySelector('.diary-closeup')));
   await open(); await unfold();
-  await fill('가'.repeat(99) + '😀');
-  check('한글과 이모지를 각각 한 자로 세어 100자까지 적는다', await page.run(() => document.querySelector('.diary-count').textContent === '100 / 100자' && document.querySelector('.diary-input').value.endsWith('😀')));
+  const typing = await page.run(async () => {
+    const { settings } = await import(new URL('src/settings.js', document.baseURI));
+    const input = document.querySelector('.diary-input'), heard = [];
+    const originalPlay = HTMLMediaElement.prototype.play;
+    const originalFocus = Object.getOwnPropertyDescriptor(document, 'hasFocus');
+    const previousSound = settings.get('sound');
+    const key = (value, extra = {}) => input.dispatchEvent(new KeyboardEvent('keydown', { key: value, bubbles: true, ...extra }));
+    try {
+      // 화면 없는 크롬의 실제 초점 대신 앞/뒤 상태를 명시해 음소거도 함께 검사한다.
+      Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => true });
+      HTMLMediaElement.prototype.play = function () {
+        if (/\/key-[123]\.mp3$/.test(this.src)) heard.push(this.src.split('/').pop());
+        return Promise.resolve();
+      };
+      settings.set({ sound: true });
+      for (const value of ['a', 'b', 'Process', 'Backspace', 'Delete', 'Enter']) key(value);
+      const typed = heard.slice();
+      for (const value of ['ArrowLeft', 'Shift', 'Tab', 'Escape']) key(value);
+      for (const extra of [{ ctrlKey: true }, { metaKey: true }, { altKey: true }, { repeat: true }]) key('a', extra);
+      input.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true }));
+      input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+      const quietKeys = heard.length === typed.length;
+      settings.set({ sound: false }); key('a');
+      const muted = heard.length === typed.length;
+      settings.set({ sound: true }); input.disabled = true; key('a'); input.disabled = false;
+      const disabled = heard.length === typed.length;
+      Object.defineProperty(document, 'hasFocus', { configurable: true, value: () => false }); key('a');
+      return { typed, quietKeys, muted, disabled, away: heard.length === typed.length };
+    } finally {
+      input.disabled = false;
+      if (originalFocus) Object.defineProperty(document, 'hasFocus', originalFocus);
+      else delete document.hasFocus;
+      settings.set({ sound: previousSound });
+      HTMLMediaElement.prototype.play = originalPlay;
+    }
+  });
+  check('문자·한글 조합·삭제·줄바꿈 키마다 기존 타자 효과음이 한 번 난다', typing.typed.length === 6 && typing.typed.every(file => /^key-[123]\.mp3$/.test(file)), JSON.stringify(typing));
+  check('이동·단축키·누르고 있기·조합 완료·붙여넣기에는 타자 소리를 더 내지 않는다', typing.quietKeys, JSON.stringify(typing));
+  check('소리 끄기·비활성 입력·다른 창으로 이동한 상태에서는 타자 소리를 내지 않는다', typing.muted && typing.disabled && typing.away, JSON.stringify(typing));
+  await fill('가'.repeat(199) + '😀');
+  check('한글과 이모지를 각각 한 자로 세어 200자까지 적는다', await page.run(() => document.querySelector('.diary-count').textContent === '200 / 200자' && document.querySelector('.diary-input').value.endsWith('😀')));
   const before = await page.run(() => Date.now());
   await page.run(() => { const form = document.querySelector('.diary-form'); form.requestSubmit(); form.requestSubmit(); });
   await until(() => document.querySelector('.diary-status').textContent === '기록을 남겼습니다.');
   const first = await records();
-  check('한 번의 기록에 100자와 고유 번호, 날짜·시각이 저장된다', first.length === 1 && Array.from(first[0].text).length === 100 && first[0].at >= before && typeof first[0].id === 'string');
+  check('한 번의 기록에 200자와 고유 번호, 날짜·시각이 저장된다', first.length === 1 && Array.from(first[0].text).length === 200 && first[0].at >= before && typeof first[0].id === 'string');
   check('날짜와 초 단위 시각이 저장한 타임스탬프와 일치한다', await page.run(at => {
     const time = document.querySelector('.diary-entry time');
     return Date.parse(time.dateTime) === at && /\d{2}:\d{2}:\d{2}/.test(time.textContent);
   }, first[0].at));
   check('이어서 저장을 눌러도 같은 기록이 두 번 들어가지 않는다', first.length === 1);
-  check('저장 뒤 입력칸과 글자 수가 비워진다', await page.run(() => document.querySelector('.diary-input').value === '' && document.querySelector('.diary-count').textContent === '0 / 100자'));
-  await fill('나'.repeat(100) + '끝');
-  check('100자를 넘는 입력은 100자에서 멈춘다', await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 100));
+  check('저장 뒤 입력칸과 글자 수가 비워진다', await page.run(() => document.querySelector('.diary-input').value === '' && document.querySelector('.diary-count').textContent === '0 / 200자'));
+  await fill('나'.repeat(200) + '끝');
+  check('200자를 넘는 입력은 200자에서 멈춘다', await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 200));
+  check('저장소도 201자 기록은 거부하고 이전 기록을 유지한다', await page.run(async () => {
+    const { createDiaryStore } = await import(new URL('src/diary-store.js', document.baseURI));
+    const before = localStorage.getItem('agarago.diary');
+    try { await createDiaryStore(() => true).add('가'.repeat(201)); return false; }
+    catch { return localStorage.getItem('agarago.diary') === before; }
+  }));
   await page.run(() => {
-    const input = document.querySelector('.diary-input'); input.value = '나'.repeat(100) + '글';
+    const input = document.querySelector('.diary-input'); input.value = '나'.repeat(200) + '글';
     input.dispatchEvent(new InputEvent('input', { bubbles: true, isComposing: true }));
   });
-  const composing = await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 101);
+  const composing = await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 201);
   await page.run(() => document.querySelector('.diary-input').dispatchEvent(new CompositionEvent('compositionend', { bubbles: true })));
-  check('한글을 조합하는 동안에는 끊지 않고 조합이 끝나면 길이를 맞춘다', composing && await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 100));
-  await fill('가'.repeat(99) + '👨‍👩‍👧‍👦');
-  check('여러 코드로 이루어진 가족 이모지도 한 글자로 남긴다', await page.run(() => document.querySelector('.diary-input').value.endsWith('👨‍👩‍👧‍👦') && document.querySelector('.diary-count').textContent === '100 / 100자'));
+  check('한글을 조합하는 동안에는 끊지 않고 조합이 끝나면 길이를 맞춘다', composing && await page.run(() => Array.from(document.querySelector('.diary-input').value).length === 200));
+  await fill('가'.repeat(199) + '👨‍👩‍👧‍👦');
+  check('여러 코드로 이루어진 가족 이모지도 한 글자로 남긴다', await page.run(() => document.querySelector('.diary-input').value.endsWith('👨‍👩‍👧‍👦') && document.querySelector('.diary-count').textContent === '200 / 200자'));
   const secret = '나만 보는 첫 기록. 오늘은 분홍 꽃 속지에 소소한 이야기를 남겼다.';
   await save(secret);
   await save('<img src=x onerror="window.__diaryXss=1">');
@@ -166,6 +211,44 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   await until(() => document.querySelector('.diary-status').textContent.includes('저장하지 못했습니다'));
   check('저장 공간 오류가 나면 초안과 이전 기록을 남긴다', (await records()).length === 3 && await page.run(() => document.querySelector('.diary-input').value.includes('초안')));
   await page.run(() => { Storage.prototype.setItem = window.__diarySet; });
+  const beforeScroll = await page.run(() => localStorage.getItem('agarago.diary'));
+  try {
+    const scroll = await page.run(() => {
+      const now = Date.now();
+      localStorage.setItem('agarago.diary', JSON.stringify(Array.from({ length: 24 }, (_, i) => ({
+        id: `scroll-${i}`, at: now - i * 1000, text: `스크롤 점검 ${i + 1}\n` + '가'.repeat(180),
+      }))));
+      window.dispatchEvent(new StorageEvent('storage', { key: 'agarago.diary' }));
+      const list = document.querySelector('.diary-records'); list.scrollTop = 0;
+      const rect = list.getBoundingClientRect(), book = document.querySelector('.diary-book').getBoundingClientRect();
+      return { count: list.children.length, height: list.clientHeight, total: list.scrollHeight,
+        x: rect.left + rect.width / 2, y: rect.top + rect.height / 2,
+        title: document.querySelector('.diary-history h2').getBoundingClientRect().top,
+        form: document.querySelector('.diary-form').getBoundingClientRect().top, top: book.top, bookHeight: book.height };
+    });
+    check('일기 24개가 쌓여도 기록 목록 안에서만 세로로 넘친다', scroll.count === 24 && scroll.height > 0 && scroll.total > scroll.height, JSON.stringify(scroll));
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: scroll.x, y: scroll.y, deltaX: 0, deltaY: scroll.total });
+    await until(() => { const list = document.querySelector('.diary-records'); return list.scrollTop > 0 && list.scrollTop + list.clientHeight >= list.scrollHeight - 2; });
+    check('마우스 휠로 가장 오래된 일기까지 내려가 읽을 수 있다', await page.run(() => {
+      const list = document.querySelector('.diary-records'), r = list.getBoundingClientRect(), last = list.lastElementChild.getBoundingClientRect();
+      return list.lastElementChild.dataset.entry === 'scroll-23' && last.top >= r.top - 1 && last.bottom <= r.bottom + 1;
+    }));
+    await page.send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: scroll.x, y: scroll.y, deltaX: 0, deltaY: 1000 });
+    await sleep(100);
+    check('기록을 끝까지 스크롤해도 제목·작성 칸·다이어리 크기는 그대로다', await page.run(before => {
+      const book = document.querySelector('.diary-book').getBoundingClientRect();
+      return Math.abs(book.top - before.top) < 1 && Math.abs(book.height - before.bookHeight) < 1
+        && Math.abs(document.querySelector('.diary-history h2').getBoundingClientRect().top - before.title) < 1
+        && Math.abs(document.querySelector('.diary-form').getBoundingClientRect().top - before.form) < 1
+        && document.getElementById('desktop').scrollTop === 0;
+    }, scroll));
+    await snap('diary-scroll');
+  } finally {
+    await page.run(saved => {
+      if (saved === null) localStorage.removeItem('agarago.diary'); else localStorage.setItem('agarago.diary', saved);
+      window.dispatchEvent(new StorageEvent('storage', { key: 'agarago.diary' }));
+    }, beforeScroll);
+  }
   await close();
   const guestCode = await page.run(async home => (await import(new URL('src/share.js', document.baseURI))).encodeHome({ ...home, owner: '친구' }), HOME);
   await boot(`#r=${guestCode}`);

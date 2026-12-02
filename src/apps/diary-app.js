@@ -19,7 +19,7 @@ export function openDiaryApp(os, app) {
       const status = h('p', { className: 'diary-status', role: 'status', hidden: true });
       const list = h('div', { className: 'diary-records', 'aria-label': '지난 다이어리 기록' });
       const count = h('span', { className: 'diary-count', 'aria-live': 'polite' }, `0 / ${DIARY_LIMIT}자`);
-      const input = h('textarea', { className: 'diary-input', rows: 6, disabled: true, 'aria-label': '다이어리 내용', placeholder: '오늘의 이야기를 100자 이내로 적어 주세요.', oninput: change, oncompositionend: () => change({ isComposing: false }) });
+      const input = h('textarea', { className: 'diary-input', rows: 6, disabled: true, 'aria-label': '다이어리 내용', placeholder: `오늘의 이야기를 ${DIARY_LIMIT}자 이내로 적어 주세요.`, onkeydown: keySound, oninput: change, oncompositionend: () => change({ isComposing: false }) });
       const submit = h('button', { type: 'submit', className: 'btn', disabled: true }, '기록 남기기');
       const date = h('p', { className: 'diary-today' }, day(Date.now()));
       const book = h('div', { className: 'diary-book', hidden: true, inert: true },
@@ -57,6 +57,11 @@ export function openDiaryApp(os, app) {
         stage.classList.remove('is-opening');
         coverHint.textContent = os.realHome || os.tutorial?.active ? '연습 방에서는 다이어리를 쓸 수 없습니다.' : '주인만 읽고 쓸 수 있는 다이어리입니다.';
         tell('');
+      }
+      function keySound(e) {
+        if (closed || !loaded || input.disabled || !store.allowed() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+        // 한글 조합 키도 누를 때 한 번만 낸다. 조합 완료나 붙여넣기에서는 다시 내지 않는다.
+        if (e.key.length === 1 || ['Backspace', 'Delete', 'Enter', 'Process'].includes(e.key)) play('key');
       }
       function change(e) {
         if (!store.allowed()) { locked(); return; }
@@ -104,7 +109,7 @@ export function openDiaryApp(os, app) {
         if (closed || saving || !loaded) return;
         if (!store.allowed()) { locked(); return; }
         if (!input.value.trim() || diaryLength(input.value.trim()) > DIARY_LIMIT) {
-          tell('내용을 1자 이상 100자 이내로 적어 주세요.'); return;
+          tell(`내용을 1자 이상 ${DIARY_LIMIT}자 이내로 적어 주세요.`); return;
         }
         saving = true;
         input.disabled = true;
