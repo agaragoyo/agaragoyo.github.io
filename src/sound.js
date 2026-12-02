@@ -13,7 +13,7 @@ const EFFECTS = {
   // 컴퓨터를 켤 때. 부팅 화면이 끝나고 로그인 화면이 뜰 때 낸다(src/os.js의 boot). 사운드 담당이 고른 윈도우 XP 시작음이고 저작권은 마이크로소프트에 있다.
   // 기다렸다 내는 소리라 전원을 누른 순간에 만들어 둔다(src/main.js). vol은 귀가 느끼는 크기(BS.1770 통합)가 배경음악과 같은 -25 LUFS가 되게 정했다
   boot: { files: ['boot.mp3'], vol: 0.28 },
-  key: { files: ['key-1.mp3', 'key-2.mp3', 'key-3.mp3'], vol: 0.5 },   // 로그인 화면에서 아이디를 칠 때 한 글자마다
+  key: { files: ['key-1.mp3', 'key-2.mp3', 'key-3.mp3'], vol: 0.5 },   // 로그인 입력과 다이어리의 타자
   mouse: { files: ['mouse.mp3'], vol: 0.35 },                          // 화면 안을 누를 때
   step: { files: ['step-1.mp3', 'step-2.mp3', 'step-3.mp3'], vol: 0.4 }, // 아바타가 걸을 때 두 칸마다
   light: { files: ['light.mp3'], vol: 0.6 },                           // 불 끄고 켜기

@@ -1663,7 +1663,7 @@ button.user.other:disabled:hover { background: none; }
 .diary-ring::before, .diary-ring::after { content: ''; position: absolute; top: -1px; width: 5px; height: 8px; border-radius: 50%; background: #75727c; box-shadow: inset 1px 1px 2px #45444b; }
 .diary-ring::before { left: -2px; }
 .diary-ring::after { right: -2px; }
-.diary-records { flex: 1; min-height: 0; overflow-y: auto; padding-right: 8px; }
+.diary-records { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; padding-right: 8px; }
 .diary-entry { padding: 0 0 16px; margin-bottom: 16px; border-bottom: 1px dashed #e5cbd8; }
 .diary-entry time { display: grid; gap: 2px; color: #80566e; font-size: 14px; line-height: 1.6; }
 .diary-entry p { margin: 8px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 16px; line-height: 1.8; }

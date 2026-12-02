@@ -2,7 +2,7 @@
 import { STORAGE_DIARY } from './config.js';
 import { seat, movedFrom } from './seat.js';
 
-export const DIARY_LIMIT = 100;
+export const DIARY_LIMIT = 200;
 const segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('ko', { granularity: 'grapheme' }) : null;
 export const diaryCharacters = text => segmenter ? Array.from(segmenter.segment(text), part => part.segment) : Array.from(text);
 export const diaryLength = text => diaryCharacters(text).length;
