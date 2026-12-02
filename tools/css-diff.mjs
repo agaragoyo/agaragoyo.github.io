@@ -495,7 +495,8 @@ async function main() {
   await page.run(() => document.querySelector('.diary-cover').click());
   await sleep(1000);
   await check('다이어리 속지');
-  await page.run(() => document.querySelector('.diary-app').closest('.win').querySelector('.win-close').click());
+  await page.run(() => document.querySelector('.diary-closeup > .closeup-foot button').click());
+  await sleep(250);
   await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'));
   await check('책장');
   await clickText('.closeup .shelf-tools .btn', '고치기');

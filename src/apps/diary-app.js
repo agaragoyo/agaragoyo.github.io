@@ -3,23 +3,20 @@ import { h, reduceMotion } from '../util.js';
 import { prime, play } from '../sound.js';
 import { STORAGE_DIARY, STORAGE_SEAT } from '../config.js';
 import { createDiaryStore, DIARY_LIMIT, diaryCharacters, diaryLength } from '../diary-store.js';
+import { openCloseup } from '../closeup.js';
 
 const day = at => new Intl.DateTimeFormat('ko-KR', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' }).format(at);
 const clock = at => new Intl.DateTimeFormat('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }).format(at);
 
 export function openDiaryApp(os, app) {
-  os.hideToast?.();
-  return os.wm.open({
-    key: app.id, app, title: '다이어리', width: 860, height: 610,
-    build(body, win) {
-      body.classList.add('diary-app');
-      win.el.classList.add('diary-win');
-      win.el.setAttribute('role', 'dialog');
-      win.el.setAttribute('aria-label', '다이어리');
+  return openCloseup(os, {
+    key: app.id, title: '다이어리', className: 'diary-app', closeLabel: '내려놓기', closeTip: '',
+    build(body, cu) {
+      cu.el.classList.add('diary-closeup');
       const store = createDiaryStore(() => os.mode === 'edit' && !os.realHome && !os.tutorial?.active);
       let opened = false, closed = false, saving = false, loaded = false;
       let flipTimer = null;
-      const status = h('p', { className: 'meta diary-status', role: 'status' });
+      const status = h('p', { className: 'diary-status', role: 'status', hidden: true });
       const list = h('div', { className: 'diary-records', 'aria-label': '지난 다이어리 기록' });
       const count = h('span', { className: 'diary-count', 'aria-live': 'polite' }, `0 / ${DIARY_LIMIT}자`);
       const input = h('textarea', { className: 'diary-input', rows: 6, disabled: true, 'aria-label': '다이어리 내용', placeholder: '오늘의 이야기를 100자 이내로 적어 주세요.', oninput: change, oncompositionend: () => change({ isComposing: false }) });
@@ -29,7 +26,7 @@ export function openDiaryApp(os, app) {
         h('section', { className: 'diary-page diary-history' }, h('h2', {}, '지난 기록'), list),
         h('section', { className: 'diary-page diary-writing' }, h('h2', {}, '오늘의 기록'), date,
           h('form', { className: 'diary-form', onsubmit: save }, input,
-            h('div', { className: 'diary-writing-actions' }, count, submit)),
+            h('div', { className: 'diary-writing-actions' }, count, submit)), status,
           h('p', { className: 'diary-private' }, '이 브라우저의 내 사용자에게만 저장됩니다.')),
         h('div', { className: 'diary-binder', 'aria-hidden': 'true' },
           [4, 16, 20, 34, 47, 51, 65, 69, 82, 96].map(at => h('span', { className: 'diary-ring', style: { top: `${at}%` } }))));
@@ -42,6 +39,10 @@ export function openDiaryApp(os, app) {
       const stage = h('div', { className: 'diary-cover-stage' }, cover,
         [1, 2, 3].map(n => h('span', { className: `diary-leaf diary-leaf-${n}`, 'aria-hidden': 'true' })), coverHint);
 
+      function tell(text) {
+        status.textContent = text;
+        status.hidden = !text;
+      }
       function locked() {
         clearTimeout(flipTimer);
         list.replaceChildren();
@@ -55,7 +56,7 @@ export function openDiaryApp(os, app) {
         stage.hidden = false;
         stage.classList.remove('is-opening');
         coverHint.textContent = os.realHome || os.tutorial?.active ? '연습 방에서는 다이어리를 쓸 수 없습니다.' : '주인만 읽고 쓸 수 있는 다이어리입니다.';
-        status.textContent = '내 컴퓨터로 돌아가 내 다이어리를 열어 주세요.';
+        tell('');
       }
       function change(e) {
         if (!store.allowed()) { locked(); return; }
@@ -77,7 +78,7 @@ export function openDiaryApp(os, app) {
         opened = true;
         cover.disabled = true;
         body.classList.add('diary-opening');
-        status.textContent = '';
+        tell('');
         book.hidden = false;
         prime('use-book'); play('use-book');
         const finish = () => {
@@ -86,8 +87,7 @@ export function openDiaryApp(os, app) {
           // 펼치는 중에는 기본 속지만 보이고, 마지막 종이가 넘어간 뒤 기록과 작성 칸을 표시한다.
           try {
             renderRecords(); loaded = true;
-            status.textContent = '한 번에 100자까지 기록할 수 있습니다. 날짜와 시각은 자동으로 찍힙니다.';
-          } catch { status.textContent = '기록을 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요.'; }
+          } catch { tell('기록을 불러오지 못했습니다. 다이어리를 닫았다가 다시 열어 주세요.'); }
           input.disabled = !loaded;
           stage.hidden = true;
           body.classList.remove('diary-opening');
@@ -104,7 +104,7 @@ export function openDiaryApp(os, app) {
         if (closed || saving || !loaded) return;
         if (!store.allowed()) { locked(); return; }
         if (!input.value.trim() || diaryLength(input.value.trim()) > DIARY_LIMIT) {
-          status.textContent = '내용을 1자 이상 100자 이내로 적어 주세요.'; return;
+          tell('내용을 1자 이상 100자 이내로 적어 주세요.'); return;
         }
         saving = true;
         input.disabled = true;
@@ -117,11 +117,11 @@ export function openDiaryApp(os, app) {
           input.value = '';
           list.scrollTop = 0;
           date.textContent = day(Date.now());
-          status.textContent = '기록을 남겼습니다.';
+          tell('기록을 남겼습니다.');
         } catch {
           if (closed) return;
           if (!store.allowed()) { locked(); return; }
-          status.textContent = '기록을 저장하지 못했습니다. 내용을 복사한 뒤 저장 공간을 확인해 주세요.';
+          tell('기록을 저장하지 못했습니다. 내용을 복사한 뒤 저장 공간을 확인해 주세요.');
         } finally {
           saving = false;
           if (!closed && store.allowed()) { input.disabled = false; change(); }
@@ -131,13 +131,12 @@ export function openDiaryApp(os, app) {
         if (closed || ![null, STORAGE_DIARY, STORAGE_SEAT].includes(e.key)) return;
         if (!store.allowed()) { locked(); return; }
         if (opened && loaded) {
-          try { renderRecords(); } catch { status.textContent = '기록을 다시 불러오지 못했습니다. 창을 닫았다가 다시 열어 주세요.'; }
+          try { renderRecords(); } catch { tell('기록을 다시 불러오지 못했습니다. 다이어리를 닫았다가 다시 열어 주세요.'); }
         }
       }
-      body.append(h('div', { className: 'diary-desk' }, book, stage), status);
+      body.append(h('div', { className: 'diary-desk' }, book, stage));
       if (store.allowed()) {
-        coverHint.textContent = '표지를 눌러 나만의 이야기를 적어 보세요.';
-        status.textContent = '다이어리 내용은 친구에게 공개되지 않습니다.';
+        coverHint.textContent = '다이어리는 나만 볼 수 있습니다.';
       } else locked();
       window.addEventListener('storage', onStorage);
       return () => { closed = true; clearTimeout(flipTimer); input.value = ''; list.replaceChildren(); window.removeEventListener('storage', onStorage); };

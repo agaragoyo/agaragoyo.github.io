@@ -1638,22 +1638,12 @@ button.user.other:disabled:hover { background: none; }
 .wall-swatch[aria-pressed="true"], .floor-swatch[aria-pressed="true"] { border-color: var(--win-bar-b); box-shadow: 0 0 0 2px var(--win-bar-b); }
 
 /* 다이어리. 표지와 페이지 연출은 이 창 안에만 두고, 실제 기록은 사용자별로 따로 저장한다. */
-.win.diary-win, .win.diary-win.inactive { padding: 0; border-radius: 0; background: transparent; box-shadow: none; }
-.win.diary-win > .win-bar { padding: 0 6px; border-radius: 0; background: transparent; text-shadow: none; }
-.win.diary-win > .win-bar > :not(.win-btns) { display: none; }
-.win.diary-win .win-btns { margin-left: auto; }
-.win.diary-win .win-btn { border-color: #c7b6c1; background: #faf6f9; color: #594b59; }
-.win.diary-win .win-btn:hover { background: #efdee7; }
-.win.diary-win > .win-body { padding: 4px 8px 8px; background: transparent; overflow: hidden; }
-.win.diary-win .diary-cover-stage { background: transparent; }
-.win.diary-win .diary-cover-hint { padding: 4px 8px; border-radius: 4px; background: var(--win-paper); }
-.win.diary-win .diary-status { padding: 4px 8px; border-radius: 4px; background: var(--win-paper); }
-.diary-app { display: flex; flex-direction: column; gap: 10px; }
+.diary-app { display: flex; flex-direction: column; width: 860px; max-width: calc(100% - 64px); height: 560px; color: #493742; font-size: 16px; line-height: 1.6; }
+.diary-closeup > .closeup-foot > span { display: none; }
 .diary-app [hidden] { display: none !important; }
 .diary-app:not(.diary-ready) .diary-page > * { visibility: hidden; }
-.diary-app.diary-opening .diary-status { visibility: hidden; }
 .diary-desk { position: relative; flex: 1; min-height: 0; }
-.diary-cover-stage { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 20px; perspective: 1200px; background: var(--win-paper); }
+.diary-cover-stage { position: absolute; inset: 0; z-index: 2; display: grid; place-content: center; justify-items: center; gap: 20px; perspective: 1200px; }
 .diary-cover { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; width: 270px; height: 360px; padding: 28px; border: 2px solid #693a35; border-radius: 4px 12px 12px 4px; background: repeating-linear-gradient(0deg, #a85852 0 2px, #aa5b55 2px 4px); color: #fff0cf; box-shadow: inset 16px 0 #87423c, inset 19px 0 #bc7770, 7px 7px 0 #dfd6bf, 9px 9px 0 #7d7168, 12px 14px 14px #0003; font: inherit; cursor: var(--cur-hand); transform-origin: left center; }
 .diary-cover:focus-visible { outline: 3px solid #f0a938; outline-offset: 7px; }
 .diary-cover:disabled { cursor: var(--cur-arrow); }
@@ -1661,11 +1651,12 @@ button.user.other:disabled:hover { background: none; }
 .diary-cover-rule { width: 100px; height: 1px; background: #e8c595; }
 .diary-cover-name { max-width: 100%; font-size: 16px; text-align: center; overflow-wrap: anywhere; }
 .diary-cover-prompt { position: absolute; bottom: 36px; font-size: 14px; }
-.diary-cover-hint { max-width: 100%; margin: 0; text-align: center; font-size: 16px; }
+.diary-cover-hint { max-width: 100%; margin: 0; padding: 4px 8px; border-radius: 4px; background: #fff; color: #493742; text-align: center; font-size: 16px; }
 .diary-book { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); height: 100%; min-height: 0; padding: 14px; border: 1px solid #e4bccc; border-radius: 2px; background-color: #f7e1eb; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='%23cf91ac'%3E%3Cellipse cx='12' cy='6.5' rx='3' ry='4.4'/%3E%3Cellipse cx='12' cy='6.5' rx='3' ry='4.4' transform='rotate(72 12 12)'/%3E%3Cellipse cx='12' cy='6.5' rx='3' ry='4.4' transform='rotate(144 12 12)'/%3E%3Cellipse cx='12' cy='6.5' rx='3' ry='4.4' transform='rotate(216 12 12)'/%3E%3Cellipse cx='12' cy='6.5' rx='3' ry='4.4' transform='rotate(288 12 12)'/%3E%3C/g%3E%3Ccircle cx='12' cy='12' r='2.2' fill='%23f9e6ef'/%3E%3C/svg%3E"); background-size: 14px 14px; box-shadow: 3px 4px 0 #ead9e1, 5px 6px 0 #c5afb9; }
 .diary-page { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 22px 24px; color: #493742; background-color: #fff; background-image: radial-gradient(#e4dfe7 .65px, transparent .8px); background-size: 8px 8px; }
 .diary-history { padding-right: 32px; border-right: 1px solid #e8e1e9; box-shadow: inset -12px 0 14px -14px #8b829b; }
 .diary-writing { padding-left: 32px; box-shadow: inset 12px 0 14px -14px #8b829b; }
+.diary-page p { margin: 0 0 10px; }
 .diary-page h2 { margin: 0 0 16px; color: #704e65; font-size: 20px; font-weight: normal; }
 .diary-binder { position: absolute; z-index: 1; top: 24px; bottom: 24px; left: calc(50% - 7px); width: 14px; border: 1px solid #c4b6c7; border-radius: 3px; background: linear-gradient(90deg, #a6abb9, #e9d0e2 32%, #c6d3e2 55%, #cba2bf 78%, #c5c9d4); box-shadow: 1px 0 3px #6f6c7c33; pointer-events: none; }
 .diary-ring { position: absolute; left: -14px; width: 40px; height: 8px; border: 1px solid #7a7c85; border-radius: 5px; background: linear-gradient(#b4b5bf, #fff 28%, #d0ced7 47%, #8d8c99 70%, #d8d7df); box-shadow: 0 1px 2px #53505e66; }
@@ -1684,7 +1675,7 @@ button.user.other:disabled:hover { background: none; }
 .diary-writing-actions { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .diary-count { font-size: 14px; }
 .diary-page .diary-private { margin: auto 0 0; padding-top: 20px; color: #80566e; font-size: 14px; }
-.diary-app .diary-status { flex: none; min-height: 44px; margin: 0; }
+.diary-app .diary-status { margin: 12px 0 0; font-size: 14px; color: #80566e; }
 .diary-leaf { display: none; position: absolute; z-index: 3; left: 50%; top: 14px; width: calc(50% - 14px); height: calc(100% - 28px); border: 2px solid #ebc7d9; background-color: #fff; background-image: radial-gradient(#e4dfe7 .65px, transparent .8px); background-size: 8px 8px; transform-origin: left center; pointer-events: none; }
 .diary-cover-stage.is-opening { background: transparent; pointer-events: none; }
 .diary-cover-stage.is-opening .diary-cover { animation: diary-cover-open .9s ease-in forwards; }
