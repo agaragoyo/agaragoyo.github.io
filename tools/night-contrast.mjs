@@ -35,6 +35,7 @@ const ERAS = ['2005'];
 const OPEN = ['games', 'room', 'share', 'music', 'labs', 'shu-ramen', 'pet'];
 // 가구를 눌러 여는 화면(가구 가까이 보기와 가구 창). 점검용 집의 가구로 연다.
 // [이름, 가구 id, 다 열렸는지 보는 선택자, 그 화면에서 차례로 눌러 더 열어 볼 단추의 글자]
+// 다음 화면을 기다려야 하는 단추는 [글자, 기다릴 선택자]로 적는다.
 // 가구 화면을 새로 만들면 여기에 한 줄을 더하고, 그 가구가 점검용 집에 없으면 TEST_HOME에도 놓는다.
 const SCREENS = [
   ['책장', 'bookshelf', '.closeup .book-cover', ['고치기']],
@@ -49,7 +50,7 @@ const SCREENS = [
   ['컴퓨터', 'computer', '#windows .computer-app', ['고치기']],
   ['디카', 'camera', '#windows .camera-ready', []],
   ['디카 앨범', 'camera', '#windows .camera-ready', ['앨범 0']],
-  ['다이어리 표지', 'diary', '#windows .diary-cover', ['다이어리 표지 펼치기']],
+  ['다이어리 표지', 'diary', '#windows .diary-cover', [['다이어리 표지 펼치기', '#windows .diary-ready']]],
 ];
 // 원래 있고 화면에서 읽히는 낮은 대비는 여기에 이유와 함께 적는다. 재는 값이 min 아래로 더 떨어지면 다시 실패로 센다.
 // 적는 모양: { era: '2005', selector: '.win:not(.inactive) .win-title', min: 3, why: '화면에서 읽히는 이유' }
@@ -457,7 +458,11 @@ async function main() {
     };
     await page.run(plantHome, TEST_HOME);
     // 올린 방을 잊은 기록을 심으면 내 바탕화면에 들어갈 때 공유 링크 끊김 창이 저절로 뜬다(src/os.js의 tellLost)
-    await page.run(() => localStorage.setItem('agarago.cloud', JSON.stringify({ lost: { id: 'Lost1234', handle: null, why: 'OTHER_OWNER', told: false } })));
+    await page.run(() => {
+      localStorage.setItem('agarago.cloud', JSON.stringify({ lost: { id: 'Lost1234', handle: null, why: 'OTHER_OWNER', told: false } }));
+      // 새 사용자의 진행 상태를 끝내야 주인 전용 가구의 실제 내용도 잴 수 있다.
+      localStorage.setItem('agarago.tutorial', JSON.stringify({ active: false, passed: {} }));
+    });
     await page.send('Page.navigate', { url: 'about:blank' });
     await page.send('Page.navigate', { url: base });
     await until(page, s => s.ready, `${base} 주소가 다시 뜨지 않았다`);
@@ -493,8 +498,14 @@ async function main() {
       }
       await sleep(250);
       await measure(name);
-      for (const label of more) {
+      for (const step of more) {
+        const [label, after] = Array.isArray(step) ? step : [step, null];
         if (!(await page.run(pressButton, label))) throw new Stop(`${name} 화면에 "${label}" 단추가 없다. 단추 이름이 바뀌었으면 SCREENS도 고친다.`);
+        const started = Date.now();
+        while (after && !(await page.run(sel => !!document.querySelector(sel), after))) {
+          if (Date.now() - started > 15000) throw new Stop(`${name}의 ${label} 뒤 화면이 열리지 않았다(${after}).`);
+          await sleep(80);
+        }
         await sleep(250);
         await measure(`${name}의 ${label}`);
       }
