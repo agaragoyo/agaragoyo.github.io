@@ -3553,7 +3553,8 @@ async function walk(page, base) {
 
   // ---------- 기본 앱 창 ----------
   await use('diary', () => !!document.querySelector('.diary-cover'), '다이어리 표지');
-  await closeWindows();
+  await page.run(() => document.querySelector('.diary-closeup > .closeup-foot button').click());
+  await until(page, () => !document.querySelector('.diary-closeup'), 3000);
   for (const id of ['room', 'games', 'share', 'music']) {
     await (id === 'games' ? openGames() : openIcon(id));
     check(id === 'games' ? '시작 메뉴의 게임 줄이 창을 연다' : `바탕화면의 ${id} 아이콘이 창을 연다`, await until(page, () => document.querySelectorAll('#windows .win').length === 1, 3000));

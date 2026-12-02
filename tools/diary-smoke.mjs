@@ -19,7 +19,10 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   const fill = text => page.run(t => {
     const input = document.querySelector('.diary-input'); input.value = t; input.dispatchEvent(new InputEvent('input', { bubbles: true }));
   }, text);
-  const close = () => page.run(() => document.querySelector('.diary-app').closest('.win').querySelector('.win-close').click());
+  const close = async () => {
+    await click('.diary-closeup > .closeup-foot button');
+    await until(() => !document.querySelector('.diary-closeup'));
+  };
   const snap = async name => {
     if (!shots) return;
     await page.run(async () => document.fonts.ready);
@@ -59,12 +62,29 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   await mine(); await open();
   check('다이어리를 누르면 속지 대신 표지가 먼저 보인다', await page.run(() => !document.querySelector('.diary-cover-stage').hidden && document.querySelector('.diary-book').hidden));
   check('표지를 열기 전에는 기록을 그리지 않고 작성도 막는다', await page.run(() => !document.querySelector('.diary-entry') && document.querySelector('.diary-input').disabled && document.querySelector('.diary-book').inert));
-  check('다이어리의 파란 제목 줄과 테두리는 없고 창 조작 단추는 남는다', await page.run(() => {
-    const win = document.querySelector('.diary-win');
-    return getComputedStyle(win).backgroundImage === 'none' && getComputedStyle(win).boxShadow === 'none'
-      && getComputedStyle(win.querySelector('.win-bar')).backgroundImage === 'none'
-      && getComputedStyle(win.querySelector('.win-title')).display === 'none'
-      && [...win.querySelectorAll('.win-btn')].every(b => b.getClientRects().length > 0);
+  const dim = color => {
+    const p = String(color).match(/[\d.]+/g)?.map(Number) || [];
+    return p[0] === 13 && p[1] === 11 && p[2] === 20 && Math.abs(p[3] - 179 / 255) < 0.01;
+  };
+  const opening = await page.run(() => {
+    const root = document.querySelector('.diary-closeup');
+    return { zoom: root.matches('.closeup.zoom'),
+      durations: root.querySelector('.diary-app').getAnimations().map(a => a.effect.getTiming().duration),
+      colors: root.getAnimations().flatMap(a => a.effect.getKeyframes().map(f => f.backgroundColor).filter(Boolean)) };
+  });
+  check('시험지처럼 가구 자리에서 확대되며 주변이 어두워진다', opening.zoom && opening.durations.includes(400) && opening.colors.some(dim), JSON.stringify(opening));
+  await page.run(async () => Promise.all(document.querySelector('.diary-closeup').getAnimations({ subtree: true }).map(a => a.finished)));
+  const opened = await page.run(() => {
+    const root = document.querySelector('.diary-closeup');
+    return { color: getComputedStyle(root).backgroundColor, bar: !!root.querySelector('.win-bar'), button: root.querySelector('.closeup-foot button').textContent };
+  });
+  check('파란 창 틀 없이 주변을 어둡게 덮고 내려놓기 단추를 표시한다', dim(opened.color) && !opened.bar && opened.button === '내려놓기', JSON.stringify(opened));
+  check('표지 안내를 비공개 문구로 바꿔 가운데에 놓고 맨 아래 안내줄은 없앤다', await page.run(() => {
+    const hint = document.querySelector('.diary-cover-hint'), r = hint.getBoundingClientRect();
+    const cover = document.querySelector('.diary-cover').getBoundingClientRect();
+    return hint.textContent === '다이어리는 나만 볼 수 있습니다.' && getComputedStyle(hint).textAlign === 'center'
+      && Math.abs(r.left + r.width / 2 - cover.left - cover.width / 2) < 1
+      && !document.querySelector('.diary-desk + .diary-status') && document.querySelector('.diary-status').hidden;
   }));
   await snap('diary-cover');
   await click('.diary-cover');
@@ -85,10 +105,14 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
     && getComputedStyle(document.querySelector('.diary-page')).backgroundImage.includes('radial-gradient')));
   check('기록 전에는 빈 목록과 0자 표시가 보인다', await page.run(() => !!document.querySelector('.diary-empty') && document.querySelector('.diary-count').textContent === '0 / 100자' && document.querySelector('.diary-form button').disabled));
   await snap('diary-pages-empty');
-  await click('.diary-win .win-min');
-  check('파란 줄을 없앤 뒤에도 최소화할 수 있다', await page.run(() => document.querySelector('.diary-win').hidden));
-  await page.run(() => [...document.querySelectorAll('#tasks button')].find(b => b.textContent.includes('다이어리')).click());
-  check('작업 표시줄로 다이어리를 다시 열 수 있다', await page.run(() => !document.querySelector('.diary-win').hidden));
+  await page.run(() => { document.activeElement?.blur(); window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+  await until(() => !document.querySelector('.diary-closeup'));
+  check('Esc로 다이어리를 내려놓으면 어두운 덮개가 사라지고 가구가 돌아온다', await page.run(() => !document.querySelector('.diary-closeup') && document.querySelector('#wallpaper .furn[data-id="diary"]').style.visibility === ''));
+  await open();
+  await page.run(() => document.querySelector('.diary-closeup').click());
+  await until(() => !document.querySelector('.diary-closeup'));
+  check('어두운 바깥을 눌러도 다이어리를 내려놓는다', await page.run(() => !document.querySelector('.diary-closeup')));
+  await open(); await unfold();
   await fill('가'.repeat(99) + '😀');
   check('한글과 이모지를 각각 한 자로 세어 100자까지 적는다', await page.run(() => document.querySelector('.diary-count').textContent === '100 / 100자' && document.querySelector('.diary-input').value.endsWith('😀')));
   const before = await page.run(() => Date.now());
