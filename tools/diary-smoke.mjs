@@ -259,6 +259,20 @@ export async function runDiaryChecks(page, base, onCheck = () => {}, shots = nul
   await page.run(() => document.querySelector('.diary-form').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
   check('손님이 저장 이벤트를 보내도 내 기록이 바뀌지 않는다', (await records()).length === 3);
   await snap('diary-guest');
+  // 쓰다가 내려놓은 글은 다시 펼치면 돌아오고, 그사이 사용자가 바뀌었으면 채우지 않는다(이 탭의 메모리에만 둔다)
+  await mine(); await open(); await unfold();
+  await page.run(() => { const i = document.querySelector('.diary-input'); i.value = '쓰다 만 글'; i.dispatchEvent(new InputEvent('input', { bubbles: true })); });
+  await page.run(() => document.querySelector('.diary-closeup').click());
+  await until(() => !document.querySelector('.diary-closeup'));
+  await open(); await unfold();
+  check('쓰다가 바깥을 눌러 내려놓아도 다시 펼치면 쓰던 글이 남아 있다', await page.run(() => document.querySelector('.diary-input').value === '쓰다 만 글'
+    && document.querySelector('.diary-count').textContent === '6 / 200자' && !document.querySelector('.diary-form button').disabled));
+  await close();
+  await page.run(async () => (await import(new URL('src/seat.js', document.baseURI))).reseat());
+  await open(); await unfold();
+  check('그사이 이 컴퓨터의 사용자가 바뀌었으면 쓰던 글을 채우지 않는다', await page.run(() => document.querySelector('.diary-input').value === ''));
+  check('작성 칸 아래 안내는 이 컴퓨터에만 저장된다고 알린다', await page.run(() => document.querySelector('.diary-private').textContent === '이 컴퓨터에만 저장됩니다.'));
+  await close();
   await mine();
   const firstDrawer = await page.run(async () => {
     const d = await import(new URL('src/user-drawers.js', document.baseURI));

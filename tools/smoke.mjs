@@ -1187,6 +1187,32 @@ const savedGreeting = () => JSON.parse(localStorage.getItem('agarago.home.v3') |
 const nameSubmit =v => { const f = document.querySelector('#windows .name-app form'); if (!f) return false; f.querySelector('input[type="text"]').value = v; f.requestSubmit(); return true; };
 // 저장된 내 집의 주인 이름(src/login.js의 로그인 화면과 os.saveHome이 쓰는 값)
 const savedOwner = () => JSON.parse(localStorage.getItem('agarago.home.v3') || 'null')?.owner ?? null;
+// 디카 앨범(IndexedDB)에 사진 칸을 바로 넣는다. owners: 사진마다의 주인(앨범 번호). 여는 모양은 src/camera-album.js와 같다
+const putPhotos = owners => new Promise((resolve, reject) => {
+  const req = indexedDB.open('agarago.camera', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('photos', { keyPath: 'id' }).createIndex('owner', 'owner');
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const db = req.result, tx = db.transaction('photos', 'readwrite');
+    owners.forEach((owner, i) => tx.objectStore('photos').put({ id: `smoke-${i}-${owner}`, owner, createdAt: Date.now() + i }));
+    tx.oncomplete = () => { db.close(); resolve(true); };
+    tx.onerror = () => { db.close(); reject(tx.error); };
+  };
+});
+// 디카 앨범에 남은 사진의 주인들이 want(앨범 번호를 정렬해 쉼표로 이은 글. 다 지웠으면 '')와 같은지
+const photosLeft = want => new Promise((resolve, reject) => {
+  const req = indexedDB.open('agarago.camera', 1);
+  req.onupgradeneeded = () => req.result.createObjectStore('photos', { keyPath: 'id' }).createIndex('owner', 'owner');
+  req.onerror = () => reject(req.error);
+  req.onsuccess = () => {
+    const db = req.result, all = db.transaction('photos').objectStore('photos').getAll();
+    all.onsuccess = () => { db.close(); resolve(all.result.map(p => p.owner).sort().join() === want); };
+    all.onerror = () => { db.close(); reject(all.error); };
+  };
+});
+const ALBUM_A = '22222222-2222-4222-8222-222222222222';
+const ALBUM_B = '33333333-3333-4333-8333-333333333333';
+const ALBUM_C = '77777777-7777-4777-8777-777777777777';
 // 최근에 놀러 간 집의 기억(agarago.recent, src/neighbors.js의 recentVisits). recentAt(i): i번째 집이나 null, recentIds(): 방 번호들
 const recentAt = i => JSON.parse(localStorage.getItem('agarago.recent') || '[]')[i] ?? null;
 const recentIds = () => JSON.parse(localStorage.getItem('agarago.recent') || '[]').map(v => v.room);
@@ -2555,13 +2581,16 @@ async function walk(page, base) {
     await probe('고정한 방이라 막힌 사용자 지우기');
     await boot({ store: mineStore(locked), server: serverWith(minjiAccount), seen: MINE });
     check('고정한 방이어도 비밀번호가 있으면 이 컴퓨터에서 지우기를 보인다', (await links()) === '다른 아이디로 로그인,새 사용자 만들기,이 컴퓨터에서 지우기', await links());
+    await page.run(id => localStorage.setItem('agarago.camera-album', JSON.stringify(id)), ALBUM_A);
+    await page.run(putPhotos, [ALBUM_A, ALBUM_C]);
     await btn('.reset-link', '이 컴퓨터에서 지우기');
     await btn('.reset-row .btn', '지우기');
     check('고정한 방이어도 지울 수 있다', await toastIs('민지의 집을 이 컴퓨터에서 지웠습니다.') && (await page.run(savedOwner)) === null);
+    check('이 컴퓨터에서 지우기는 디카 사진도 지우고, 남은 사용자가 없으면 주인 없는 사진까지 지운다', await until(page, photosLeft, 3000, ''));
     await extraNeighbor(page, null);
 
     // ---------- 이 컴퓨터에서 지우기 ----------
-    const OUT_LINES = '서버의 방은 그대로이고, 다시 로그인하면 이어집니다.|최근에 놀러 간 집과 푼 시험지, 파일 정리 10의 다 정리 횟수는 돌아오지 않습니다.';
+    const OUT_LINES = '서버의 방은 그대로이고, 다시 로그인하면 이어집니다.|다이어리와 디카 사진, 최근에 놀러 간 집과 푼 시험지, 파일 정리 10의 다 정리 횟수는 돌아오지 않습니다.';
     const takeOut = async () => {
       await btn('.reset-link', '이 컴퓨터에서 지우기');
       return btn('.reset-row .btn', '지우기');
@@ -2831,8 +2860,11 @@ async function walk(page, base) {
 
     await boot({ store: mineStore(linked), server: serverWith() });
     const seatBefore = await page.run(() => localStorage.getItem('agarago.seat'));
+    await page.run(id => localStorage.setItem('agarago.camera-album', JSON.stringify(id)), ALBUM_A);
+    await page.run(putPhotos, [ALBUM_A, ALBUM_C]);
     await btn('.reset-link', '이 컴퓨터 초기화');
     await btn('.reset-row .btn', '지우기');
+    check('이 컴퓨터 초기화는 디카 사진을 앨범째 지운다', await until(page, photosLeft, 3000, ''));
     check('초기화도 사용자가 바뀌었다는 표시를 남긴다', await until(page, () => !!document.querySelector('.user.new input[aria-label="닉네임"]'), 5000) && seatBefore === null && !!(await page.run(() => localStorage.getItem('agarago.seat'))));
     check('초기화는 설정을 남긴다', (await page.run(() => JSON.parse(localStorage.getItem('agarago.settings') || 'null')?.sound)) === false);
 
@@ -2959,12 +2991,20 @@ async function walk(page, base) {
     await btn('.reset-link', '다른 아이디로 로그인');
     check('다섯 명이면 다른 아이디로 로그인도 먼저 지우라고 알린다', await toastIs(FULL_TEXT) && !(await page.run(() => !!document.querySelector('.sign-in'))));
 
-    // 서랍의 사용자 지우기
+    // 서랍의 사용자 지우기. 지울 사용자(셋)의 앨범 번호는 서랍 칸에 있고, 앉은 사용자(나리)의 사진은 남아야 한다
+    await page.run(([gone, kept]) => {
+      const u = JSON.parse(localStorage.getItem('agarago.users'));
+      u.list.find(x => x.id === 'ccccccc3').keys['agarago.camera-album'] = JSON.stringify(gone);
+      localStorage.setItem('agarago.users', JSON.stringify(u));
+      localStorage.setItem('agarago.camera-album', JSON.stringify(kept));
+    }, [ALBUM_B, ALBUM_C]);
+    await page.run(putPhotos, [ALBUM_B, ALBUM_C]);
     await page.run(() => { window.__requests.length = 0; });
     await btn('.reset-link', '사용자 지우기');
     await pickDrop('셋');
-    check('링크가 없는 다른 사용자의 지우기 확인은 이 컴퓨터 초기화와 같고 누구의 것인지 적는다', (await asked()).lines === '이 컴퓨터에 저장된 셋의 집과 게임 기록을 지웁니다.|되돌릴 수 없습니다.', JSON.stringify(await asked()));
+    check('링크가 없는 다른 사용자의 지우기 확인은 이 컴퓨터 초기화와 같고 누구의 것인지 적는다', (await asked()).lines === '이 컴퓨터에 저장된 셋의 집과 게임 기록, 다이어리, 디카 사진을 지웁니다.|되돌릴 수 없습니다.', JSON.stringify(await asked()));
     await btn('.reset-row .btn', '지우기');
+    check('서랍의 사용자를 지우면 그 사용자의 디카 사진만 지운다', await until(page, photosLeft, 3000, ALBUM_C));
     check('링크가 없는 다른 사용자는 서버에 묻지 않고 서랍에서만 지운다', await toastIs('셋의 집을 이 컴퓨터에서 지웠습니다.') && (await others()) === '민지아이디 민지,하나,둘' && (await bigUser()) === '나리내 컴퓨터'
       && (await requests()).filter(r => !r.startsWith('GET /homes')).length === 0, (await requests()).join(' / '));
     // 비밀번호가 있는 다른 사용자. 그 사용자가 서버의 방을 알던 브라우저로 두고, 서버에 닿지 못하는 한 번을 먼저 본다
@@ -2991,7 +3031,7 @@ async function walk(page, base) {
     await page.run(() => { window.__requests.length = 0; });
     await btn('.reset-link', '사용자 지우기');
     await pickDrop('민지');
-    check('링크만 있는 다른 사용자의 지우기 확인은 링크의 방과 쪽지, 아이디도 지운다고 알린다', (await asked()).lines === '이 컴퓨터에 저장된 민지의 집과 게임 기록을 지웁니다.|링크의 방과 쪽지, 아이디도 지웁니다. 되돌릴 수 없습니다.', JSON.stringify(await asked()));
+    check('링크만 있는 다른 사용자의 지우기 확인은 링크의 방과 쪽지, 아이디도 지운다고 알린다', (await asked()).lines === '이 컴퓨터에 저장된 민지의 집과 게임 기록, 다이어리, 디카 사진을 지웁니다.|링크의 방과 쪽지, 아이디도 지웁니다. 되돌릴 수 없습니다.', JSON.stringify(await asked()));
     await btn('.reset-row .btn', '지우기');
     check('링크만 있는 다른 사용자를 지우면 서버의 방과 아이디를 지우고 앞 사용자를 다시 앉힌다', await toastIs('민지의 집을 이 컴퓨터에서 지웠습니다.') && await page.run(id => !window.__cloudRooms().includes(id) && !('민지' in window.__handles), MINE)
       && (await page.run(savedOwner)) === '나리' && (await cloudState()).uid === 'nari-uid' && (await shelf()) === null && (await others()) === '', (await requests()).join(' / '));
@@ -3007,7 +3047,7 @@ async function walk(page, base) {
     await boot({ store: withUsers(mineStore(null), [plainDrawer('ccccccc1', '하나')]), server: serverWith() });
     check('다른 사용자가 있으면 링크가 없는 내 사용자도 이 컴퓨터 초기화 대신 이 컴퓨터에서 지우기가 보인다', (await links()) === '다른 아이디로 로그인,새 사용자 만들기,이 컴퓨터에서 지우기,사용자 지우기', await links());
     await btn('.reset-link', '이 컴퓨터에서 지우기');
-    check('그 확인 줄에는 누구의 것인지 적는다', (await asked()).lines === '이 컴퓨터에 저장된 민지의 집과 게임 기록을 지웁니다.|되돌릴 수 없습니다.', JSON.stringify(await asked()));
+    check('그 확인 줄에는 누구의 것인지 적는다', (await asked()).lines === '이 컴퓨터에 저장된 민지의 집과 게임 기록, 다이어리, 디카 사진을 지웁니다.|되돌릴 수 없습니다.', JSON.stringify(await asked()));
     await btn('.reset-row .btn', '지우기');
     check('지우면 다른 사용자가 내 사용자 칸에 서고 알린다', await toastIs('민지의 집을 이 컴퓨터에서 지웠습니다.') && (await bigUser()) === '하나내 컴퓨터' && (await others()) === '' && (await shelf()) === null);
 
