@@ -129,11 +129,13 @@ export function promoteNext() {
   return (next && swapTo(next.id)) || null;
 }
 
-// 서랍 한 칸을 지운다(서버에 할 일이 없는 사용자 지우기). 지웠으면 true다
+// 서랍 한 칸을 지운다(서버에 할 일이 없는 사용자 지우기). 지웠으면 그 칸의 키를(부르는 쪽이 저장소 밖의 디카 사진을 지울 앨범 번호를 읽는다),
+// 그 칸이 없거나 지우지 못했으면 null을 돌려준다
 export function dropDrawer(id) {
   const now = read();
-  if (!now.list.some(d => d.id === id)) return false;
-  return write({ ...now, list: now.list.filter(d => d.id !== id) });
+  const gone = now.list.find(d => d.id === id);
+  if (!gone || !write({ ...now, list: now.list.filter(d => d !== gone) })) return null;
+  return gone.keys;
 }
 
 // 부팅할 때 부른다. 바꿔 끼우다 꺼졌으면 마저 하고, 새 사용자를 들이다 꺼졌으면 떠난 사용자를 다시 앉힌다(반쯤 만든 새 사용자는 지운다)

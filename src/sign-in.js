@@ -18,6 +18,7 @@ import { unpackHome, keepBest, usePet, wipeUser, dropPicture } from './home-stor
 import { setMyLook } from './look.js';
 import { drawers, swapTo, clearSeat, seatDone, promoteNext, dropDrawer } from './user-drawers.js';
 import { pinnedHere, pinnedRoom, brLines } from './neighbors.js';
+import { ALBUM_KEY, albumOf, seatedAlbum, forgetAlbum } from './camera-album.js';
 import { keyPicture } from './user-pictures.js';
 import { h, wait } from './util.js';
 
@@ -30,10 +31,14 @@ export const FULL = [`이 컴퓨터에는 사용자를 ${MAX_USERS}명까지 둘
 export const noSpace = what => [`브라우저의 저장 공간이 부족해 ${what} 못했습니다.`, '다른 사용자를 지운 뒤 다시 시도해 주세요.'];
 
 // 이 컴퓨터에서 지우기 전에 보이는 것(비밀번호가 있는 사용자). 서버에 담기지 않아 돌아오지 않는 것도 적는다
-const OUT_LINES = [
+// 둘째 줄은 상자 폭을 넘어 한 번 꺾이므로 "돌아오지 않습니다."를 한 묶음으로 두어 "횟수는" 뒤에서 꺾이게 한다. 부를 때마다 새로 만든다(노드는 한 자리에만 선다)
+const outLines = () => [
   '서버의 방은 그대로이고, 다시 로그인하면 이어집니다.',
-  '최근에 놀러 간 집과 푼 시험지, 파일 정리 10의 다 정리 횟수는 돌아오지 않습니다.',
+  ['다이어리와 디카 사진, 최근에 놀러 간 집과 푼 시험지, 파일 정리 10의 다 정리 횟수는 ', h('span', { style: { whiteSpace: 'nowrap' } }, '돌아오지 않습니다.')],
 ];
+// 이 컴퓨터 초기화와 사용자 지우기의 확인 첫 줄(src/login.js도 쓴다). 다른 사용자가 있으면 who에 누구의 것인지 적는다(known-issues 130).
+// 다이어리와 디카 사진은 서버에 없어 지우면 돌아오지 않으므로 같이 적는다(known-issues 147)
+export const wipeLine = who => `이 컴퓨터에 저장된 ${who ? `${who}의 ` : ''}집과 게임 기록, 다이어리, 디카 사진을 지웁니다.`;
 
 // 넘겨받는 것은 로그인 화면(src/login.js의 createLogin)의 것이다.
 // staleLogin(): 다른 탭에서 사용자가 바뀌었으면 로그인 화면을 다시 그리고 참을 돌려준다. forgetSync(): 서버의 방과 맞추던 일 버리기. keySound(칸): 글자를 칠 때의 소리
@@ -197,8 +202,10 @@ export function createSignIn({ os, ownHome, showLogin, staleLogin, enter, toast,
 
   // 앉은 사용자를 지웠다. 다른 사용자가 있으면 가장 최근에 쓴 사용자를 앉혀 내 사용자 칸에 보이고(F37), 지웠다고 알린다
   function wiped(name, my) {
+    const album = seatedAlbum(); // wipeUser가 앨범 번호도 지우므로 먼저 읽는다
     reseat();
     wipeUser();
+    forgetAlbum(album, !drawers().length); // 디카 사진은 저장소 밖(IndexedDB)에 있어 따로 지운다(known-issues 147)
     standUp();
     usePet(null);
     forgetSync();
@@ -210,7 +217,7 @@ export function createSignIn({ os, ownHome, showLogin, staleLogin, enter, toast,
 
   // 이 컴퓨터에서 지우기(앉은 사용자). box는 글자 단추들이 있던 자리이고, idle은 그 단추들로 돌아가는 함수다
   function askTakeOut(box, idle, my) {
-    ask(box, [`이 컴퓨터에서 ${ownHome()?.owner}의 집을 지웁니다.`, ...OUT_LINES], '지우기', '지우는 중', idle, async () => {
+    ask(box, [`이 컴퓨터에서 ${ownHome()?.owner}의 집을 지웁니다.`, ...outLines()], '지우기', '지우는 중', idle, async () => {
       if (staleLogin()) return null;
       const why = await blocked();
       if (!box.isConnected || staleLogin()) return null; // 기다리는 사이에 다른 탭에서 사용자가 바뀌었거나 서버에 방이 없어 다시 그렸다
@@ -231,7 +238,8 @@ export function createSignIn({ os, ownHome, showLogin, staleLogin, enter, toast,
     const drop = async () => {
       if (staleLogin()) return null;
       if (!d.room) {
-        dropDrawer(d.id);
+        const keys = dropDrawer(d.id);
+        if (keys) forgetAlbum(albumOf(keys[ALBUM_KEY])); // 앉히지 않고 지우므로 앨범 번호는 서랍 칸에서 읽는다
         showLogin();
         toast(`${d.name}의 집을 이 컴퓨터에서 지웠습니다.`, 5000);
         return null;
@@ -261,9 +269,9 @@ export function createSignIn({ os, ownHome, showLogin, staleLogin, enter, toast,
       if (again && isCurrent(my)) showLogin();
       return why;
     };
-    if (d.pw && d.room) return ask(box, [`이 컴퓨터에서 ${who}의 집을 지웁니다.`, ...OUT_LINES], '지우기', '지우는 중', idle, drop);
+    if (d.pw && d.room) return ask(box, [`이 컴퓨터에서 ${who}의 집을 지웁니다.`, ...outLines()], '지우기', '지우는 중', idle, drop);
     if (d.room && pinnedRoom(d.room)) return ask(box, [`${who}의 방이 이웃집에 고정되어 있어 지울 수 없습니다.`, '그 사용자로 들어가 시작 메뉴에서 비밀번호를 먼저 만들어 주세요.'], null, null, idle);
-    return ask(box, [`이 컴퓨터에 저장된 ${who}의 집과 게임 기록을 지웁니다.`,
+    return ask(box, [wipeLine(who),
       d.room ? `링크의 방과 쪽지${d.handle ? ', 아이디' : ''}도 지웁니다. 되돌릴 수 없습니다.` : '되돌릴 수 없습니다.'], '지우기', '지우는 중', idle, drop);
   }
   // 받은 계정과 방으로 이 브라우저를 한꺼번에 바꾸고 내 컴퓨터로 들어간다. 앉은 사용자가 있었으면 부르는 쪽(add)이 먼저 서랍에 넣고 비웠다.

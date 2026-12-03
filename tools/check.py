@@ -1112,9 +1112,19 @@ def check_storage_keys():
         for k in keys:
             if not k.startswith(app + '.'):
                 err(where, f"저장 키 '{k}' 는 '{app}.' 으로 시작해야 한다(앱끼리 기록이 섞이지 않게)")
+    # 저장소 밖(IndexedDB, Cache)에 둔 사용자의 것은 이 컴퓨터 초기화와 지우기(src/home-store.js의 wipeUser)가 닿지 않는다.
+    # 그런 곳을 여는 파일은 사용자를 지울 때 그 사용자의 것을 지우는 길을 만든 뒤 아래에 더한다(known-issues 147)
+    outside = {
+        'src/camera-album.js',  # 디카 사진. 사용자를 지우는 곳(src/login.js, src/sign-in.js)이 forgetAlbum을 부른다
+    }
     for p in sorted(ROOT.glob('src/**/*.js')):
-        if 'localStorage.clear(' in p.read_text(encoding='utf-8'):
-            err(p.relative_to(ROOT).as_posix(), 'localStorage.clear() 는 쓰지 않는다')
+        text = p.read_text(encoding='utf-8')
+        where = p.relative_to(ROOT).as_posix()
+        if 'localStorage.clear(' in text:
+            err(where, 'localStorage.clear() 는 쓰지 않는다')
+        if where not in outside and re.search(r'\b(?:indexedDB|caches)\.open\(', text):
+            err(where, '이 컴퓨터 초기화와 지우기가 닿지 않는 저장소(IndexedDB, Cache)를 연다. 사용자를 지울 때 그 사용자의 것도 지우게 하고 '
+                'tools/check.py 의 check_storage_keys 목록에 더한다(known-issues 147)')
 
 
 # ---------- 모듈 경로 ----------

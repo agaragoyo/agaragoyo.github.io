@@ -1172,3 +1172,9 @@ grep -n '^## .*\[라디오\]' known-issues.md   # 한 영역의 제목
 - 증상: 디카에 앱을 붙인 PR을 합친 뒤 main에서 `node tools/link-fuzz.mjs`가 "옮긴 자리가 다르다" 2개를 냈다. PR 점검(CI)은 `check.py`만 돌려 알리지 않았다(2026-12-01).
 - 원인: 옛 3×2 책상을 줄일 때 남길 물건은 앱이 열리는 것, 불빛, 나머지 차례로 고른다(`src/share.js`의 `shrinkDesks`). 그래서 `data/furniture.js`의 `gimmick`이나 `light`만 바꿔도 이전 결과가 달라지는데, 그때 link-fuzz를 돌리라는 말이 없었다.
 - 규칙: 책상 위 물건(`zone: 'top'`)에 앱(`app:`)이나 `light`를 더하거나 빼면 link-fuzz를 돌린다. 새 자리가 `shrinkDesks` 주석의 규칙대로인지 확인한 뒤 정해진 방의 `want`를 고친다.
+
+## 147. [저장] 이 컴퓨터 초기화와 이 컴퓨터에서 지우기를 해도 디카 사진이 브라우저에 남았다 (저장소 밖은 wipeUser가 닿지 않는다)
+
+- 증상: 디카로 찍은 사진은 앨범에 저절로 저장되는데, 사용자를 지우거나 이 컴퓨터를 초기화해도 사진이 IndexedDB에 그대로 남았다. 새 사용자의 앨범 번호가 달라 화면에는 보이지 않았지만 얼굴 사진이 지워지지 않은 것이다. 확인 창도 "집과 게임 기록"만 지운다고 해, 함께 지워지는 다이어리는 알리지 않았다(2026-12-03 합친 뒤 검토).
+- 원인: 사용자를 지우는 `wipeUser`(`src/home-store.js`)는 저장소(localStorage)의 우리 키만 지운다. 디카 앨범은 저장소에 앨범 번호만 두고 사진은 IndexedDB에 두어서, 번호만 지워지고 사진은 주인 없이 남았다.
+- 규칙: 사용자의 것을 저장소 밖(IndexedDB, Cache)에 두면 사용자를 지우는 세 곳(`src/login.js`의 `wipe`, `src/sign-in.js`의 `wiped`와 서랍 사용자 지우기)에서 그것도 지운다. 디카는 지우기 전에 앨범 번호를 읽어 두었다가 `forgetAlbum`(`src/camera-album.js`)을 부르고, 남은 사용자가 없으면 앨범을 통째로 지운다. 지우는 것이 늘면 확인 창의 첫 줄(`src/sign-in.js`의 `wipeLine`)에도 적는다. `tools/check.py`가 정해 둔 파일 밖에서 IndexedDB나 Cache를 열면 알린다.

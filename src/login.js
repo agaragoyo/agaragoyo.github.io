@@ -12,7 +12,8 @@ import { fetchHome, sharedId, unshare, myHandle, hasPassword, standUp } from './
 import { moved, reseat } from './seat.js';
 import { wipeUser } from './home-store.js';
 import { drawers, swapTo, clearSeat, seatDone, promoteNext, userCount } from './user-drawers.js';
-import { createSignIn, FULL, noSpace } from './sign-in.js';
+import { createSignIn, FULL, noSpace, wipeLine } from './sign-in.js';
+import { seatedAlbum, forgetAlbum } from './camera-album.js';
 import { markNews } from './user-account.js';
 import { NEIGHBOR_LIST, neighborHome, neighborNow, neighborBoard, pinnedHere, handleInput, brLines, recentVisits, syncVisit } from './neighbors.js';
 import { ownPicture, saveOwnPicture, randomPicture, pictureEl, picturePicker } from './user-pictures.js';
@@ -354,7 +355,8 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
 
   // 내 사용자 아래의 작은 글자 단추들: 다른 아이디로 로그인, 새 사용자 만들기, 이 컴퓨터 초기화(비밀번호가 있고 서버에 방이 있으면 이 컴퓨터에서 지우기).
   // 다른 아이디로 로그인과 새 사용자 만들기는 내 사용자를 지우지 않고 다른 사용자로 보낸다(F37).
-  // 이 컴퓨터 초기화: 저장된 집(계정)과 게임 최고 점수를 지운다. 이 컴퓨터의 설정(밤, 소리, 배경음악)은 남긴다(src/home-store.js의 wipeUser).
+  // 이 컴퓨터 초기화: 저장된 집(계정)과 게임 최고 점수, 다이어리, 디카 사진을 지운다. 이 컴퓨터의 설정(밤, 소리, 배경음악)은 남긴다(src/home-store.js의 wipeUser).
+  // 디카 사진은 저장소 밖(IndexedDB)에 있어 wipeUser가 닿지 않으므로 앨범 번호를 먼저 읽어 두고 forgetAlbum으로 지운다(src/camera-album.js).
   // 새 계정 만들기와 친구 링크 구경을 다시 시험할 때 쓴다. 다른 사용자가 있으면(others) 이 컴퓨터의 것이 다 지워지지 않으므로 "이 컴퓨터에서 지우기"로 쓰고
   // 확인 줄에 누구의 것인지 적는다(known-issues 130). 지운 뒤에는 가장 최근에 쓴 다른 사용자가 내 사용자 칸에 선다.
   // 이 컴퓨터에서 지우기: 서버의 방을 남겨 두고 이 컴퓨터의 것만 지운다(F36, src/sign-in.js의 askTakeOut).
@@ -378,8 +380,10 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
         hold(false);
       }
       if (staleLogin()) return; // 누르기 전이나 기다리는 사이에 다른 탭에서 사용자가 바뀌었다. 서버의 방은 unshare가 지우지 않는다(src/cloud.js의 queueMine)
+      const album = seatedAlbum(); // wipeUser가 앨범 번호도 지우므로 먼저 읽는다
       reseat();
       wipeUser();
+      forgetAlbum(album, !drawers().length); // 디카 사진은 저장소 밖(IndexedDB)에 있어 따로 지운다(known-issues 147)
       standUp();
       forgetSync();
       const next = promoteNext(); // 다른 사용자가 있으면 가장 최근에 쓴 사용자를 앉힌다
@@ -389,10 +393,8 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
       if (next) toast(`${own.owner}의 집을 이 컴퓨터에서 지웠습니다.`, 5000); // 내 사용자 칸이 다른 사용자로 바뀌었다
     };
     const linked = () => `링크의 방과 쪽지${myHandle() ? ', 아이디' : ''}`;
-    const askReset = () => ask(others
-      ? [`이 컴퓨터에 저장된 ${own.owner}의 집과 게임 기록을 지웁니다.`, sharedId() ? `${linked()}도 지웁니다. 되돌릴 수 없습니다.` : '되돌릴 수 없습니다.']
-      : [sharedId() ? `이 컴퓨터의 집과 게임 기록, ${linked()}를 지웁니다. 되돌릴 수 없습니다.` : '이 컴퓨터에 저장된 집과 게임 기록을 지웁니다. 되돌릴 수 없습니다.'],
-    h('button', { type: 'button', className: 'btn', onclick: wipe }, '지우기'));
+    const askReset = () => ask([wipeLine(others ? own.owner : ''), sharedId() ? `${linked()}도 지웁니다. 되돌릴 수 없습니다.` : '되돌릴 수 없습니다.'],
+      h('button', { type: 'button', className: 'btn', onclick: wipe }, '지우기'));
     const last = () => {
       if (hasPassword() && sharedId()) return link('이 컴퓨터에서 지우기', () => signIn.askTakeOut(box, idle, my));
       if (pinnedHere()) return h('p', {}, `내 방이 이웃집에 고정되어 있어 ${others ? '지울' : '초기화할'} 수 없습니다.`);
