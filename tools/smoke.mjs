@@ -6476,7 +6476,7 @@ async function walk(page, base) {
   // ---------- 그린 대로 거는 벽 가구(코르크 보드, 벽시계, 창문) ----------
   // 1×1칸이던 벽시계를 벽 끝에, 코르크 보드를 맨 위 줄에 건 옛 저장본을 연다. 둘은 같은 벽의 가까운 빈자리로 옮겨지고(src/share.js의 GREW_WALL),
   // 정면 그림인 포스터만 벽 각도로 기울며, 오른쪽 벽에 걸린 모습으로 그린 코르크 보드, 시계, 창문은 왼쪽 벽에서 돌린 모습이다(src/rules.js의 turned).
-  // 코르크 보드와 창문은 그림을 뒤집고, 시계는 숫자와 바늘을 그대로 둔 돌린 그림(-r.png)을 쓴다
+  // 코르크 보드와 창문은 그림을 뒤집고, 시계는 바늘을 원래 방향으로 둔 돌린 그림(-r.png)을 쓴다
   const OLD_WALLS = [
     { id: 'window', wall: 'R', x: 5, y: 2 }, { id: 'corkboard', wall: 'R', x: 1, y: 2 }, { id: 'wall-clock', wall: 'R', x: 11, y: 3 },
     { id: 'poster', wall: 'R', x: 8, y: 0 },
@@ -6496,7 +6496,7 @@ async function walk(page, base) {
     const t = e.style.transform;
     return `${e.dataset.id}:${t.startsWith('skewY') ? 'skew' : img.classList.contains('mirror') ? 'mirror' : /-r\.png$/.test(img.src) ? 'r' : t || 'none'}`;
   }).sort().join(' ');
-  check('포스터만 벽 각도로 기울고 왼쪽 벽의 코르크 보드와 긴 창문은 뒤집히며 사과 벽시계는 판을 그대로 둔 돌린 그림을 쓴다',
+  check('포스터만 벽 각도로 기울고 왼쪽 벽의 코르크 보드와 긴 창문은 뒤집히며 사과 벽시계는 바늘을 원래 방향으로 둔 돌린 그림을 쓴다',
     (await page.run(wallLook)) === 'apple-clock:r corkboard:mirror corkboard:none poster:skew wall-clock:none wide-window:mirror window:none', await page.run(wallLook));
 
   // ---------- 긴 글(known-issues 83) ----------

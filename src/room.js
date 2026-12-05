@@ -38,7 +38,7 @@ export function preloadFurniture(homes) {
 }
 
 // 가구 한 개에 쓸 그림 파일. 돌려 놓았으면(r: 1, rules.js의 turned) 돌린 그림(<id>-r.png)이 있으면 그걸, 없으면 원래 그림을 좌우로 뒤집어(mirror) 쓴다.
-// 벽에 걸린 모습으로 그린 벽 가구(drawnOn)를 맞은편 벽에 걸 때도 돌린 모습이다(벽시계는 숫자와 바늘을 그대로 둔 -r 그림이 있다).
+// 벽에 걸린 모습으로 그린 벽 가구(drawnOn)를 맞은편 벽에 걸 때도 돌린 모습이다(벽시계는 바늘을 원래 방향으로 둔 -r 그림이 있다).
 // 그림이 하나도 없으면 null이고, 그때는 임시 모양을 보여 준다. 방 그림을 파일로 만들 때(room-image.js)도 이 규칙을 그대로 쓴다.
 export async function imageFor(id, r = 0) {
   if (r) {
