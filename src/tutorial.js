@@ -162,12 +162,13 @@ export function createTutorial(os) {
     },
   ];
   // 끝 카드에는 말하는 법을 다시 적지 않는다(말하기 단계가 아바타 누르기와 Enter를 함께 알렸다).
+  // 걷는 법과 가구를 사용하는 법은 손님 알림(src/os.js의 showDesktop)과 같은 문장으로 알린다(known-issues 148).
   // 비밀번호가 없는 사용자에게는 비밀번호를 만드는 곳을 한 줄 알린다(F36). 잃을 방이 생긴 뒤에 권하려고 새 사용자를 만들 때는 묻지 않는다
   const again = () => `\n이 안내는 시작 메뉴에서\n다시 볼 수 있습니다.${hasPassword() ? '' : '\n다른 브라우저에서도 고치려면\n시작 메뉴에서 비밀번호를 만드세요.'}`;
   const END = {
     id: 'end',
     title: '튜토리얼 끝',
-    text: () => `튜토리얼을 마쳤습니다.\n바닥은 이동, 가구는 사용입니다.\nW ↗  A ↖  S ↙  D ↘ (한 칸씩)${os.realHome ? '' : again()}`,
+    text: () => `튜토리얼을 마쳤습니다.\n바닥을 눌러 걷고,\n가구를 눌러 사용해 보세요.\nW ↗  A ↖  S ↙  D ↘ (한 칸씩)${os.realHome ? '' : again()}`,
     target: () => null,
   };
 
