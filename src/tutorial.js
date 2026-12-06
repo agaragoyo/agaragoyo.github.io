@@ -1,6 +1,7 @@
-// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구 두 개를 직접 놓고 써 본 뒤 아바타로 한마디 해 보고 현관문으로
+// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구 세 개를 직접 놓고 써 본 뒤 아바타로 한마디 해 보고 현관문으로
 // 이웃집 목록 창을 열어 보면서 가구 놓기, 가구 쓰기, 말하기, 이웃집 가기를 배운다.
-// 말하기는 숨은 기능(src/secrets.js)의 입구라 2026-11-17에 더했다.
+// 말하기는 숨은 기능(src/secrets.js)의 입구라 2026-11-17에 더했다. 라디오는 누르면 열려서 좋아하는 것을 담는 가구를
+// 놓고 써 보게 하려고 2026-12-06에 더했다(팀원 요청).
 // 화면 구석의 작은 안내 카드가 한 번에 한 가지 행동만 부탁하고 화살표가 그 자리를 가리킨다. 글을 읽고 넘기는 "다음" 단추는 없다.
 //
 // 지금이 몇 단계인지는 저장하지 않고, 매 화면 지금 상태(방의 가구, 열린 창, 밤낮)를 읽어 아직 하지 않은 첫 단계를 고른다.
@@ -30,8 +31,10 @@ const newState = active => ({ active, passed: {} });
 const loadState = () => ({ ...newState(false), ...loadJSON(STORAGE_TUTORIAL) });
 
 export function createTutorial(os) {
-  const { first, light } = TUTORIAL_FURNITURE;
+  const { first, light, music } = TUTORIAL_FURNITURE;
   const lightName = eul(BY_ID[light].name);
+  const musicName = eul(BY_ID[music].name);
+  const musicApp = BY_ID[music].gimmick.slice(4); // 'app:radio'의 앱 id. 가까이 보기(src/closeup.js)의 key와 같다
   let state = loadState();
   const save = () => { if (!os.realHome) saveJSON(STORAGE_TUTORIAL, state); };
 
@@ -62,6 +65,9 @@ export function createTutorial(os) {
   // done: 끝났는지. target: 화살표로 가리킬 요소. lesson: LESSONS의 몇 번째인지.
   // once: 한 번 끝나면 되돌아가지 않는다(passed에 적는다). detour: 먼저 해야 할 다른 단계(없으면 null).
   // card: 선반에서 꺼내 놓을 가구 카드. side: 화살표를 대상 오른쪽에 둔다(없으면 위, 위에 자리가 없으면 아래). use: 바탕화면에서 쓰는 단계.
+  // lit: 대상 말고도 어둡게 하지 않을 곳(선반 단계의 방, 라디오를 닫는 단계의 CD를 넣는 칸).
+  // low: 카드를 오른쪽 아래 작업 표시줄 바로 위로 내린다(style.css의 .coach-card.low). 가까이 보기처럼 화면 가운데를 크게 쓰는 단계에 쓴다.
+  //      내린 자리는 CARD로 재지 않으므로 대상이 카드보다 왼쪽에 있을 때만 쓴다
   // 가구는 끌어서도, 눌러서 집은 뒤 놓을 자리를 눌러서도 놓는다. 처음 놓는 단계(teach)가 두 방법을 함께 알리고(known-issues 99),
   // 다음 단계는 방법을 되풀이하지 않는다
   const place = (id, lead, teach = false) => ({
@@ -77,18 +83,20 @@ export function createTutorial(os) {
     },
     done: () => has(id),
     target: () => cardOrArrow(shelfCard(id)),
+    lit: () => roomWin()?.el.querySelector('.room'),
   });
   const STEPS = [
     {
       id: 'open',
       lesson: 0,
       text: () => '방 꾸미기 아이콘을 두 번 누르면\n가구를 놓는 창이 열립니다.',
-      done: () => roomWin() || [first, light].every(has),
+      done: () => roomWin() || [first, light, music].every(has),
       target: () => os.stage.querySelector('#icons [data-app="room"]'),
       side: true, // 첫 아이콘은 위에 자리가 없고 아래에는 다음 아이콘이 있어서 화살표를 옆에 둔다
     },
     place(first, '아래 선반의', true),
     place(light, '이번에는'),
+    place(music, '마지막으로'),
     {
       id: 'close',
       lesson: 0,
@@ -112,8 +120,30 @@ export function createTutorial(os) {
       done: () => !os.settings.get('night'),
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
+    // 라디오는 CD가 없으면 누르자마자 CD를 넣는 칸이 열린다(src/apps/radio-app.js). 그래서 누르는 단계가 그 칸에서 할 일을 미리 알리고,
+    // 칸이 열려 있는 동안 다음 단계가 칸을 밝힌 채 다른 가구를 권하며 닫기를 가리킨다. 링크가 없어도 닫기만 하면 넘어간다.
+    // 다음 말하기 단계의 Enter가 아바타에 가도록 라디오를 닫고 넘어간다(known-issues 99)
+    {
+      id: 'radio',
+      lesson: 1,
+      use: true,
+      once: true, // 열린 것을 한 번 보면 된다. 닫아도 되돌아가지 않는다
+      text: () => `${musicName} 누르면\n좋아하는 음악의 링크를\n넣을 수 있습니다.`,
+      done: () => os.closeup?.key === musicApp,
+      target: () => inWallpaper(`.furn[data-id="${music}"]`),
+    },
+    {
+      id: 'cd',
+      lesson: 1,
+      once: true, // 나중에 다른 가구를 열어도 라디오를 닫으라고 하지 않는다
+      text: () => '책장과 TV도 놓고\n좋아하는 것을 담아 보세요.\n닫기를 눌러 라디오를 닫으세요.',
+      done: () => !os.closeup,
+      target: () => os.closeup?.el.querySelector('.closeup-foot .btn'),
+      lit: () => os.closeup?.el.querySelector('.like-card'), // 판 전체를 밝히면 판의 빈 곳으로 뒤의 방이 밝은 네모로 보인다
+      low: true, // 기본 자리에서는 라디오의 오른쪽 스피커를 덮는다
+    },
     // 말하기는 아바타 누르기와 Enter를 한 단계에서 함께 알린다. 새로 연 창은 키 입력을 가져가서 이웃집 목록 창이 열린 뒤에는
-    // Enter가 아바타에 가지 않으므로, 열린 창이 없는 스탠드 단계 다음이자 현관문 단계 앞에 둔다
+    // Enter가 아바타에 가지 않으므로, 라디오를 닫은 다음이자 현관문 단계 앞에 둔다
     {
       id: 'say',
       lesson: 2,
@@ -166,7 +196,7 @@ export function createTutorial(os) {
   const ring = h('div', { className: 'coach-ring', hidden: true });
   const arrow = h('div', { className: 'coach-arrow', hidden: true });
   const shade = h('div', { className: 'coach-shade', hidden: true, 'aria-hidden': 'true' });
-  // 구멍은 겹쳐도 밝게 남는다. 선반을 안내할 때는 놓을 방도 함께 밝힌다.
+  // 구멍은 겹쳐도 밝게 남는다. 단계의 lit도 함께 밝힌다(선반을 안내할 때는 놓을 방).
   shade.innerHTML = '<svg width="1280" height="840"><defs><mask id="coach-light" maskUnits="userSpaceOnUse" x="0" y="0" width="1280" height="840"><rect width="1280" height="840" fill="white"/><g fill="black"></g></mask></defs><rect width="1280" height="840" fill="#0009" mask="url(#coach-light)"/></svg>';
   arrow.innerHTML = '<svg viewBox="0 0 40 48" width="40" height="48"><path d="M12 2h16v21h10L20 46 2 23h10z" fill="#ffd23c" stroke="#2b2b33" stroke-width="3" stroke-linejoin="round"/></svg>';
   os.stage.append(shade, card, ring, arrow);
@@ -185,6 +215,7 @@ export function createTutorial(os) {
     action.textContent = os.realHome ? '내 방으로 돌아가기' : view === END ? '닫기' : '건너뛰기';
     action.title = os.realHome || view === END ? '' : '튜토리얼을 끝냅니다. 시작 메뉴에서 다시 볼 수 있습니다';
     hint.hidden = true;
+    card.classList.toggle('low', !!view.low);
     card.hidden = false;
     // 가구를 쓰고 나면 아바타가 그 옆에 서 있어서, 다시 쓰라고 할 때 가구 대신 아바타(말하기)가 눌리지 않게 한다.
     os.stage.classList.toggle('coach-use', !!view.use);
@@ -216,13 +247,13 @@ export function createTutorial(os) {
   function aim(view) {
     const el = view.target();
     const box = boxOf(el);
-    const room = view.card ? boxOf(roomWin()?.el.querySelector('.room')) : null;
-    const key = JSON.stringify([box, room]);
+    const lit = boxOf(view.lit?.());
+    const key = JSON.stringify([box, lit]);
     if (key === aimed) return;
     aimed = key;
     ring.hidden = arrow.hidden = !box;
     shade.hidden = !box;
-    shade.querySelector('g').innerHTML = [box, room].filter(Boolean).map(b =>
+    shade.querySelector('g').innerHTML = [box, lit].filter(Boolean).map(b =>
       `<rect x="${b.x - 6}" y="${b.y - 6}" width="${b.w + 12}" height="${b.h + 12}" rx="6"/>`).join('');
     if (!box) return;
     Object.assign(ring.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });

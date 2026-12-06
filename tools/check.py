@@ -633,7 +633,7 @@ def check_tutorial():
         return
     picked = dict(re.findall(r"(\w+):\s*'([^']+)'", m.group(1)))
     items = {f['id']: f for f in entries(text)}
-    for role, gimmick in (('first', None), ('light', 'night')):
+    for role, gimmick in (('first', None), ('light', 'night'), ('music', 'app:radio')):
         f = items.get(picked.get(role))
         if not f:
             err(where, f"{role} 의 가구 '{picked.get(role)}' 이 목록에 없다")
@@ -641,7 +641,7 @@ def check_tutorial():
             err(where, f"{role} 의 가구 '{f['id']}' 은 내 방(scene: 'room') 가구여야 한다")
         elif gimmick and f.get('gimmick') != gimmick:
             err(where, f"{role} 의 가구 '{f['id']}' 은 gimmick: '{gimmick}' 이어야 한다")
-    for name, path in (('win-close', 'src/win.js'), ('door-hit', 'src/iso.js')):
+    for name, path in (('win-close', 'src/win.js'), ('door-hit', 'src/iso.js'), ('closeup-foot', 'src/closeup.js')):
         if name not in read(path):
             err('src/tutorial.js', f"화면에서 찾는 이름 '{name}' 이 {path} 에 없다(이름을 바꿨다면 튜토리얼도 고친다)")
     # 이웃집 가기 단계는 방의 현관문(src/config.js의 SCENES door)을 가리킨다
