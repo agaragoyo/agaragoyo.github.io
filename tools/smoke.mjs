@@ -10,7 +10,7 @@
 // 내 집으로 심어 다시 들어간다. 그 뒤 아이콘과 창 제목 줄의 두 번 누르기, 가구의 한 번 누르기(습관처럼 이어 누른 둘째 누르기를 버리는지 포함), 아바타의 키, 현관문, 자리마다의 오른쪽 단추 메뉴(손님 화면 포함), 기본 앱 창, 시작 메뉴의 사진 바꾸기(내 그림)와 이름 바꾸기와 인사말 바꾸기,
 // 미니게임 창(친구 집의 주인 기록과 겨루기와 쪽지 단추 포함), 창이 뒤로 갈 때 소리 끄기, 말풍선 암호 분신사바의 공포 모드와 스탠드로 풀기, 말풍선 암호 999999999로 부르는 비둘기 떼(현관문과 창문, 서로 띄워 앉기, 차례로 우는 구구, 다가가면 모두 날아가기, 움직임 줄이기),
 // 내 방의 펫(펫 창의 상태와 성격 한 줄, 종류와 색 고르기, 쓰다듬기와 그때 부르는 종류마다의 소리 파일, 종류마다의 움직임(따라다니는 강아지와 병아리, 걷는 칸 수), 병아리가 닭으로 자라기, 오른쪽 단추 메뉴),
-// 가구 가까이 보기(TV의 소문 띠, 시험지의 문제 내기와 손님의 채점 포함), 방 꾸미기의 끌기와 돌리기와 눌러서 집고 놓기, 연습 방에서 튜토리얼을 첫 단계부터 끝까지 하기(말하기 단계를 아바타 누르기와 Enter로 열어 보고, 그때 말한 암호가 숨은 기능을 열지 않는지 포함),
+// 가구 가까이 보기(TV의 소문 띠, 시험지의 문제 내기와 손님의 채점 포함), 방 꾸미기의 끌기와 돌리기와 눌러서 집고 놓기, 연습 방에서 튜토리얼을 첫 단계부터 끝까지 하기(라디오를 열어 CD 넣는 칸을 보고 닫는 단계, 말하기 단계를 아바타 누르기와 Enter로 열어 보고, 그때 말한 암호가 숨은 기능을 열지 않는지 포함),
 // 아바타 머리 위의 말하기 표시(튜토리얼 카드가 떠 있을 때는 숨고, 처음 말하기 전까지 내 집과 손님 화면에 뜨는지), 손님으로 들어가기(예전 긴 링크, 링크에 담긴 주인 사진),
 // 이웃집(서버에서 받는 link 이웃집, 현관문으로 여는 목록 창에서 놀러 가기, 그 집의 코르크 보드에 쪽지 남기기, 이 브라우저가 올린 방은 이웃집 칸에서 빠지는 것, 복사본으로 고정한 이웃집과 그 방을 올린 브라우저에서 초기화와 링크 지우기가 막히는 것),
 // 보여 줄 이웃이 없거나 서버에 닿지 못할 때의 목록 창,
@@ -720,7 +720,7 @@ async function setSettings(patch) {
 // 튜토리얼에서 놓는 가구(data/furniture.js의 TUTORIAL_FURNITURE)와 그 이름
 async function tutorialFurniture() {
   const { TUTORIAL_FURNITURE: t, BY_ID } = await import(new URL('data/furniture.js', document.baseURI).href);
-  return { first: t.first, light: t.light, firstName: BY_ID[t.first].name, lightName: BY_ID[t.light].name };
+  return { first: t.first, light: t.light, music: t.music, firstName: BY_ID[t.first].name, lightName: BY_ID[t.light].name, musicName: BY_ID[t.music].name };
 }
 
 // 튜토리얼 안내 카드가 떠 있고 글에 word가 들어 있는지. word가 비면 카드의 글을 돌려준다
@@ -2393,7 +2393,7 @@ async function walk(page, base) {
       await boot({ store: mineStore(cloud), server: serverWith(cloud?.pw ? minjiAccount : null) });
       await page.run(async () => {
         const { TUTORIAL_FURNITURE: t } = await import(new URL('data/furniture.js', document.baseURI).href);
-        const passed = Object.fromEntries(['open', `place-${t.first}`, `place-${t.light}`, 'close', 'night', 'day', 'say', 'neighbor'].map(k => [k, true]));
+        const passed = Object.fromEntries(['open', `place-${t.first}`, `place-${t.light}`, `place-${t.music}`, 'close', 'night', 'day', 'radio', 'cd', 'say', 'neighbor'].map(k => [k, true]));
         localStorage.setItem('agarago.tutorial', JSON.stringify({ active: true, passed }));
       });
       await boot();
@@ -4929,7 +4929,7 @@ async function walk(page, base) {
     && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent === '펫')));
   await page.run(clickOnce, '.start-btn');
 
-  // 연습 방에서 튜토리얼을 첫 단계부터 끝까지 해 본다(가구 놓기, 가구 쓰기, 말하기, 이웃집 가기). 놓는 가구는 data/furniture.js의 TUTORIAL_FURNITURE를 따른다
+  // 연습 방에서 튜토리얼을 첫 단계부터 끝까지 해 본다(가구 놓기, 가구 쓰기와 라디오 열고 닫기, 말하기, 이웃집 가기). 놓는 가구는 data/furniture.js의 TUTORIAL_FURNITURE를 따른다
   const tut = await page.run(tutorialFurniture);
   const step = async (word, what) => {
     check(`튜토리얼: ${what}`, await until(page, cardSays, 8000, word), `안내 카드: "${await page.run(cardSays, '')}"`);
@@ -4977,14 +4977,31 @@ async function walk(page, base) {
   check(`튜토리얼: 선반에서 ${tut.firstName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.first, [[0.5, 0.68], [0.5, 0.8]]));
   await step(tut.lightName, `${tut.firstName}를 놓으면 ${tut.lightName} 놓기로 넘어간다`);
   check(`튜토리얼: 선반의 ${tut.lightName} 카드를 끌지 않고 눌러서 집은 뒤 방을 눌러 놓는다`, await placeFromShelf(tut.light, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45], [0.5, 0.92]], 'click'));
-  await step('창을 닫으세요', '가구 둘을 놓으면 창을 닫으라고 한다');
+  await step(tut.musicName, `${tut.lightName}를 놓으면 ${tut.musicName} 놓기로 넘어간다`);
+  check(`튜토리얼: 선반에서 ${tut.musicName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.music, [[0.75, 0.62], [0.5, 0.45], [0.25, 0.75], [0.62, 0.8]]));
+  await step('창을 닫으세요', '가구 셋을 놓으면 창을 닫으라고 한다');
   await closeWindows();
   await step('바로 방을', '창을 닫으면 놓은 가구를 바로 써 보라고 한다');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
   await step('다시 누르면', '가구를 쓰면 밤이 되고 한 번 더 써 보라고 한다');
   check('튜토리얼: 연습 방이 밤이 된다', (await page.run(theme)) === 'night');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
-  await step('아바타를 누르거나 Enter를', '낮으로 돌아오면 아바타를 누르거나 Enter를 눌러 말해 보라고 한다');
+  // 라디오 단계: CD가 없는 라디오는 누르자마자 CD를 넣는 칸이 열린다. 칸이 열린 동안 카드는 다른 가구를 권하며 닫기 단추를 가리키고,
+  // 넣는 칸은 어둡게 하지 않으며, 라디오를 덮지 않게 작업 표시줄 위로 내려간다. 라디오를 닫으면 말하기 단계로 넘어간다
+  await step('좋아하는 음악의 링크를', `낮으로 돌아오면 ${tut.musicName}를 눌러 보라고 한다`);
+  check(`튜토리얼: ${tut.musicName} 단계는 화살표와 테두리로 ${tut.musicName}를 가리킨다`, await until(page, ringOn, 3000, `#wallpaper .furn[data-id="${tut.music}"]`));
+  await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.music}"]`);
+  await step('담아 보세요', `${tut.musicName}를 누르면 다른 가구를 권하며 닫으라고 한다`);
+  check('튜토리얼: CD가 없는 라디오는 누르자마자 CD를 넣는 칸이 열린다', await page.run(() => !!document.querySelector('.closeup .like-card input')));
+  check('튜토리얼: 라디오를 닫는 단계는 닫기 단추를 가리키고, CD를 넣는 칸도 밝게 두며, 카드가 라디오를 덮지 않는다', await until(page, ringOn, 3000, '.closeup-foot .btn') && await page.run(() => {
+    const lit = document.querySelectorAll('.coach-shade mask g rect').length === 2;
+    const a = document.querySelector('.coach-card').getBoundingClientRect();
+    const b = document.querySelector('.closeup .radio-body').getBoundingClientRect();
+    return lit && (a.top >= b.bottom || a.left >= b.right || a.right <= b.left || a.bottom <= b.top);
+  }));
+  await probe('튜토리얼 라디오 단계');
+  await page.run(clickOnce, '.closeup-foot .btn');
+  await step('아바타를 누르거나 Enter를', `${tut.musicName}를 닫으면 아바타를 누르거나 Enter를 눌러 말해 보라고 한다`);
   // 말하기 단계: 테두리가 아바타를 가리키다가 말할 칸이 열리면 그 칸으로 옮겨 간다. 아바타 누르기와 Enter 둘 다로 열어 본다(앞에 열린 창이 없어 Enter가 아바타에 간다).
   // 말하는 말은 실험실 암호다. 튜토리얼에서 한 말은 숨은 기능을 열지 않는다(src/secrets.js)
   check('튜토리얼: 말하기 단계는 화살표와 테두리로 아바타를 가리킨다', await until(page, ringOn, 3000, '#wallpaper .room-avatar:not(.room-owner)'));

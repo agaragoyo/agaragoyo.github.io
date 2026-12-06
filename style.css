@@ -1859,6 +1859,8 @@ button.user.other:disabled:hover { background: none; }
 }
 /* 가리키는 가구가 카드 자리에 놓여 있으면 왼쪽 빈 귀퉁이로 비킨다(바탕화면 아이콘 줄 오른쪽) */
 .coach-card.left { right: auto; left: 124px; }
+/* 가까이 보기처럼 화면 가운데를 크게 쓰는 단계(src/tutorial.js의 low)는 작업 표시줄(높이 40px) 바로 위로 내린다 */
+.coach-card.low { bottom: 52px; }
 .coach-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
 .coach-title { flex: none; font-weight: 700; }
 .coach-blocks { flex: 1; display: flex; gap: 2px; }
