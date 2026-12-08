@@ -136,6 +136,7 @@
 | `src/sign-in.js` | 로그인 화면 왼쪽 단의 로그인 칸(열쇠 그림, 아이디, 비밀번호, 오류 풍선)과 이 컴퓨터에서 지우기(F36), 서랍의 사용자 지우기(F37). 계정과 방을 모두 받은 다음에 이 브라우저의 것을 한꺼번에 바꾸고, 이 컴퓨터에 다른 사용자가 있으면 그 사용자를 서랍에 넣은 뒤 받으며, 받은 계정이 서랍에 있으면 그 사용자로 바꾼다. 이 컴퓨터에서 지우기는 올리지 못한 고침을 먼저 올리고 서버에 방과 아이디가 있는지 확인한 뒤에 한다. 서랍의 사용자는 잠깐 앉혀 같은 검사를 하고, 지우지 못하면 앞 사용자를 다시 앉힌다. 지운 뒤에는 가장 최근에 쓴 다른 사용자를 앉힌다 | `createSignIn`, `FULL`, `noSpace` |
 | `src/seat.js` | 이 컴퓨터에 앉은 사용자가 바뀌었는지 알아보기(F36). 로그인, 이 컴퓨터에서 지우기, 초기화가 저장소에 무작위 표시(`agarago.seat`)를 남기고, 탭마다 저장된 사용자를 읽을 때의 표시를 기억해 저장하고 올리기 전에 견준다 | `seat`, `sit`, `moved`, `movedFrom`, `reseat` |
 | `src/home-store.js` | 이 브라우저에 저장된 사용자의 것을 풀고 지우기(F36). 서버에서 받은 방을 집과 사진, 게임 기록, 펫 설정으로 풀어 저장하고(집을 맨 나중에 쓴다), 초기화와 이 컴퓨터에서 지우기와 사용자 바꿔 끼우기가 우리 키만 골라 지운다. 어느 키가 앉은 사용자의 것인지(`userKeys`)는 서랍에 넣는 일(`src/user-drawers.js`)과 같이 쓴다 | `unpackHome`, `keepBest`, `usePet`, `isUserKey`, `userKeys`, `wipeUser`, `dropPicture` |
+| `src/own-keys.js` | 이 사이트의 저장소 키인지 가린다(`agarago.`와 `apps/` 앱 id로 시작하는 키). `home-store.js`와 `expo.js`가 같이 쓰고, 저장소를 읽는 모듈을 부르지 않는다 | `ownKey` |
 | `src/user-drawers.js` | 한 브라우저에 사용자를 다섯 명까지 두는 서랍(F37). 앉은 사용자는 지금 키를 그대로 쓰고, 앉지 않은 사용자의 키와 펫 설정은 통째로 `agarago.users` 한 값의 서랍 한 칸에 넣는다(최근에 쓴 사용자부터). 바꿔 끼우기는 한 동기 작업 안에서 하고, 떠나는 사용자를 넣을 때 바꾸는 중이라는 표시를 같은 값에 같이 써서 중간에 꺼지면 다음 부팅이 마저 한다. 저장소가 꽉 차 서랍을 쓰지 못하면 아무것도 바꾸지 않는다. 사용자마다 서랍 번호(`agarago.drawer`)가 하나라 서랍과 앉은 자리를 오가도 같다. 로그인 화면이 칸을 그릴 요약과 서랍의 사용자들이 올린 방 번호도 준다 | `swapTo`, `clearSeat`, `seatDone`, `promoteNext`, `dropDrawer`, `resumeSwap`, `drawers`, `drawerRooms`, `userCount` |
 | `src/user-name.js` | 이름 바꾸기 창(F28). 시작 메뉴의 "이름 바꾸기" 줄, 사진 바꾸기 창의 이름 옆 단추, 시작 메뉴 맨 위의 내 이름을 누르면 열린다. 새 사용자 만들기와 같은 검사(`ownerName`, 12글자)를 거쳐 집의 주인 이름을 고쳐 저장하고(링크를 만든 방이면 서버의 방도 따라 고친다), 바꾸기 전에 지금 사진을 저장한다(고른 적 없는 사용자의 사진은 이름으로 정해서). 쪽지에 쓴 닉네임이 예전 이름이면 새 이름으로 바꾸고, 연 채로 이름을 보이는 창(방 꾸미기, 공유하기, 인사말 바꾸기, 사진 바꾸기)은 `win.refreshOwner`로 다시 쓴다 | `openNameWindow` |
 | `src/user-greeting.js` | 인사말 칸과 인사말 바꾸기 창(F8, F20). 칸은 치는 대로 집의 인사말을 저장하고(링크를 만든 방이면 서버의 방도 따라 고친다), 시작 메뉴의 "인사말 바꾸기" 줄이 여는 창과 공유하기 창이 같이 쓴다. 연 채로 이름이나 다른 창의 인사말이 바뀌면 `win.refreshOwner`, `win.refreshGreeting`으로 칸을 새로 쓴다 | `greetingField`, `openGreetingWindow` |
@@ -149,6 +150,7 @@
 | `src/icons-previous.js` | 2026-11-23에 팀이 보낸 그림으로 바꾸기 전의 기본 앱 아이콘 여섯 개(방 꾸미기, 게임, 공유하기, 배경음악, 실험실, 펫). 사이트는 이 파일을 읽지 않는다. 되돌릴 때는 이름이 같은 항목을 `src/icons.js`의 `PIXEL`로 옮긴다 | `PREVIOUS_PIXEL` |
 | `src/sdk-host.js` | 팀원 앱(iframe)과 주고받는 메시지. 종류마다 함수 하나(`HANDLERS`). 친구 집에서 연 미니게임에 그 집 주인의 기록과 쪽지를 남길 수 있는지 알리고(`hello`), 내 컴퓨터의 최고 기록이 바뀌면 서버의 방을 고치게 하며(`saved`), 쪽지 단추를 누르면 게임을 닫고 코르크 보드를 연다(`note`, F34). 창을 최소화하면 그 창의 앱에 가려졌다고 알린다(`tellVisible`. 탭이 뒤로 가는 것은 SDK가 스스로 안다) | `createSdkHost` |
 | `src/screensaver.js` | 화면 보호기. 바탕화면을 2분 동안 그냥 두면 검은 화면에 주인의 인사말(없으면 "주인 이름의 컴퓨터")이 흘러가고, 마우스나 키로 걷힌다. 실험실의 화면 보호기 빨리 보기를 켜면 20초를 기다린다. 언제 돌지는 `os.js`가 정한다 | `createScreensaver` |
+| `src/expo.js` | 과제전 자동 초기화(F39). 주소에 `?expo`를 붙여 연 탭에서만 켜진다. 입력이 5분 없으면 30초를 세는 경고 창을 띄우고, 끝까지 입력이 없으면 페이지를 다시 열어 다른 모듈이 저장소를 읽기 전에 우리 키 모두와 디카 앨범을 지운다. 서버의 방은 남긴다. `main.js`가 맨 먼저 부른다 | `expo` |
 | `src/cursors.js` | 화면 안 커서 그림(화살표, 손, 잡는 손, 모래시계)을 만들어 `--cur-*` CSS 변수로 넣는다. 2005년식 그림 한 벌뿐이고 직접 그린 것이다 | `initCursors`, `cursorSet` |
 
 ## src/: 방 그리기
@@ -263,6 +265,7 @@
 | `tools/camera-smoke.mjs` | 디카 포토부스 점검입니다. `node tools/camera-smoke.mjs`로 실제 웹캠 대신 Canvas 영상을 써서 액정 켜짐, 필터와 프레임·실제 PNG, 앨범 자동 저장·재열기·삭제·사용자 분리·저장 실패, 권한 거절과 웹캠 정리를 봅니다. 전체 눌러 보기 점검도 같은 함수를 부릅니다 |
 | `tools/photo-smoke.mjs` | 방 사진 QR(F40) 점검. `node tools/photo-smoke.mjs`로 돌린다(30초쯤, `node tools/smoke.mjs`도 끝에 부른다). 휴대폰 사진 화면이 375px와 320px 폭에서 방 그림과 단추를 넘치지 않게 보이는지, 없는 방의 안내, 방에 들어가기, 짧은 링크는 그대로인지, 공유하기 창의 QR이 담는 주소와 라이브러리를 받지 못했을 때의 안내를 본다. 서버의 방과 QR 라이브러리는 크롬의 요청 가로채기로 대신 답하고(`fakePhotoServer`, `tools/css-diff.mjs`도 쓴다), QR이 실제로 읽히는지는 보지 않는다 |
 | `tools/diary-smoke.mjs` | 다이어리의 확대·배경 어두워짐·내려놓기·표지 안내·펼침 전후의 내용 표시·속지·타자 효과음과 음소거·누적 기록의 마우스 휠 스크롤, 200자와 한글 조합·이모지, 날짜·시각, 재열기·손님 비공개·사용자 분리·저장 실패를 실제 크롬에서 확인합니다. 전체 눌러 보기 점검에서도 같은 함수를 실행합니다 |
+| `tools/expo-smoke.mjs` | 과제전 자동 초기화(F39)를 실제 크롬에서 본다. 시간을 `?expo=6,3`으로 줄여 경고 창과 닫기, 우리 키와 디카 앨범 지우기, 다른 사이트 키 남기기, 같은 출처 iframe 안의 입력, 꺼진 화면에서 바로 지우기, `?expo=off`를 본다. `tools/smoke.mjs`도 끝에 부른다 |
 | `tools/link-fuzz.mjs` | 공유 링크 무작위 점검. `node tools/link-fuzz.mjs`로 돌린다(1분쯤, Node 22.7 이상). 무작위로 꾸민 집 2만 개를 링크로 만들었다 풀어 같은 집이 나오는지, 망가진 링크와 아무 값을 넣어도 멈추지 않고 규칙을 지키는 집만 돌려주는지, 담는 칸을 모두 한도까지 채운 방이 서버 한도(`src/cloud.js`의 `MAX_CODE`) 안에 드는지, 칸을 줄이기 전의 책상이 든 방을 옮겨도 사라지는 가구가 없고 저장본과 링크가 같은 방이 되는지, 이 컴퓨터와 서버의 방을 견준 결론(`src/room-merge.js`)이 맞는지, 책과 작품의 열쇠(F38)가 열쇠 없는 옛 링크에서도 같게 지어지고 제목을 고치거나 다른 물건을 빼도 그대로인지 본다. `src/share.js`, `src/likes.js`, `src/rules.js`, `src/custom-picture.js`, `src/pet-link.js`, `src/room-merge.js`를 고치거나 가구에 담는 것의 칸을 더하거나 한도를 늘렸을 때 돌린다 |
 | `tools/css-diff.mjs` | 모양 비교. `node tools/css-diff.mjs`로 돌린다(5분쯤, Node 22 이상과 크롬이나 엣지, git 필요). 화면 183가지(꺼진 화면부터 손님 화면까지, 휴대폰 사진 화면, 다른 사용자가 있는 로그인 화면, 오른쪽 단추 메뉴와 단추에 마우스를 올리거나 누른 상태 포함)를 열어, 같은 페이지에서 스타일시트만 마지막 커밋의 것으로 바꿔 끼우고 모든 요소의 계산된 속성을 낮과 밤에서 견준다. 모양을 바꾸지 않는 `style.css` 정리라면 "다른 곳 0개"가 나와야 하고, 모양을 일부러 바꿨다면 바뀐 요소와 속성의 목록이 나온다. 고친 선택자 가운데 연 화면에 맞는 요소가 없던 것과 움직임을 고친 것은 "재지 못함"으로 적는다. `--base=<커밋이나 브랜치>`로 견줄 대상을 바꾼다 |
 | `tools/headless.mjs` | 화면 없는 크롬을 모는 공용 부분. 이 폴더를 `tools/serve.py`로 빈 포트에 띄우고 크롬이나 엣지를 새 사용자 폴더로 띄워 페이지 안에서 함수를 돌린다. 크롬과는 파이프로 이야기해서 PC가 대기 모드에 들어갔다 나와도 이어진다. 가구와 담아 둔 것이 있는 점검용 집(`TEST_HOME`)과 그 집을 내 집으로 심는 함수, 서버 요청을 막고 올린 방의 기록을 심는 함수(`plantCloud`), 요청 가로채기 같은 크롬 이벤트를 받는 `on`도 여기에 있다. `tools/smoke.mjs`, `tools/night-contrast.mjs`, `tools/css-diff.mjs`가 같이 쓴다 |
@@ -301,7 +304,8 @@
 
 ```
 index.html
-└─ src/main.js ─── settings.js, cursors.js, share.js(photoId)
+└─ src/main.js ─── expo.js(맨 먼저 부른다) ── own-keys.js, camera-album.js(forgetAlbum)
+   ├─ settings.js, cursors.js, share.js(photoId)
    ├─ src/photo-view.js (주소가 #p=일 때만 받는다) ── cloud.js(fetchHome), share.js(decodeHome), room-image.js
    └─ src/os.js ── win.js, icons.js, sdk-host.js, share.js, cloud.js, tutorial.js, furniture-line.js, secrets.js, horror.js, radio-notes.js, room.js(renderStatic), avatar.js ── iso.js, rules.js, room.js(zOf), data/avatars.js
       ├─ src/login.js ── share.js, cloud.js, neighbors.js(handleInput), user-pictures.js, room.js(preloadFurniture), icons.js(iconEl) ── data/user-pictures.js, custom-picture.js

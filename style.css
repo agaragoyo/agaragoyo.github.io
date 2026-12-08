@@ -1607,6 +1607,15 @@ button.user.other:disabled:hover { background: none; }
   .fx-flicker, .no-signal, .shelf.hint .card { animation: none; }
 }
 
+/* ---------- 과제전 자동 초기화 (F39, src/expo.js) ---------- */
+/* 주소에 ?expo를 붙여 연 탭에서만 생기는 경고 창. 입력이 없어 곧 초기화된다고 알리고 남은 초를 센다.
+   창(20), 알림(60), 화면 보호기(70)보다 위에 두어, 다른 사이트 게임 창까지 덮고 다음 입력을 이 층이 받는다 */
+.expo-veil { position: absolute; inset: 0; z-index: 80; display: grid; place-items: center; background: #0008; cursor: var(--cur-arrow); }
+.expo-veil[hidden] { display: none; }
+.expo-win { position: relative; width: 440px; }
+.expo-win b { font-variant-numeric: tabular-nums; }
+.expo-row { display: flex; justify-content: flex-end; margin-top: 14px; }
+
 /* ---------- 공간 탭 ---------- */
 .scene-tabs { display: flex; gap: 4px; margin: 0 auto; }
 .scene-tab {

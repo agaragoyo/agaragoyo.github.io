@@ -4,7 +4,7 @@
 // 지우는 일(wipeUser)은 이 컴퓨터 초기화, 이 컴퓨터에서 지우기, 사용자 바꿔 끼우기(src/user-drawers.js)가 같이 쓴다.
 // 지우는 키와 서랍에 넣는 키는 같은 목록(userKeys)이라, 사용자의 것인 키가 새로 생겨도 둘이 어긋나지 않는다.
 import { STORAGE_ROOM, STORAGE_SETTINGS, STORAGE_SEAT, STORAGE_PICTURE, STORAGE_USERS } from './config.js';
-import { APPS } from '../data/apps.js';
+import { ownKey } from './own-keys.js';
 import { saveOwnPicture } from './user-pictures.js';
 import { myRecords } from './records.js';
 import { settings } from './settings.js';
@@ -29,10 +29,7 @@ export function keepBest(records) {
 // 펫 설정을 받은 펫({ id, pats })으로 바꾼다. 없으면(null) 고르지 않은 기본으로 돌린다
 export const usePet = pet => settings.set({ pet: pet?.id ?? '', petPats: pet?.pats ?? 0 });
 
-// 배포 주소에 따라 다른 사이트와 저장소를 같이 쓸 수 있으므로 우리 키만 고른다(known-issues 17).
-// 우리 키: 'agarago.'로 시작하는 것과, apps/ 안 앱이 자기 id로 시작하게 만든 것('tidy-up.best')
-const OWN_APPS = APPS.filter(a => a.src?.startsWith('apps/')).map(a => `${a.id}.`);
-const ownKey = key => key.startsWith('agarago.') || OWN_APPS.some(p => key.startsWith(p));
+// 우리 키만 고른다(src/own-keys.js의 ownKey, known-issues 17).
 // 이 컴퓨터의 설정(밤, 소리, 배경음악, 펫)과 앉은 사용자가 바뀌었다는 표시(src/seat.js), 다른 사용자의 서랍(src/user-drawers.js)은 남긴다
 const KEEP = [STORAGE_SETTINGS, STORAGE_SEAT, STORAGE_USERS];
 
