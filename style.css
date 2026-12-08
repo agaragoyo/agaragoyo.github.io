@@ -660,6 +660,41 @@ button { font-family: inherit; }
 @keyframes glow {
   to { box-shadow: 0 3px 0 var(--ink), 0 0 0 4px #ffe066, 0 0 18px #ffe066; }
 }
+/* 휴지통. 방에 놓인 가구를 든 동안(.lifting, src/room.js의 beginDrag)에만 선반 오른쪽 끝에 카드처럼 떠오른다. 그림은 이미지 담당이 그린 휴지통(화면의 두 배).
+   선반 어디에 내려놓아도 치워지고, 든 가구가 선반 위에 오면(.over-shelf) 휴지통이 밝아진다. 그동안 선반의 카드와 화살표는 눌리지 않으므로 흐리게 둔다.
+   숨길 때는 display: none이어야 튜토리얼이 그늘에 구멍을 내지 않는다(src/tutorial.js의 aim) */
+.room-trash { display: none; }
+.lifting .room-trash {
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 124px;
+  height: 96px;
+  padding: 4px 4px 6px;
+  border: 3px solid var(--ink);
+  border-radius: 8px;
+  background: #e3ecf7;
+  box-shadow: 0 3px 0 var(--ink);
+  font-size: 14px;
+  color: var(--ink);
+  pointer-events: none;
+  animation: trash-pop 0.2s cubic-bezier(0.3, 1.6, 0.6, 1);
+}
+.room-trash img { display: block; width: auto; height: 62px; transition: transform 0.12s; }
+.lifting .shelf-track, .lifting .shelf-arrow { opacity: 0.35; }
+.over-shelf .room-trash { background: #ffe8a3; box-shadow: 0 3px 0 var(--ink), 0 0 0 4px #ffe066, 0 0 18px #ffe066; }
+.over-shelf .room-trash img { transform: translateY(-3px) rotate(-8deg); }
+@keyframes trash-pop {
+  from { opacity: 0; transform: translateY(24px) scale(0.6); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .lifting .room-trash { animation: none; }
+  .room-trash img { transition: none; }
+}
 
 /* ---------- 위쪽 이름표와 버튼 ---------- */
 .hud {
@@ -1831,9 +1866,11 @@ button.user.other:disabled:hover { background: none; }
   pointer-events: none;
 }
 [data-mode="visit"] .rotate-tip { display: none; }
-/* 가구를 눌러서 집은 동안(.carrying, src/room.js의 beginDrag)에는 돌리는 법 대신 그만두는 법을 보인다. 가구가 따라오는 것은 보이므로 놓는 법은 적지 않는다 */
-.rotate-tip .tip-carry, .moving-furniture .rotate-tip .tip-move { display: none; }
-.moving-furniture .rotate-tip .tip-carry { display: inline; }
+/* 가구를 든 동안(.moving-furniture, src/room.js의 beginDrag)에는 놓는 법 대신 돌리는 법을 보인다. 가구가 따라오는 것은 보이므로 놓는 법은 적지 않는다.
+   방에 놓인 가구를 든 동안(.lifting)에는 선반에 내려놓아 치우는 법도 같이 보인다(휴지통 .room-trash와 같은 때).
+   튜토리얼의 그늘은 어느 단계에서나 이 줄을 덮지 않는다(src/tutorial.js의 aim, known-issues 155) */
+.rotate-tip .tip-carry, .rotate-tip .tip-lift, .moving-furniture .rotate-tip .tip-move { display: none; }
+.moving-furniture:not(.lifting) .rotate-tip .tip-carry, .lifting .rotate-tip .tip-lift { display: inline; }
 .coaching .room-app .rotate-tip { right: auto; left: 24px; }
 .coaching:has(.coach-card.left) .room-app .rotate-tip { left: auto; right: 24px; }
 /* 빈 방 안내. 창 안에 있어서 창을 최소화하거나 다른 창으로 가리면 같이 보이지 않는다 */

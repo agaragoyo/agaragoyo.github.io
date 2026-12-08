@@ -319,7 +319,10 @@ export function createTutorial(os) {
     const el = view.target();
     const box = boxOf(el);
     const extra = view.lit?.();
-    const lit = (Array.isArray(extra) ? extra : [extra]).map(boxOf).filter(Boolean);
+    // 방 꾸미기 창의 안내 줄과 가구를 든 동안 뜨는 휴지통은 어느 단계에서나 밝게 남긴다.
+    // 창 닫기 단계는 × 단추만 밝혀서 안내 줄의 흰 글씨가 그늘에 덮여 회색으로 보였다(known-issues 155). 숨은 것은 boxOf가 거른다
+    const always = [...(roomWin()?.el.querySelectorAll('.rotate-tip, .room-trash') || [])];
+    const lit = [...(Array.isArray(extra) ? extra : [extra]), ...always].map(boxOf).filter(Boolean);
     const key = JSON.stringify([box, lit]);
     if (key === aimed) return;
     aimed = key;

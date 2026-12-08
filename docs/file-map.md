@@ -32,7 +32,7 @@
 | 가구의 밤 그림과 쓰는 동안의 그림(옷장 문의 야광 별, 열린 문) | `data/furniture.js`의 그 가구 줄의 `night`, `open`과, 원래 그림과 크기가 같은 `assets/furniture/<id>-night.png`, `<id>-open.png`. 겹쳐 그리는 곳은 `src/room.js`의 `furnitureEl`, 밤에만, 연 동안에만 보이게 하는 곳은 `style.css`의 `.furn img.night`, 문을 여는 때와 시간(혼잣말이 떠 있는 동안)은 `src/os.js`의 `openFurniture`와 `src/avatar.js`의 `say`. 그림 이름과 크기는 `python tools/check.py`가 본다 |
 | 격자 크기, 벽 높이, 화면 크기 | `src/config.js` |
 | 가구를 놓을 수 있는지 정하는 규칙 | `src/rules.js`의 `canPlace`(불러올 때도 쓴다), 방 꾸미기에서 새로 걸 때만 보는 현관문 자리는 `coversDoor`. 책상 위에 올리던 가구를 바닥 가구로 바꿨을 때 예전 저장본에서 책상 위에 있던 것을 빈 바닥으로 내리는 일은 `src/share.js`의 `WAS_TOP`과 `src/rules.js`의 `nearestSpot`. 책상의 칸을 줄이며 예전 배치를 옮기는 일은 `src/share.js`의 `OLD_DESK`와 `shrinkDesks` |
-| 가구 끌기와 눌러서 옮기기, 돌리기, 치우기 | `src/room.js`의 `beginDrag`(누르고 움직이지 않은 채 떼면 집는 것은 `carry`) |
+| 가구 끌기와 눌러서 옮기기, 돌리기, 치우기 | `src/room.js`의 `beginDrag`(누르고 움직이지 않은 채 떼면 집는 것은 `carry`, 방에 놓인 가구를 든 동안의 `lifting`과 선반 위의 `over-shelf`). 든 동안 뜨는 휴지통은 `src/apps/room-app.js`의 `.room-trash`와 `style.css`의 같은 이름, 그림은 `assets/ui/trash.png`. 안내 줄은 같은 파일의 `.rotate-tip` |
 | 앞뒤로 겹쳐 그리는 순서 | `src/room.js`의 `zOf`, `src/iso.js`의 `depthOf` |
 | 바탕화면 방을 걷는 아바타(걷기, 길찾기, 말풍선) | `src/avatar.js`. 바탕화면에 붙이는 곳은 `src/os.js`의 `showDesktop`, 가구와의 앞뒤는 `depthZ` |
 | 처음 말하기 전까지 아바타 머리 위에 뜨는 말하기 표시 | 띄우고 숨기기와 자리(`cuePoint`, 머리 꼭대기 `HEAD_TOP`과 간격 `CUE_GAP`)는 `src/avatar.js`의 `syncCue`, 그림은 `src/icons.js`의 `say`(16×16칸), 모양과 튜토리얼 중 숨기기는 `style.css`의 `.say-cue`, 말한 기록은 `src/config.js`의 `STORAGE_SAID` |
@@ -251,6 +251,7 @@
 | `assets/furniture/` | 가구 그림. `<가구 id>.png`, 돌려 놓은 모습은 `<가구 id>-r.png`(없으면 좌우로 뒤집어 쓴다). 첫 그림은 식탁(`dining-table.png`)이다 |
 | `assets/closeup/` | 가구 가까이 보기의 틀 그림. `tv-frame.png`는 방의 TV 그림과 같은 회보라 TV에 분홍 점무늬 천 덮개를 씌운 정면 도트 그림이다(111×79점, 한 점은 1픽셀이고 화면에서는 무대 8px). 화면 구멍(왼쪽 위 8, 15점, 크기 95×56점)이 `style.css`의 TV 절 숫자와 한 쌍이다. `shelf-frame.png`는 방의 책장 그림과 같은 흰 책장의 정면 도트 그림이다(126×92점. 윗칸은 왼쪽 위 9, 18점에서 108×44점, 그 아래로 널 3점과 아래 칸 19점). `radio-frame.png`는 방의 라디오 그림과 같은 은회색 라디오의 정면 도트 그림이다(88×53점. CD 창은 36, 29점에서 16×16점, 표시창은 30, 47점에서 28×4점, 단추 줄은 33, 21점). 두 그림의 색은 모두 방의 그림에서 뽑았고, 점 한 칸과 `style.css` 숫자의 짝은 TV와 같다. `closet-frame.png`는 이미지 담당이 보낸 옷장 화면 그림을 점 격자로 다시 찍은 것이다(122×90점. 칸은 왼쪽 위 8, 15점부터 25×29점, 칸 사이 가로 2점, 세로 3점). `closet-ring.png`는 마우스를 올린 옷장 칸의 노란 테두리다(25×29점, 틀의 칸 겉선과 같은 모양) |
 | `assets/radio-notes/` | 음악이 나오는 동안 방의 라디오 위로 떠오르는 음표(`src/radio-notes.js`). `note-1.png`(노란 ♪), `note-2.png`(분홍 ♫), `note-3.png`(하늘색 ♪)이고 한 점이 1픽셀이다. 화면에서는 한 점을 펫과 같은 정수 화면 픽셀(무대 2px 안팎)로 키워 방의 픽셀 가구와 점 크기가 같다. 겉선은 가구 그림과 같은 짙은 보라(#272236)를 한 칸 펜 굵기로 둘렀다. 크기는 그림에서 읽으므로 그림판에서 고쳐도 숫자를 고치지 않는다 |
+| `assets/ui/` | 창 안에 쓰는 그림. `trash.png`는 방 꾸미기에서 방에 놓인 가구를 든 동안 선반 오른쪽 끝에 뜨는 휴지통으로, 이미지 담당이 그린 그림의 투명 여백을 잘라 화면의 두 배(133×144px)로 줄였다 |
 | `assets/fonts/` | 사이트가 쓰는 글자와 한글 완성형 2,350자만 남긴 작은 글꼴 AgaUI(보통 `aga-ui.woff2`, 굵게 `aga-ui-bold.woff2`), 들어 있는 글자 목록(`aga-ui.txt`), 갈무리 라이선스(`OFL.txt`). `tools/ui_font.py`가 만든다. 이름을 바꾼 까닭과 다시 만드는 법은 `assets/fonts/README.md` |
 
 ## tools/: 도구
