@@ -2395,7 +2395,7 @@ async function walk(page, base) {
       await boot({ store: mineStore(cloud), server: serverWith(cloud?.pw ? minjiAccount : null) });
       await page.run(async () => {
         const { TUTORIAL_FURNITURE: t } = await import(new URL('data/furniture.js', document.baseURI).href);
-        const passed = Object.fromEntries(['open', ...Object.values(t).map(id => `place-${id}`), 'close', 'wardrobe', 'dress', 'close-wardrobe', 'night', 'day', 'radio', 'cd', 'open-pet', 'pet', 'close-pet', 'say', 'neighbor'].map(k => [k, true]));
+        const passed = Object.fromEntries(['open', ...Object.values(t).map(id => `place-${id}`), 'close', 'wardrobe', 'dress', 'close-wardrobe', 'night', 'day', 'radio', 'cd', 'open-pet', 'choose-pet', 'pet', 'close-pet', 'say', 'neighbor'].map(k => [k, true]));
         localStorage.setItem('agarago.tutorial', JSON.stringify({ active: true, passed }));
       });
       await boot();
@@ -3586,7 +3586,7 @@ async function walk(page, base) {
   check('바탕화면에는 게임 아이콘이 없다', await page.run(() => !document.querySelector('#icons .desk-icon[data-app="games"]')));
   await openGames();
   check('시작 메뉴의 게임 줄을 누르면 게임 폴더 창이 열린다', await until(page, () => !!document.querySelector('#windows .desk-icon[data-app="shu-ramen"]'), 3000));
-  check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표가 달리고 마우스를 올리면 열리는 곳이 보인다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
+  check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표가 달리고 주소는 접근성 설명으로 남는다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
     && (await page.run(ctxMenu)) === '!열기↗' && /^새 탭에서 열립니다\(.+\)$/.test(await page.run(() => document.querySelector('.ctx-menu-item').getAttribute('aria-description'))), await menuText());
   await pick('열기');
   check('그 줄을 누르면 새 탭 안내 창이 열린다', await until(page, () => !!document.querySelector('#windows a.btn[target="_blank"]'), 3000));
@@ -4813,7 +4813,7 @@ async function walk(page, base) {
   const floorSpot = await page.run(roomPoint, 0.55, 0.7);
   await tap(page, bookshelf);
   await hover(page, floorSpot);
-  check('방 꾸미기에서 가구를 누르고 떼면 집어서 단추를 뗀 채로 그림이 따라오고, 그만두는 법이 안내 줄에 뜬다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
+  check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전 안내가 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
     && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display !== 'none'), await page.run(carrying));
   await press(page, 'Escape');
   check('들고 있다가 Esc를 누르면 그만두고 가구는 제자리에 있다', !(await page.run(carrying)) && (await shelfAt()) === shelfStart, await shelfAt());
@@ -4941,12 +4941,18 @@ async function walk(page, base) {
   // how가 'click'이면 끌지 않고 카드를 한 번 눌러 집은 뒤 자리를 누른다. 막힌(빨간) 자리를 누르면 계속 들고 있으므로 다음 자리를 바로 누른다
   const placeFromShelf = async (id, spots, how = 'drag') => {
     const placed = () => page.run(i => !!document.querySelector(`.room-app .items .furn[data-id="${i}"]`), id);
+    const destination = spot => spot === 'table' ? page.run(async ({ table, music }) => {
+      const { BY_ID } = await import(new URL('data/furniture.js', document.baseURI));
+      const r = document.querySelector(`.room-app .items .furn[data-id="${table}"]`).getBoundingClientRect();
+      const scale = document.querySelector('.room-app .room').getBoundingClientRect().width / 1280;
+      return { x: r.left + r.width / 2, y: r.top + (r.height - BY_ID[table].height * scale) / 2 - BY_ID[music].height / 2 * scale };
+    }, tut) : page.run(roomPoint, ...spot);
     if (how === 'click') {
       const card = await until(page, shelfCard, 4000, id);
       if (!card) return false;
       await tap(page, card);
-      for (const [fx, fy] of spots) {
-        const to = await page.run(roomPoint, fx, fy);
+      for (const spot of spots) {
+        const to = await destination(spot);
         await hover(page, to);
         await tap(page, to);
         await sleep(200);
@@ -4955,10 +4961,10 @@ async function walk(page, base) {
       await press(page, 'Escape');
       return false;
     }
-    for (const [fx, fy] of spots) {
+    for (const spot of spots) {
       const card = await until(page, shelfCard, 4000, id);
       if (!card) return false;
-      const to = await page.run(roomPoint, fx, fy);
+      const to = await destination(spot);
       await mouse(page, 'mousePressed', card);
       await mouse(page, 'mouseMoved', { x: card.x + 4, y: card.y - 6 });
       await mouse(page, 'mouseMoved', { x: card.x + 9, y: card.y - 12 });
@@ -4975,14 +4981,14 @@ async function walk(page, base) {
     && getComputedStyle(document.querySelector('.coach-shade')).pointerEvents === 'none' && !!document.querySelector('.coach-shade mask g rect')));
   await openIcon('room');
   await step(tut.firstName, `방 꾸미기를 열면 ${tut.firstName} 놓기로 넘어간다`);
-  check('튜토리얼: 처음 놓는 단계가 눌러 가져오고 다시 눌러 내려놓는 방법을 알린다', (await page.run(cardSays, '눌러 가져오고')) && (await page.run(cardSays, '다시 눌러')), await page.run(cardSays, ''));
+  check('튜토리얼: 처음 놓는 단계가 눌러 가져오고 한 번 더 눌러 내려놓는 방법을 알린다', (await page.run(cardSays, '눌러 가져오고')) && (await page.run(cardSays, '한번 더 눌러')), await page.run(cardSays, ''));
   check(`튜토리얼: 선반에서 ${tut.firstName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.first, [[0.5, 0.68], [0.5, 0.8]]));
   await step(tut.lightName, `${tut.firstName}를 놓으면 ${tut.lightName} 놓기로 넘어간다`);
   check(`튜토리얼: 선반의 ${tut.lightName} 카드를 끌지 않고 눌러서 집은 뒤 방을 눌러 놓는다`, await placeFromShelf(tut.light, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45], [0.5, 0.92]], 'click'));
   await step(tut.tableName, '탁자를 먼저 놓으라고 한다');
   check('튜토리얼: 라디오보다 탁자를 먼저 놓는다', await placeFromShelf(tut.table, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45]], 'click'));
   await step(tut.musicName, '탁자를 놓으면 라디오 놓기로 넘어간다');
-  check(`튜토리얼: 선반에서 ${tut.musicName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.music, [[0.75, 0.62], [0.5, 0.45], [0.25, 0.75], [0.62, 0.8]]));
+  check(`튜토리얼: 선반에서 ${tut.musicName} 카드를 끌어 탁자 위에 놓는다`, await placeFromShelf(tut.music, ['table']));
   await step(tut.wardrobeName, '마지막으로 옷장을 놓으라고 한다');
   check('튜토리얼: 옷장을 놓는다', await placeFromShelf(tut.wardrobe, [[0.75, 0.78], [0.25, 0.78], [0.5, 0.45], [0.5, 0.92]], 'click'));
   await step('창을 닫으세요', '기본 가구를 놓으면 창을 닫으라고 한다');
@@ -4998,12 +5004,12 @@ async function walk(page, base) {
   await step('다시 누르면', '가구를 쓰면 밤이 되고 한 번 더 써 보라고 한다');
   check('튜토리얼: 연습 방이 밤이 된다', (await page.run(theme)) === 'night');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
-  // 라디오 단계: CD가 없는 라디오는 누르자마자 CD를 넣는 칸이 열린다. 칸이 열린 동안 카드는 다른 가구를 권하며 닫기 단추를 가리키고,
-  // 넣는 칸은 어둡게 하지 않으며, 라디오를 덮지 않게 작업 표시줄 위로 내려간다. 라디오를 닫으면 말하기 단계로 넘어간다
+  // 라디오 단계: CD가 없는 라디오는 누르자마자 CD를 넣는 칸이 열린다. 카드는 닫기 단추를 가리키고,
+  // 넣는 칸은 어둡게 하지 않으며, 라디오를 덮지 않게 작업 표시줄 위로 내려간다. 라디오를 닫으면 펫 단계로 넘어간다
   await step('좋아하는 음악의 링크를', `낮으로 돌아오면 ${tut.musicName}를 눌러 보라고 한다`);
   check(`튜토리얼: ${tut.musicName} 단계는 화살표와 테두리로 ${tut.musicName}를 가리킨다`, await until(page, ringOn, 3000, `#wallpaper .furn[data-id="${tut.music}"]`));
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.music}"]`);
-  await step('담아 보세요', `${tut.musicName}를 누르면 다른 가구를 권하며 닫으라고 한다`);
+  await step('라디오를 닫으세요', `${tut.musicName}를 누르면 닫으라고 한다`);
   check('튜토리얼: CD가 없는 라디오는 누르자마자 CD를 넣는 칸이 열린다', await page.run(() => !!document.querySelector('.closeup .like-card input')));
   check('튜토리얼: 라디오를 닫는 단계는 닫기 단추를 가리키고, CD를 넣는 칸도 밝게 두며, 카드가 라디오를 덮지 않는다', await until(page, ringOn, 3000, '.closeup-foot .btn') && await page.run(() => {
     const lit = document.querySelectorAll('.coach-shade mask g rect').length === 2;
@@ -5015,11 +5021,14 @@ async function walk(page, base) {
   await page.run(clickOnce, '.closeup-foot .btn');
   await step('펫 아이콘', '펫 창을 열어 보라고 한다');
   await openIcon('pet');
-  await step('쓰다듬기 버튼', '펫을 직접 쓰다듬어 보라고 한다');
-  await page.run(clickOnce, '.pet-care .btn');
-  await step('창을 닫으세요', '쓰다듬은 뒤 펫 창을 닫으라고 한다');
+  await step('펫을 골라', '펫을 먼저 고르라고 한다');
+  await page.run(clickOnce, '.pet-choice[data-kind="cat"]');
+  await step('× 단추를 눌러 내 방으로 돌아가고', '펫을 고르면 창을 닫고 방으로 돌아가라고 한다');
   await closeWindows();
-  await step('아바타를 누르거나 Enter를', '펫을 돌본 뒤 말해 보라고 한다');
+  await step('방에 있는 펫을 눌러', '방 화면의 펫을 직접 쓰다듬어 보라고 한다');
+  check('튜토리얼: 방의 펫을 강조한다', await until(page, ringOn, 3000, '#wallpaper .room-pet'));
+  await page.run(clickOnce, '#wallpaper .room-pet');
+  await step('아바타를 누르면 말풍선이', '펫을 돌본 뒤 말해 보라고 한다');
   // 말하기 단계: 테두리가 아바타를 가리키다가 말할 칸이 열리면 그 칸으로 옮겨 간다. 아바타 누르기와 Enter 둘 다로 열어 본다(앞에 열린 창이 없어 Enter가 아바타에 간다).
   // 말하는 말은 실험실 암호다. 튜토리얼에서 한 말은 숨은 기능을 열지 않는다(src/secrets.js)
   check('튜토리얼: 말하기 단계는 화살표와 테두리로 아바타를 가리킨다', await until(page, ringOn, 3000, '#wallpaper .room-avatar:not(.room-owner)'));

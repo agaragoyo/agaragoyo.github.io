@@ -511,10 +511,10 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
 
   // 펫을 쓰다듬을 때마다 부른다(src/pet.js). 쓰다듬은 횟수를 설정(petPats)에 세고(펫 창이 보인다), 병아리처럼 자라는 펫이 다 자라면
   // 펫 설정을 자란 종류로 바꿔 그 자리에서 그림이 바뀌게 하고(아래 구독의 restyle) 아바타가 한마디 한다(data/pets.js의 grown)
-  function petPatted() {
+  function petPatted(direct) {
     const next = patted(settings.get('pet'), settings.get('petPats'));
     settings.set(next);
-    os.tutorial.petted();
+    os.tutorial.petted(direct);
     if (next.pet) walker?.say(petChoice(next.pet).species.grown || '');
   }
   settings.subscribe(patch => {

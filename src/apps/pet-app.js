@@ -78,6 +78,7 @@ export function openPetApp(os, app) {
         const b = button(petChoice(s.id), s.name, () => {
           const now = petChoice(settings.get('pet'));
           settings.set(petRoot(now.species) === s ? { pet: now.value } : { pet: petChoice(s.id).value, petPats: 0 });
+          os.tutorial.petSelected();
         });
         b.dataset.kind = s.id;
         return b;
@@ -119,7 +120,10 @@ export function openPetApp(os, app) {
           shownKind = now.species.id;
           tones.replaceChildren(...now.species.colors.map(c => {
             const choice = petChoice(`${now.species.id}/${c.id}`);
-            return button(choice, c.name, () => settings.set({ pet: choice.value }));
+            return button(choice, c.name, () => {
+              settings.set({ pet: choice.value });
+              os.tutorial.petSelected();
+            });
           }));
         }
         // 종류 단추의 그림. 지금 펫이 그 단추의 종류에서 자란 모습이면(병아리 단추와 닭) 자란 모습의 첫 색을 그린다.
