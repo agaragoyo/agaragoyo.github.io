@@ -332,7 +332,8 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   for (const g of group) app.itemEls.get(g)?.classList.add('lifted');
   card?.classList.add('picked');
   app.roomEl.classList.add('dragging');
-  app.root.classList.toggle('carrying', carry); // 방 꾸미기 창의 안내 줄이 그만두는 법으로 바뀐다
+  app.root.classList.add('moving-furniture');
+  app.root.classList.toggle('carrying', carry); // 누른 채 끌기와 눌러 집기를 구분한다
   document.body.classList.add('grabbing');
 
   let result = null; // { action: 'place' | 'remove', moved }
@@ -454,6 +455,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     card?.classList.remove('picked');
     app.root.classList.remove('carrying');
     app.roomEl.classList.remove('dragging');
+    app.root.classList.remove('moving-furniture');
     document.body.classList.remove('grabbing');
     app.dragging = false;
     app.stopDrag = null;

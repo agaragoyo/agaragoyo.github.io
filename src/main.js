@@ -7,9 +7,11 @@ import { createOS } from './os.js';
 import { fitPixelIcons } from './icons.js';
 import { fitUserPictures } from './user-pictures.js';
 import { play, prime, setPlace } from './sound.js';
+import { disableHoverHints } from './hover-hints.js';
 
 const $ = sel => document.querySelector(sel);
 const stage = $('#stage');
+disableHoverHints(document.body);
 
 const mon = {
   scale: 1,

@@ -31,7 +31,8 @@ import { createLogin } from './login.js';
 import { ownPicture, withPicture, openPictureWindow } from './user-pictures.js';
 import { withRecords } from './records.js';
 import { withPet } from './pet-link.js';
-import { withLook } from './look-link.js';
+import { withLook, sanitizeLook } from './look-link.js';
+import { DEFAULT_LOOK } from '../data/avatars.js';
 import { myLook, setMyLook } from './look.js';
 import { createHomeSync } from './home-sync.js';
 import { openNameWindow } from './user-name.js';
@@ -208,7 +209,8 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     const v = settings.get('pet');
     return { id: v && v !== NO_PET ? petChoice(v).value : v, pats: settings.get('petPats') };
   };
-  const roomCode = os.roomCode = home => encodeHome(withLook(withPet(withRecords(withPicture(home)), petNow()), myLook()));
+  let practicePet = null;
+  const roomCode = os.roomCode = home => encodeHome(withLook(withPet(withRecords(withPicture(home)), os.realHome ? practicePet : petNow()), myLook()));
   // 이 집을 서버에 따라 올린다. 링크가 없거나 연습 방과 친구 집이면 하지 않는다
   const upHome = () => {
     if (os.mode !== 'edit' || os.realHome) return;
@@ -219,12 +221,15 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   settings.subscribe(patch => { if ('pet' in patch || 'petPats' in patch) upHome(); });
   // 옷장에서 옷을 갈아입는다(F14, src/apps/wardrobe-app.js). 옷은 방과 따로 저장해서 친구 집의 옷장에서 갈아입어도 내 옷이 바뀐다.
   // 방을 저장하지 않으므로 펫처럼 여기서 따라 올린다. 친구 집에서 갈아입은 옷은 내 컴퓨터로 돌아올 때 올린다(enter)
+  let practiceLook = null;
+  os.look = () => practiceLook ?? myLook();
   os.setLook = look => {
-    setMyLook(look);
-    walker?.setLook(myLook());
+    if (os.realHome) practiceLook = sanitizeLook(look) || DEFAULT_LOOK;
+    else setMyLook(look);
+    walker?.setLook(os.look());
+    if (os.look() !== DEFAULT_LOOK) os.tutorial.dressed();
     upHome();
   };
-  os.look = myLook;
   // 이 집의 코르크 보드(방에 건 가구). 없으면 undefined
   const corkboardOf = home => Object.values(home.scenes).flat().find(it => BY_ID[it.id]?.gimmick === 'app:corkboard');
 
@@ -407,7 +412,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
         trySecret(os, text);
       },
       others: () => [ownerAvatar, pet, ...(flock?.birds() || [])].filter(Boolean),
-    }, myLook());
+    }, os.look());
     renderWallpaper();
     syncPet();
     greetGuest();
@@ -426,7 +431,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
 
   // 친구 컴퓨터를 구경할 때는 editOnly 앱을 숨기고, visitOnly 앱(나도 만들기, 내 컴퓨터로)은 그때만 보인다.
   // ownHome이 적힌 앱은 이 컴퓨터에 내 집이 있는 손님(true)이나 없는 손님(false)에게만 보인다.
-  // noPractice 앱(펫)은 튜토리얼 연습 방에서 숨긴다. 연습 방에는 펫이 없고, 연습에서 한 일은 남지 않아야 한다(known-issues 40).
+  // noPractice로 표시한 앱은 연습 방에서 숨긴다. 펫은 임시 설정으로 연습할 수 있다.
   // 공간 바로 가기(data/apps.js의 scene)는 지금 있는 공간의 것을 숨긴다.
   // 실험실 앱(labs: true)은 실험실을 연 브라우저에서만 보인다(src/labs.js).
   os.canSee = app => (os.mode === 'visit'
@@ -458,10 +463,10 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   }
 
   // 내 집의 방에 사는 펫(src/pet.js). 고르기 전에는 기본 펫이 살고, 펫 창(src/apps/pet-app.js)에서 "없음"을 고르면 바로 사라진다.
-  // 내 컴퓨터의 진짜 집에만 둔다. 친구 집과 이웃집, 튜토리얼 연습 방에는 없다(2026-11-17까지 실험실 pet).
+  // 내 컴퓨터에 두며 연습 방에는 임시 펫을 둔다. 친구 집과 이웃집에는 없다.
   // 바탕화면을 만든 뒤와 펫 설정이 바뀔 때 부른다. 종류나 색만 바뀌면 그 자리에서 그림만 바꾼다
   function syncPet() {
-    const want = settings.get('pet') !== NO_PET && os.mode === 'edit' && !os.realHome && !!walker;
+    const want = settings.get('pet') !== NO_PET && os.mode === 'edit' && !!walker;
     if (!want) {
       pet?.destroy();
       pet = null;
@@ -509,6 +514,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   function petPatted() {
     const next = patted(settings.get('pet'), settings.get('petPats'));
     settings.set(next);
+    os.tutorial.petted();
     if (next.pet) walker?.say(petChoice(next.pet).species.grown || '');
   }
   settings.subscribe(patch => {
@@ -579,9 +585,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // 바탕화면을 다시 만들어 가구로 걸어가던 아바타의 예약도 버린다. 남아 있으면 연습이 끝난 뒤 진짜 밤낮을 바꾼다.
   // 모두 메모리에만 있어서 새로 고침을 하면 저장된 집으로 돌아온다(known-issues 40).
   os.startPractice = () => {
+    practicePet = petNow();
     os.realHome = os.home;
+    practiceLook = myLook();
     os.home = sanitizeHome({ owner: os.home.owner, decor: NEW_ROOM_DECOR });
-    settings.hold({ night: false });
+    settings.hold({ night: false, pet: 'cat/gray', petPats: 0 });
     os.wm.closeAll();
     showDesktop();
   };
@@ -589,10 +597,12 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // redraw: 바탕화면으로 돌아오는 길이면 true, 로그아웃이나 전원 끄기로 바탕화면을 떠나는 길이면 false다.
   os.endPractice = redraw => {
     os.home = os.realHome;
-    os.realHome = null;
+    practiceLook = null;
     settings.release();
+    os.realHome = null;
+    practicePet = null;
     if (!redraw) return;
-    for (const key of ['room', 'share']) os.wm.get(key)?.close(); // 연습 방을 보여 주던 창만 닫는다. 연습 중에 연 게임은 그대로 둔다
+    for (const key of ['room', 'share', 'pet']) os.wm.get(key)?.close(); // 연습 방을 보여 주던 창만 닫는다. 게임은 그대로 둔다
     showDesktop();
   };
 

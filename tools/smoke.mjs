@@ -169,7 +169,7 @@ function cutText(scope = '#windows .win, .closeup, #start-menu, #login, #toast')
         if (!x && !y) continue;
         if ((x && /auto|scroll/.test(s.overflowX)) || (y && /auto|scroll/.test(s.overflowY))) break;
         let titled = false;
-        for (let t = el; t && !titled; t = t.parentElement) titled = (t.getAttribute('title') || '').includes(text);
+        for (let t = el; t && !titled; t = t.parentElement) titled = (t.getAttribute('title') || t.getAttribute('aria-description') || t.getAttribute('aria-label') || '').includes(text);
         const short = text.slice(0, 12).replace(/\s+/g, ' ');
         if (s.textOverflow !== 'ellipsis' && s.webkitLineClamp === 'none') out.add(`${name(el)}의 글이 ${name(a)}에서 잘림 "${short}"`);
         else if (!titled) out.add(`${name(el)}의 글이 말줄임표로 끝나는데 전체를 볼 title이 없음 "${short}"`);
@@ -567,7 +567,7 @@ function skipState() {
     shown,
     noteFits: note.getBoundingClientRect().bottom <= body.getBoundingClientRect().bottom + 1,
     texts: buttons.map(b => b.textContent.trim()),
-    titles: buttons.map(b => b.title),
+    titles: buttons.map(b => b.getAttribute('aria-description') || ''),
     disabled: buttons.map(b => b.disabled),
     frameW: frame.offsetWidth,
     frameH: frame.offsetHeight,
@@ -603,8 +603,8 @@ function trackState() {
     lineH: lines.map(p => p.offsetHeight),
     dim: lines.map(p => nameOf(p).classList.contains('dim')),
     nameCut: lines.map(p => nameOf(p).scrollWidth > nameOf(p).clientWidth),
-    lineTitle: lines.map(p => p.title),
-    btn: btn ? { text: btn.textContent.trim(), title: btn.title, off: btn.disabled } : null,
+    lineTitle: lines.map(p => p.getAttribute('aria-description') || ''),
+    btn: btn ? { text: btn.textContent.trim(), title: btn.getAttribute('aria-description') || '', off: btn.disabled } : null,
     open: !!panel,
     windows: document.querySelectorAll('#windows .radio-tracks').length,
     winTitle: win?.querySelector('.win-title').textContent,
@@ -720,7 +720,7 @@ async function setSettings(patch) {
 // 튜토리얼에서 놓는 가구(data/furniture.js의 TUTORIAL_FURNITURE)와 그 이름
 async function tutorialFurniture() {
   const { TUTORIAL_FURNITURE: t, BY_ID } = await import(new URL('data/furniture.js', document.baseURI).href);
-  return { first: t.first, light: t.light, music: t.music, firstName: BY_ID[t.first].name, lightName: BY_ID[t.light].name, musicName: BY_ID[t.music].name };
+  return { ...t, ...Object.fromEntries(Object.entries(t).map(([key, id]) => [key + 'Name', BY_ID[id].name])) };
 }
 
 // 튜토리얼 안내 카드가 떠 있고 글에 word가 들어 있는지. word가 비면 카드의 글을 돌려준다
@@ -1792,7 +1792,7 @@ async function walk(page, base) {
     await page.run(clickText, '#windows .btn', '빈 방에서 연습하기');
     await sleep(4500); // 올리기가 거절되어 서버의 방이 다르다고 알아도 연습 방에서는 기다린다
     check('튜토리얼 연습 방에서는 두 곳에서 고친 방을 묻지 않고 방도 바꾸지 않는다', !(await page.run(winTitle, '두 곳에서 고친 방')) && (await page.run(() => document.querySelectorAll('#wallpaper .furn').length)) === 0 && ids(await page.run(savedHome)) === ids(HOME) && (await page.run(savedOwner)) === '연습전');
-    await page.run(() => document.querySelector('.coach-btn').click());
+    await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
     check('연습을 마치면 두 곳에서 고친 방을 묻는다', await until(page, winTitle, 9000, '두 곳에서 고친 방'));
     await closeOne();
 
@@ -2358,7 +2358,7 @@ async function walk(page, base) {
     await page.run(clickOnce, '.start-btn');
     check('튜토리얼 연습 방의 시작 메뉴에는 아이디와 비밀번호가 없다', await page.run(() => ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent === '아이디와 비밀번호')));
     await page.run(clickOnce, '.start-btn');
-    await page.run(() => document.querySelector('.coach-btn').click());
+    await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
 
     // ---------- 공유하기 창의 권유 ----------
     const shareText = () => page.run(() => document.querySelector('#windows .win')?.textContent || '');
@@ -2393,7 +2393,7 @@ async function walk(page, base) {
       await boot({ store: mineStore(cloud), server: serverWith(cloud?.pw ? minjiAccount : null) });
       await page.run(async () => {
         const { TUTORIAL_FURNITURE: t } = await import(new URL('data/furniture.js', document.baseURI).href);
-        const passed = Object.fromEntries(['open', `place-${t.first}`, `place-${t.light}`, `place-${t.music}`, 'close', 'night', 'day', 'radio', 'cd', 'say', 'neighbor'].map(k => [k, true]));
+        const passed = Object.fromEntries(['open', ...Object.values(t).map(id => `place-${id}`), 'close', 'wardrobe', 'dress', 'close-wardrobe', 'night', 'day', 'radio', 'cd', 'open-pet', 'pet', 'close-pet', 'say', 'neighbor'].map(k => [k, true]));
         localStorage.setItem('agarago.tutorial', JSON.stringify({ active: true, passed }));
       });
       await boot();
@@ -3390,7 +3390,7 @@ async function walk(page, base) {
   check('새 사용자에게 튜토리얼 안내 카드가 뜬다', await until(page, () => { const c = document.querySelector('.coach-card'); return !!c && !c.hidden; }, 3000));
   await probe('튜토리얼 첫 단계');
   check('튜토리얼 카드가 떠 있는 동안에는 아바타 머리 위의 말하기 표시가 숨는다', await page.run(sayCue, '없음'), await page.run(sayCue));
-  await page.run(() => document.querySelector('.coach-btn').click());
+  await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
   check('건너뛰기를 누르면 안내 카드가 사라진다', await page.run(() => document.querySelector('.coach-card').hidden));
   check('튜토리얼을 건너뛰면 아직 말해 보지 않은 아바타의 머리 위에 말하기 표시가 뜬다', await until(page, sayCue, 2000, '머리 위'), await page.run(sayCue));
 
@@ -3585,7 +3585,7 @@ async function walk(page, base) {
   await openGames();
   check('시작 메뉴의 게임 줄을 누르면 게임 폴더 창이 열린다', await until(page, () => !!document.querySelector('#windows .desk-icon[data-app="shu-ramen"]'), 3000));
   check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표가 달리고 마우스를 올리면 열리는 곳이 보인다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
-    && (await page.run(ctxMenu)) === '!열기↗' && /^새 탭에서 열립니다\(.+\)$/.test(await page.run(() => document.querySelector('.ctx-menu-item').title)), await menuText());
+    && (await page.run(ctxMenu)) === '!열기↗' && /^새 탭에서 열립니다\(.+\)$/.test(await page.run(() => document.querySelector('.ctx-menu-item').getAttribute('aria-description'))), await menuText());
   await pick('열기');
   check('그 줄을 누르면 새 탭 안내 창이 열린다', await until(page, () => !!document.querySelector('#windows a.btn[target="_blank"]'), 3000));
   check('새 탭 안내 창의 링크에서는 브라우저의 메뉴가 그대로 뜬다', (await page.run(rightClick, '#windows a.btn[target="_blank"]')) === false && await page.run(menuGone));
@@ -4555,7 +4555,7 @@ async function walk(page, base) {
   check('긴 이름의 줄도 30px이고 한 줄에서 잘리며 풍선 도움말에 이름이 다 있다', await page.run(n => {
     const row = document.querySelectorAll('#windows .radio-track')[11];
     const name = row.lastElementChild;
-    return row.offsetHeight === 30 && name.scrollWidth > name.clientWidth && row.title === n;
+    return row.offsetHeight === 30 && name.scrollWidth > name.clientWidth && !row.title && row.getAttribute('aria-description') === n;
   }, LONG_TITLE));
   // 20번째 줄(19번)이 보이는 곳으로 스크롤해 두고 눌러, 아래에서 곡이 저절로 넘어갈 때 목록을 따라가던 사람인 것을 만든다
   await page.run(() => { document.querySelector('#windows .radio-tracks-list').scrollTop = 480; });
@@ -4925,8 +4925,8 @@ async function walk(page, base) {
   check('연습 방의 시작 메뉴에는 내 사진과 이름이 보이기만 하고 바꾸는 단추와 이름 바꾸기, 인사말 바꾸기 줄은 없다', await page.run(() => !document.querySelector('#start-menu .start-pic, #start-menu .start-name')
     && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent.includes('이름 바꾸기') || b.textContent.includes('인사말'))
     && !!document.querySelector('#start-menu .start-head .user-pic') && document.querySelector('#start-menu .start-head').textContent === '점검'));
-  check('연습 방에는 펫이 없어서 바탕화면의 펫 아이콘과 시작 메뉴의 "펫" 줄도 없다(data/apps.js의 noPractice)', await page.run(() => !document.querySelector('#icons .desk-icon[data-app="pet"]')
-    && ![...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent === '펫')));
+  check('연습 방에는 임시 펫과 펫 아이콘·시작 메뉴가 있다', await page.run(() => !!document.querySelector('#icons .desk-icon[data-app="pet"]')
+    && !!document.querySelector('#wallpaper .room-pet') && [...document.querySelectorAll('#start-menu .start-item')].some(b => b.textContent === '펫')));
   await page.run(clickOnce, '.start-btn');
 
   // 연습 방에서 튜토리얼을 첫 단계부터 끝까지 해 본다(가구 놓기, 가구 쓰기와 라디오 열고 닫기, 말하기, 이웃집 가기). 놓는 가구는 data/furniture.js의 TUTORIAL_FURNITURE를 따른다
@@ -4973,14 +4973,24 @@ async function walk(page, base) {
     && getComputedStyle(document.querySelector('.coach-shade')).pointerEvents === 'none' && !!document.querySelector('.coach-shade mask g rect')));
   await openIcon('room');
   await step(tut.firstName, `방 꾸미기를 열면 ${tut.firstName} 놓기로 넘어간다`);
-  check('튜토리얼: 처음 놓는 단계가 끌어서 놓기와 한 번 눌러 놓기를 함께 알린다(known-issues 99)', (await page.run(cardSays, '끌어다')) && (await page.run(cardSays, '한 번 누른 뒤')), await page.run(cardSays, ''));
+  check('튜토리얼: 처음 놓는 단계가 눌러 가져오고 다시 눌러 내려놓는 방법을 알린다', (await page.run(cardSays, '눌러 가져오고')) && (await page.run(cardSays, '다시 눌러')), await page.run(cardSays, ''));
   check(`튜토리얼: 선반에서 ${tut.firstName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.first, [[0.5, 0.68], [0.5, 0.8]]));
   await step(tut.lightName, `${tut.firstName}를 놓으면 ${tut.lightName} 놓기로 넘어간다`);
   check(`튜토리얼: 선반의 ${tut.lightName} 카드를 끌지 않고 눌러서 집은 뒤 방을 눌러 놓는다`, await placeFromShelf(tut.light, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45], [0.5, 0.92]], 'click'));
-  await step(tut.musicName, `${tut.lightName}를 놓으면 ${tut.musicName} 놓기로 넘어간다`);
+  await step(tut.tableName, '탁자를 먼저 놓으라고 한다');
+  check('튜토리얼: 라디오보다 탁자를 먼저 놓는다', await placeFromShelf(tut.table, [[0.25, 0.62], [0.75, 0.62], [0.5, 0.45]], 'click'));
+  await step(tut.musicName, '탁자를 놓으면 라디오 놓기로 넘어간다');
   check(`튜토리얼: 선반에서 ${tut.musicName} 카드를 끌어 방에 놓는다`, await placeFromShelf(tut.music, [[0.75, 0.62], [0.5, 0.45], [0.25, 0.75], [0.62, 0.8]]));
-  await step('창을 닫으세요', '가구 셋을 놓으면 창을 닫으라고 한다');
+  await step(tut.wardrobeName, '마지막으로 옷장을 놓으라고 한다');
+  check('튜토리얼: 옷장을 놓는다', await placeFromShelf(tut.wardrobe, [[0.75, 0.78], [0.25, 0.78], [0.5, 0.45], [0.5, 0.92]], 'click'));
+  await step('창을 닫으세요', '기본 가구를 놓으면 창을 닫으라고 한다');
   await closeWindows();
+  await step('옷장을 눌러', '먼저 옷장을 사용해 보라고 한다');
+  await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.wardrobe}"]`);
+  await step('입고 싶은 옷을 눌러', '옷을 직접 고르라고 한다');
+  await page.run(clickOnce, '.closet-slot[aria-pressed="false"]');
+  await step('옷장을 닫으세요', '옷을 고르면 닫으라고 한다');
+  await page.run(clickOnce, '.closeup-foot .btn');
   await step('바로 방을', '창을 닫으면 놓은 가구를 바로 써 보라고 한다');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
   await step('다시 누르면', '가구를 쓰면 밤이 되고 한 번 더 써 보라고 한다');
@@ -5001,7 +5011,13 @@ async function walk(page, base) {
   }));
   await probe('튜토리얼 라디오 단계');
   await page.run(clickOnce, '.closeup-foot .btn');
-  await step('아바타를 누르거나 Enter를', `${tut.musicName}를 닫으면 아바타를 누르거나 Enter를 눌러 말해 보라고 한다`);
+  await step('펫 아이콘', '펫 창을 열어 보라고 한다');
+  await openIcon('pet');
+  await step('쓰다듬기 버튼', '펫을 직접 쓰다듬어 보라고 한다');
+  await page.run(clickOnce, '.pet-care .btn');
+  await step('창을 닫으세요', '쓰다듬은 뒤 펫 창을 닫으라고 한다');
+  await closeWindows();
+  await step('아바타를 누르거나 Enter를', '펫을 돌본 뒤 말해 보라고 한다');
   // 말하기 단계: 테두리가 아바타를 가리키다가 말할 칸이 열리면 그 칸으로 옮겨 간다. 아바타 누르기와 Enter 둘 다로 열어 본다(앞에 열린 창이 없어 Enter가 아바타에 간다).
   // 말하는 말은 실험실 암호다. 튜토리얼에서 한 말은 숨은 기능을 열지 않는다(src/secrets.js)
   check('튜토리얼: 말하기 단계는 화살표와 테두리로 아바타를 가리킨다', await until(page, ringOn, 3000, '#wallpaper .room-avatar:not(.room-owner)'));
@@ -5026,7 +5042,7 @@ async function walk(page, base) {
     && document.querySelector('.coach-text').textContent.includes('W ↗  A ↖  S ↙  D ↘')));
   await probe('튜토리얼 끝 카드');
 
-  await page.run(() => document.querySelector('.coach-btn').click());
+  await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
   await sleep(500);
   check('연습을 끝내면 저장된 방이 돌아온다', (await page.run(() => document.querySelectorAll('#wallpaper .furn').length)) === HOME.scenes.room.length);
   check('한 번 말한 뒤로는 바탕화면을 새로 만들어도 말하기 표시가 뜨지 않는다', await page.run(sayCue, '없음'), await page.run(sayCue));
@@ -5124,7 +5140,7 @@ async function walk(page, base) {
   const neighborRooms = { [LINK_NEIGHBOR.link]: neighborCode, ...Object.fromEntries(listedLinks.map(id => [id, listedCode])) };
   const linkTile = name => {
     const t = [...document.querySelectorAll('.users .user.neighbor')].find(x => x.textContent.includes(name));
-    return t ? { disabled: t.disabled, text: t.textContent, title: t.title, pic: t.querySelector('.user-pic')?.dataset.pic ?? null } : null;
+    return t ? { disabled: t.disabled, text: t.textContent, title: t.getAttribute('aria-description') || '', pic: t.querySelector('.user-pic')?.dataset.pic ?? null } : null;
   };
   // 이웃집 목록 창의 줄들. wait: 받는 중("불러오는 중"), off: 놀러 가기 단추가 눌리지 않는다
   const listRows = () => [...document.querySelectorAll('#windows .neighbor-row')].map(r => ({
@@ -6651,7 +6667,7 @@ async function walk(page, base) {
   await probe('긴 이름의 이웃집이 든 목록 창');
   check('목록 창의 긴 이름은 두 줄 안에 들거나, 잘리면 마우스를 올렸을 때 전체 이름이 보인다', await page.run(list => list.every(({ id, name }) => {
     const b = document.querySelector(`#windows .neighbor-row[data-neighbor="${id}"] .neighbor-name b`);
-    return !!b && (b.scrollHeight <= b.clientHeight + 1 || b.title === name);
+    return !!b && (b.scrollHeight <= b.clientHeight + 1 || b.getAttribute('aria-description') === name);
   }), LONG_NEIGHBORS.map(n => ({ id: n.id, name: Array.from(n.name).slice(0, 12).join('') }))));
   check('여섯 줄과 알림 줄, 닫기 단추가 목록을 스크롤하지 않고 창 안에 든다', await page.run(() => {
     const list = document.querySelector('#windows .neighbor-list');

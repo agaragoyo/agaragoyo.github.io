@@ -633,7 +633,7 @@ def check_tutorial():
         return
     picked = dict(re.findall(r"(\w+):\s*'([^']+)'", m.group(1)))
     items = {f['id']: f for f in entries(text)}
-    for role, gimmick in (('first', None), ('light', 'night'), ('music', 'app:radio')):
+    for role, gimmick in (('first', None), ('table', None), ('light', 'night'), ('music', 'app:radio'), ('wardrobe', 'app:wardrobe')):
         f = items.get(picked.get(role))
         if not f:
             err(where, f"{role} 의 가구 '{picked.get(role)}' 이 목록에 없다")
