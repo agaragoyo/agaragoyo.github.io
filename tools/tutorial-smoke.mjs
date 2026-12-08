@@ -91,7 +91,7 @@ await runTool(import.meta.url, async () => {
     await click(`#wallpaper .furn[data-id="${names.music}"]`); await step('cd');
     check('라디오 닫기에는 책장·TV 권유 문장이 없다', await page.run(() => document.querySelector('.coach-text').textContent === '닫기를 눌러 라디오를 닫으세요.'));
     check('라디오 닫기 단계의 건너뛰기도 작업 표시줄 위에 있다', await page.run(() => document.querySelector('.coach-skip').getBoundingClientRect().bottom <= document.getElementById('taskbar').getBoundingClientRect().top));
-    await click('.closeup-foot .btn'); await step('open-pet'); await icon('pet'); await step('choose-pet');
+    await click('.closeup-foot .btn'); await step('open-pet'); await snap('tutorial-pet-open'); await icon('pet'); await step('choose-pet');
     // 창의 쓰다듬기로는 방에서 직접 쓰다듬는 단계를 끝낼 수 없다.
     await click('.pet-care .btn'); await sleep(180);
     check('펫 창에서 쓰다듬어도 선택 단계는 넘어가지 않는다', await page.run(() => document.querySelector('.coach-card').dataset.step === 'choose-pet'));
@@ -126,6 +126,17 @@ await runTool(import.meta.url, async () => {
     await click('#wallpaper .door-hit'); await until(() => !!document.querySelector('.neighbor-app'));
     check('이웃집 목록을 보는 동안 안내는 숨는다', await page.run(() => document.querySelector('.coach-card').hidden));
     await page.run(() => document.querySelector('.neighbor-app').closest('.win').querySelector('.win-close').click());
+    // 튜토리얼은 화면을 그릴 때마다 창을 읽으므로, 공유하기 창이 열린 것을 한 번 본 뒤에 닫는다
+    await step('share'); await snap('tutorial-share'); await icon('share');
+    check('공유하기 창을 보는 동안 완료 카드는 숨는다', await page.run(async () => {
+      for (let i = 0; i < 40; i++) {
+        const open = [...document.querySelectorAll('#windows .win-title')].some(t => t.textContent === '공유하기');
+        if (open && document.querySelector('.coach-card').hidden) return true;
+        await new Promise(r => setTimeout(r, 50));
+      }
+      return false;
+    }));
+    await page.run(() => [...document.querySelectorAll('#windows .win-title')].find(t => t.textContent === '공유하기').closest('.win').querySelector('.win-close').click());
     await step('end');
     check('완료 게이지는 끝까지 채워진다', await page.run(() => {
       const p = document.querySelector('.coach-progress');

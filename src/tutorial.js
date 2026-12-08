@@ -1,7 +1,8 @@
-// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구를 놓고 옷을 고르고 펫을 돌본 뒤 아바타로 한마디 해 보고 현관문으로
-// 이웃집 목록 창을 열어 보면서 가구 놓기, 가구 쓰기, 말하기, 이웃집 가기를 배운다.
+// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구를 놓고 옷을 고르고 펫을 돌본 뒤 아바타로 한마디 해 보고,
+// 현관문으로 이웃집 목록 창을 열어 보고 공유하기 창을 열어 보면서 가구 놓기, 가구 쓰기, 말하기, 이웃집 가기, 공유하기를 배운다.
 // 말하기는 숨은 기능(src/secrets.js)의 입구라 2026-11-17에 더했다. 라디오는 누르면 열려서 좋아하는 것을 담는 가구를
-// 놓고 써 보게 하려고 2026-12-06에 더했다(팀원 요청).
+// 놓고 써 보게 하려고 2026-12-06에 더했다(팀원 요청). 공유하기는 친구를 내 방에 부르는 링크를 어디서 만드는지
+// 모르고 지나가지 않게 2026-12-09에 맨 끝에 더했다.
 // 화면 구석의 작은 안내 카드가 한 번에 한 가지 행동만 부탁하고 화살표가 그 자리를 가리킨다. 글을 읽고 넘기는 "다음" 단추는 없다.
 //
 // 지금이 몇 단계인지는 저장하지 않고, 매 화면 지금 상태(방의 가구, 열린 창, 밤낮)를 읽어 아직 하지 않은 첫 단계를 고른다.
@@ -21,7 +22,7 @@ import { supportOf } from './rules.js';
 import { batchim, h, loadJSON, saveJSON } from './util.js';
 
 const HOME = 'room';
-const LESSONS = ['가구 놓기', '옷 입기', '가구 쓰기', '펫 돌보기', '말하기', '이웃집 가기'];
+const LESSONS = ['가구 놓기', '옷 입기', '가구 쓰기', '펫 돌보기', '말하기', '이웃집 가기', '공유하기'];
 const ARROW_H = 56; // 화살표가 차지하는 높이(그림 48px, 튀는 폭 8px). 대상 위쪽에 이만큼 자리가 없으면 아래에 둔다
 const CARD = { left: 860, top: 470, bottom: 628 }; // 안내 카드의 기본 자리(style.css의 .coach-card). 대상이 여기에 걸리면 카드가 왼쪽으로 비킨다
 
@@ -94,9 +95,11 @@ export function createTutorial(os) {
     done: () => os.closeup?.key === 'wardrobe',
     target: () => inWallpaper(`.furn[data-id="${wardrobe}"]`),
   };
+  // 펫으로 넘어가기 전에, 튜토리얼에서 써 본 가구 말고도 누르면 하는 일이 있다는 것을 한 번 알린다.
+  // 펫 창을 닫아서 이 카드로 되돌아올 때(petChoose와 pet 단계의 detour)는 창을 여는 법만 다시 적는다
   const petOpen = {
     id: 'open-pet', lesson: 3, once: true,
-    text: () => '펫 아이콘을 두 번 눌러\n펫을 돌보는 창을 열어 보세요.',
+    text: () => `${state.passed['open-pet'] ? '' : '다른 가구도 누르면\n저마다 하는 일이 있습니다.\n이번에는 '}펫 아이콘을 두 번 눌러\n펫을 돌보는 창을 열어 보세요.`,
     done: () => !!os.wm.get('pet'),
     target: () => os.stage.querySelector('#icons [data-app="pet"]'),
     side: true,
@@ -176,7 +179,7 @@ export function createTutorial(os) {
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
     // 라디오는 CD가 없으면 누르자마자 CD를 넣는 칸이 열린다(src/apps/radio-app.js). 그래서 누르는 단계가 그 칸에서 할 일을 미리 알리고,
-    // 칸이 열려 있는 동안 다음 단계가 칸을 밝힌 채 다른 가구를 권하며 닫기를 가리킨다. 링크가 없어도 닫기만 하면 넘어간다.
+    // 칸이 열려 있는 동안 다음 단계가 칸을 밝힌 채 닫기를 가리킨다. 링크가 없어도 닫기만 하면 넘어간다.
     // 다음 말하기 단계의 Enter가 아바타에 가도록 라디오를 닫고 넘어간다(known-issues 99)
     {
       id: 'radio',
@@ -224,6 +227,17 @@ export function createTutorial(os) {
       text: () => '방 벽의 현관문을 누르면\n이웃집 목록 창이 열립니다.',
       done: () => !!os.wm.get('neighbor'),
       target: () => inWallpaper('.door-hit'),
+    },
+    // 공유하기는 창을 열어 보는 데서 끝낸다. 링크를 만들면 방이 서버에 올라가므로, 만들지는 창의 안내를 읽은 사용자가 정한다.
+    // 끝 카드는 이 창을 닫은 뒤에 뜬다(tick)
+    {
+      id: 'share',
+      lesson: 6,
+      once: true, // 창을 닫아도 되돌아가지 않는다
+      text: () => '공유하기 아이콘을 두 번 누르면\n친구가 내 방을 구경할 수 있는\n링크를 만드는 창이 열립니다.',
+      done: () => !!os.wm.get('share'),
+      target: () => os.stage.querySelector('#icons [data-app="share"]'),
+      side: true,
     },
   ];
   // 끝 카드에는 말하는 법을 다시 적지 않는다(말하기 단계에서 입력과 전송을 안내했다).
@@ -343,9 +357,7 @@ export function createTutorial(os) {
     raf = requestAnimationFrame(tick);
     // 목록을 읽거나 친구 집으로 가는 동안에는 안내와 완료 카드를 겹쳐 띄우지 않는다.
     if (os.mode !== 'edit' || os.wm.get('neighbor')) {
-      card.hidden = ring.hidden = arrow.hidden = shade.hidden = true;
-      os.stage.classList.remove('coach-use', 'coaching');
-      shown = null;
+      away();
       if (os.mode === 'edit' && os.wm.get('neighbor') && !state.passed.neighbor) pass('neighbor');
       return;
     }
@@ -357,6 +369,11 @@ export function createTutorial(os) {
     }
     const step = current();
     if (!step) {
+      // 마지막 단계에서 연 공유하기 창은 커서 끝 카드가 그 창의 오른쪽 아래를 덮는다. 창을 닫은 뒤에 끝 카드를 띄운다
+      if (os.wm.get('share')) {
+        away();
+        return;
+      }
       finish();
       return;
     }
@@ -367,6 +384,13 @@ export function createTutorial(os) {
     aim(view);
     const bad = !!view.card && !!os.stage.querySelector('.ghost[data-state="bad"]');
     if (hint.hidden === bad) hint.hidden = !bad;
+  }
+
+  // 안내를 잠시 치운다. 단계는 그대로 두어 다음 화면에서 다시 고른다
+  function away() {
+    card.hidden = ring.hidden = arrow.hidden = shade.hidden = true;
+    os.stage.classList.remove('coach-use', 'coaching');
+    shown = null;
   }
 
   function stop() {
@@ -477,9 +501,7 @@ export function createTutorial(os) {
         cancelAnimationFrame(raf);
         raf = requestAnimationFrame(tick);
       }
-      card.hidden = ring.hidden = arrow.hidden = shade.hidden = true;
-      os.stage.classList.remove('coach-use', 'coaching');
-      shown = null;
+      away();
     },
     // 바탕화면에서 가구를 쓴 뒤 부른다.
     used(id) {
