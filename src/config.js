@@ -19,6 +19,11 @@ export const DESK_H = STAGE_H - 40;
 export const DOUBLE_CLICK_MS = 400;  // 이 시간 안에 두 번 누르면 더블클릭(예전 볼록 화면이 dblclick을 넘기지 못해 직접 재게 만들었다). 한 번 눌러 쓰는 방의 가구와 현관문, 펫은 이 시간 안에 이어 누른 것을 버린다(util.js의 dropRepeat)
 export const SAVER_MS = 120000;      // 바탕화면을 이만큼(2분) 그냥 두면 화면 보호기가 돈다(src/screensaver.js)
 export const SAVER_FAST_MS = 20000;  // 실험실의 '화면 보호기 빨리 보기'를 켜면 SAVER_MS 대신 쓴다(src/labs.js)
+// 과제전 자동 초기화(F39, src/expo.js). 주소에 ?expo를 붙여 연 탭에서만 돈다. 아무 입력이 EXPO_IDLE_MS(5분) 없으면 경고 창을 띄우고,
+// EXPO_WARN_MS(30초) 안에 입력이 없으면 이 브라우저에 저장된 것을 모두 지우고 처음 화면으로 돌아간다.
+// 경고는 WCAG 2.2.1(시간이 끝나기 전에 알리고 20초 이상 늘릴 기회를 준다)을 따른다. 시험할 때는 ?expo=20,10처럼 초 수로 줄인다
+export const EXPO_IDLE_MS = 300000;
+export const EXPO_WARN_MS = 30000;
 // 실험실의 '심심할 때 혼잣말'(src/idle-talk.js). 바탕화면을 first(30초) 동안 그냥 두면 아바타가 가구로 가서 혼잣말을 하고,
 // 그 뒤로 again(40~60초 사이에서 무작위)마다 되풀이한다. 숫자 대신 객체에 두어 눌러 보기 점검(tools/smoke.mjs)이 시간을 줄여 시험한다
 export const IDLE_TALK = { first: 30000, again: [40000, 60000] };
