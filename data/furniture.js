@@ -87,7 +87,6 @@ export const FURNITURE = [
   { id: 'wide-window', scene: 'room', name: '긴 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#c7e3fa', say: '햇살이 잘 들어온다.', sound: 'use-window' },
   { id: 'beads-window', scene: 'room', name: '커튼 창문', zone: 'wall', size: [3, 3], drawnOn: 'R', color: '#f2a199', say: '밖에 나가 놀고 싶다.', sound: 'use-window' },
   { id: 'wide-beads-window', scene: 'room', name: '긴 커튼 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#f2a199', say: '구름이 몽글몽글하네.', sound: 'use-window' },
-  { id: 'frame',     scene: 'room', name: '액자',     zone: 'wall', size: [2, 2], color: '#c97b6b', say: '사진 잘 나왔네.' },
   { id: 'poster',    scene: 'room', name: '포스터',   zone: 'wall', size: [2, 3], color: '#8e9490', say: '볼수록 멋있어.' },
   // 벽시계는 2026-12-01에 그림에 맞춰 1×1칸에서 2×2칸이 됐다. 예전 방에서 벽 밖으로 나가거나 옆 가구와 겹치면 src/share.js의 GREW_WALL이 옮긴다
   { id: 'wall-clock', scene: 'room', name: '벽시계',  zone: 'wall', size: [2, 2], drawnOn: 'R', color: '#cb9de7', say: '{시각}이구나.' },
