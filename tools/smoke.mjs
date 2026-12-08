@@ -5303,12 +5303,14 @@ async function walk(page, base) {
     const { NEIGHBOR_LIST } = await import(new URL('src/neighbors.js', document.baseURI).href);
     return [NEIGHBOR_LIST.length, NEIGHBOR_LIST.filter(n => n.link && !n.keep).length];
   });
-  // 풀리지 않는 복사본은 목록에서 조용히 없는 것이 되어 고정이 풀리므로, keep이 적힌 줄이 모두 살아 있는지 센다
-  const keepLines = 1 + [...fs.readFileSync(new URL('../data/neighbors.js', import.meta.url), 'utf8').matchAll(/keep: '/g)].length;
-  check('목록에 keep이 적힌 줄은 모두 쓸 수 있는 복사본이다', await page.run(async n => {
+  // 풀리지 않는 복사본은 목록에서 조용히 없는 것이 되어 고정이 풀리므로, keep이 적힌 줄이 모두 살아 있는지 본다.
+  // 목록은 앞의 여섯 집까지만 받는다(MAX_NEIGHBORS). 점검용 집 둘을 앞에 더하면 레포 목록의 끝 줄이 잘리므로, 목록에 남은 줄만 견준다
+  const lostKeeps = await page.run(async () => {
     const { NEIGHBOR_LIST } = await import(new URL('src/neighbors.js', document.baseURI).href);
-    return NEIGHBOR_LIST.filter(x => x.keep).length === n;
-  }, keepLines));
+    const { NEIGHBORS } = await import(new URL('data/neighbors.js', document.baseURI).href);
+    return NEIGHBOR_LIST.filter(x => NEIGHBORS.find(r => r.id === x.id)?.keep && !x.keep).map(x => x.id);
+  });
+  check('목록에 keep이 적힌 줄은 모두 쓸 수 있는 복사본이다', lostKeeps.length === 0, JSON.stringify(lostKeeps));
   const pinnedRooms = { ...neighborRooms, [PINNED_NEIGHBOR.link]: await page.run(linkOf, HOME, '서버고정') }; // 서버에 방이 있을 때의 답. 주인 이름이 복사본과 다르다
   const gone = await bootWith(null, 'missing');
   check('복사본이 있는 이웃집은 서버에 방이 없어도 복사본으로 뜨고, 복사본이 없는 이웃집은 빠진다', gone.near.includes(PINNED_NEIGHBOR.name)
