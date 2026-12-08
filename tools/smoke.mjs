@@ -184,11 +184,11 @@ function cutText(scope = '#windows .win, .closeup, #start-menu, #login, #toast')
 }
 
 // 툴팁(title)은 두 가지에만 단다(2026-12-08 사용자 결정). 말줄임표로 잘릴 수 있는 글의 전체 글(title이 그 요소의 글 안에 있다)과
-// 누르면 갈 곳의 안내(새 탭이나 창에 띄우는 사이트의 주소, QR이 여는 주소, 내려받을 파일 이름)다. 그 밖의 title과 SVG의 <title>을 찾는다.
+// 누르면 갈 곳의 안내(컴퓨터 즐겨찾기의 새 탭 주소, QR이 여는 주소)다. 게임 아이콘과 내려받기 단추에는 달지 않는다. 그 밖의 title과 SVG의 <title>을 찾는다.
 // iframe의 title은 툴팁이 아니라 틀의 이름이라 보지 않는다
 function strayTips() {
   const flat = s => s.replace(/\s+/g, ' ').trim();
-  const GOES = /열립니다\(|저장됩니다\(|^https?:\/\//;
+  const GOES = /열립니다\(|^https?:\/\//;
   const name = el => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().replace(/\s+/g, '.')}` : ''}`;
   const out = new Set();
   for (const el of document.querySelectorAll('body [title]:not(iframe)')) {
@@ -3599,13 +3599,13 @@ async function walk(page, base) {
   check('아바타 메뉴의 말하기를 누르면 말하기 칸이 열린다', await until(page, () => { const i = document.querySelector('.say-input'); return !!i && !i.hidden && document.activeElement === i; }, 2000));
   check('말하기 칸(글을 치는 칸)에서는 브라우저의 메뉴가 그대로 뜬다', (await page.run(rightClick, '.say-input')) === false && await page.run(menuGone));
   await press(page, 'Escape');
-  // 게임 폴더 창 안의 아이콘에도 메뉴가 뜬다. 새 탭으로 열리는 앱은 줄에 바깥 화살표를 달고 마우스를 올리면 열리는 곳을 보여 주며,
+  // 게임 폴더 창 안의 아이콘에도 메뉴가 뜬다. 새 탭으로 열리는 앱은 줄에 바깥 화살표를 달고(툴팁은 없다),
   // 그 줄을 눌러도 바로 새 탭으로 가지 않고 가구를 누를 때처럼 새 탭 안내 창이 열린다. 그 창의 링크에서는 브라우저의 메뉴를 그대로 둔다
   check('바탕화면에는 게임 아이콘이 없다', await page.run(() => !document.querySelector('#icons .desk-icon[data-app="games"]')));
   await openGames();
   check('시작 메뉴의 게임 줄을 누르면 게임 폴더 창이 열린다', await until(page, () => !!document.querySelector('#windows .desk-icon[data-app="shu-ramen"]'), 3000));
-  check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표가 달리고 마우스를 올리면 열리는 곳이 보인다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
-    && (await page.run(ctxMenu)) === '!열기↗' && /^새 탭에서 열립니다\(.+\)$/.test(await page.run(() => document.querySelector('.ctx-menu-item').title)), await menuText());
+  check('새 탭으로 열리는 게임의 메뉴에는 바깥 화살표만 달리고 툴팁은 없다', (await page.run(rightClick, '#windows .desk-icon[data-app="shu-ramen"]')) === true
+    && (await page.run(ctxMenu)) === '!열기↗' && (await page.run(() => document.querySelector('.ctx-menu-item').title)) === '' && (await page.run(() => document.querySelector('#windows .desk-icon[data-app="shu-ramen"]').title)) === '', await menuText());
   await pick('열기');
   check('그 줄을 누르면 새 탭 안내 창이 열린다', await until(page, () => !!document.querySelector('#windows a.btn[target="_blank"]'), 3000));
   check('새 탭 안내 창의 링크에서는 브라우저의 메뉴가 그대로 뜬다', (await page.run(rightClick, '#windows a.btn[target="_blank"]')) === false && await page.run(menuGone));

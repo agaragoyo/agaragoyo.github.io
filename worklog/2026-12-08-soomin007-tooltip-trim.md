@@ -30,3 +30,14 @@
 ## 남은 일과 알아 둘 것
 - 팀원 앱 폴더 `apps/`의 툴팁은 건드리지 않았다. 앱은 iframe 안이라 `strayTips`도 보지 않는다.
 - 새 단추에 툴팁을 달고 싶으면 두 가지에 드는지 먼저 본다(known-issues 153).
+
+## 이어서: 게임 아이콘과 내려받기 단추의 툴팁도 뺐다
+합친 뒤 게임 아이콘의 주소 툴팁과 방 그림 내려받기 단추의 파일 이름 툴팁도 필요 없다고 해서 뺐다.
+새 탭으로 열리는 게임은 아이콘의 바깥 화살표와 누른 뒤 뜨는 새 탭 안내 창이 이미 알려 준다.
+
+- `data/apps.js`: `hostTip`을 지웠다. `src/os.js`(바탕화면과 게임 폴더 아이콘, 오른쪽 단추 메뉴의 열기 줄)와 `src/apps/console-app.js`(게임기 칸)에서 쓰던 곳도 지웠다
+- `src/context-menu.js`: 메뉴 줄의 `tip` 칸을 쓰는 곳이 없어져 칸째 뺐다
+- `src/apps/share-app.js`: 내려받기 단추의 툴팁과, 그 때문에 받던 `button`의 세 번째 인자를 뺐다
+- `tools/smoke.mjs`: `strayTips`가 "저장됩니다("를 더는 갈 곳 안내로 보지 않는다. 게임 메뉴 점검은 툴팁이 없는지 본다
+- `known-issues.md` 32와 153, `docs/guide.md`의 툴팁 절, `docs/requirements.md`의 F9, `docs/file-map.md`의 `data/apps.js` 줄을 맞췄다
+- 남은 갈 곳 안내 툴팁은 컴퓨터 즐겨찾기와 공유하기 창의 QR 둘이다

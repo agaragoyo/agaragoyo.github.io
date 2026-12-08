@@ -7,7 +7,7 @@
 // 손님이 스크롤하지 않고 모두 보고, 게임기를 열면 첫 추천 게임에 초점이 간다. 아래 묶음에도 원래 자리에 그대로 있다(시작 메뉴의 고정 항목과 모든 프로그램처럼).
 // 주인에게는 추천 게임 묶음이 늘 네 칸이고 고르지 않은 칸은 빈 칸으로 남아, 몇 개 더 고를 수 있는지 보이고 별을 눌러도 아래 칸이 밀리지 않는다.
 // 게임 폴더는 2026-12-01에 바탕화면에서 빼고 시작 메뉴에만 둔다(게임기를 놓지 않은 방에서도 게임을 하게, data/apps.js의 noDesktop).
-import { APPS, APP_BY_ID, groupGames, hostTip } from '../../data/apps.js';
+import { APPS, APP_BY_ID, groupGames } from '../../data/apps.js';
 import { h, clamp, reduceMotion } from '../util.js';
 import { iconEl } from '../icons.js';
 import { holdMusic } from '../sound.js';
@@ -157,7 +157,6 @@ export function openConsoleApp(os, app) {
           type: 'button',
           className: g.href ? 'console-game external' : 'console-game',
           dataset: { app: g.id },
-          title: hostTip(g),
           onclick: () => start(g),
           onfocus: () => { selected = i; },
         }, iconEl(g, 48), h('span', { className: 'console-game-name' }, g.title)));
