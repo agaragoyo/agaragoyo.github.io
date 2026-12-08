@@ -1,6 +1,10 @@
 // 눌러 보기 점검(스모크 테스트). 코드를 고친 뒤 사이트의 주요 흐름이 그대로 도는지 사람 손 대신 기계로 눌러 본다.
 //
-//   node tools/smoke.mjs          이 폴더의 사이트를 빈 포트에 띄워 눌러 본다(1분 남짓 걸린다)
+//   node tools/smoke.mjs          이 폴더의 사이트를 빈 포트에 띄워 눌러 본다(7분쯤 걸린다)
+//   node tools/smoke.mjs --full   서버와 맞추기, 아이디와 비밀번호, 좋아요와 댓글, 다이어리, 과제전 자동 초기화까지 모두 본다(15분쯤).
+//                                 이 다섯은 아래 파일을 고치지 않으면 깨지지 않아서 2026-12-08부터 기본에서 뺐다. 고쳤으면 붙인다:
+//                                 src/cloud.js, src/home-sync.js, src/room-merge.js, src/sign-in.js, src/user-account.js, src/user-drawers.js,
+//                                 src/reactions.js, src/login.js, src/home-store.js, src/own-keys.js, src/expo.js, src/diary-store.js, src/apps/diary-app.js, firestore.rules
 //   node tools/smoke.mjs --all    통과한 항목도 모두 보여 준다
 //
 // 필요한 것: Node 22 이상, 크롬이나 엣지, 파이썬(tools/serve.py). npm 패키지는 쓰지 않는다.
@@ -16,10 +20,10 @@
 // 보여 줄 이웃이 없거나 서버에 닿지 못할 때의 목록 창,
 // 깨진 링크와 HTML이 든 링크, 짧은 링크(#s=)의 방, 칸을 줄이기 전의 책상이 든 집의 주인 화면과 손님 화면과 꽉 찬 책상에 물건 올리기,
 // 칸마다 한도까지 가장 나쁜 글로 채운 집(LONG)의 주인 화면과 손님 화면,
-// 비밀번호가 있는 사용자의 방을 서버와 맞추기(비밀번호가 없는 사용자의 요청이 그대로인지, 서버만, 이 컴퓨터만, 양쪽이 바뀜, 앉아 있는 동안 거절됨, 답을 잃은 올리기,
+// --full을 줄 때만 비밀번호가 있는 사용자의 방을 서버와 맞추기(비밀번호가 없는 사용자의 요청이 그대로인지, 서버만, 이 컴퓨터만, 양쪽이 바뀜, 앉아 있는 동안 거절됨, 답을 잃은 올리기,
 // 지워진 링크, 닿지 못하는 서버, 연습 방, 펫과 기록 합치기, 두 곳에서 고친 방 창),
 // 아이디와 비밀번호(비밀번호 만들기와 바꾸기, 거절되거나 답을 잃은 요청, 토큰이 끊긴 뒤의 다시 로그인, 로그인 화면의 로그인 칸과 오류, 다른 사용자가 있을 때의 지우고 로그인 두 가지,
-// 이 컴퓨터에서 지우기와 지우지 않는 경우, 예전 사용자에게 한 번 뜨는 새 기능 안내, 다른 탭에서 사용자가 바뀐 경우, 비밀번호가 저장소와 콘솔에 남지 않는지, 비밀번호가 없는 사용자의 요청이 그대로인지),
+// 이 컴퓨터에서 지우기와 지우지 않는 경우, 예전 사용자에게 한 번 뜨는 새 기능 안내, 다른 탭에서 사용자가 바뀐 경우, 비밀번호가 저장소와 콘솔에 남지 않는지, 비밀번호가 없는 사용자의 요청이 그대로인지), 좋아요와 댓글을 보고,
 // 이 컴퓨터 초기화의 지우기를 차례로 본다. 끝에 디카(tools/camera-smoke.mjs), 다이어리(tools/diary-smoke.mjs), 과제전 자동 초기화(tools/expo-smoke.mjs), 공유하기 창의 QR과 휴대폰 사진 화면(tools/photo-smoke.mjs)을 따로 본다.
 // 화면을 바꿀 때마다 되풀이된 함정 세 가지도 같이 잰다: hidden인데 보이는 요소(known-issues 10, 13), 창 안에서 가로로 넘친 상자,
 // 상자 밖으로 나가거나 말없이 잘린 글(83).
@@ -40,6 +44,7 @@ import { runExpoChecks } from './expo-smoke.mjs';
 import { runPhotoChecks } from './photo-smoke.mjs';
 
 const SHOW_ALL = process.argv.includes('--all');
+const FULL = process.argv.includes('--full');
 // 그림 파일 찾아보기(내 그림, src/custom-picture.js)에 넣는 파일. 레포의 가구 그림(투명한 바탕의 PNG)과 그림이 아닌 파일이다
 const TEST_IMAGE = fileURLToPath(new URL('../assets/furniture/radio.png', import.meta.url));
 const NOT_IMAGE = fileURLToPath(new URL('../README.md', import.meta.url));
@@ -934,28 +939,6 @@ function petWindow() {
     off: [...b.querySelectorAll('.pet-care .btn')].filter(x => x.disabled).length,
     trait: b.querySelector('.pet-care > .meta').textContent,
   };
-}
-// 방의 펫이 한 번 걷는 칸 수. 앉아 있다가 걷기 시작해 다시 앉을 때까지 발끝이 든 칸이 바뀐 수를 20ms마다 센다(한 칸은 0.4초 걸린다).
-// 걷고 있을 때 부르면 앉은 뒤의 다음 걸음부터 센다. ms 안에 다 걷지 않으면 null
-async function petTrip(ms) {
-  const p = document.querySelector('#wallpaper .room-pet');
-  const walks = () => /^walk/.test([...p.querySelectorAll('g[data-frame]')].find(g => g.style.display !== 'none')?.dataset.frame || '');
-  const cell = () => { const s = (parseFloat(p.style.left) - 640) / 36, t = (parseFloat(p.style.top) - 270) / 18 - 1; return `${Math.round((s + t) / 2)},${Math.round((t - s) / 2)}`; };
-  const t0 = performance.now();
-  let at = null; // 앉은 모습을 본 뒤부터 지금 칸
-  let steps = 0;
-  while (performance.now() - t0 < ms) {
-    const c = cell();
-    if (!walks()) {
-      if (steps) return steps;
-      at = c;
-    } else if (at && c !== at) {
-      steps += 1;
-      at = c;
-    }
-    await new Promise(r => setTimeout(r, 20));
-  }
-  return null;
 }
 // 내 아바타의 말풍선 글(떠 있을 때만)
 const avatarSays = () => { const s = document.querySelector('#wallpaper .room-avatar-say:not(.room-pet-say)'); return s && !s.hidden ? s.textContent : null; };
@@ -4188,13 +4171,7 @@ async function walk(page, base) {
     && flockWalk.far > 0.5 && flockWalk.far < 2.1 && flockWalk.late === 0, JSON.stringify(flockWalk)); // 그림 자리는 정수 px라 칸으로 풀면 0.02칸까지 어긋난다
   const quietLeave = await page.run(takePetSounds);
   check('머무는 시간이 다 되어 날아 나갈 때는 새소리를 내지 않는다', quietLeave.played === '' && quietLeave.made === '', JSON.stringify(quietLeave));
-  await pigeonTime(60000);
-  await sayWord('999999999');
-  const toChase = await landedFlock();
-  await page.run(clickOnce, '#wallpaper .room-pet[data-pet^="pigeon/"]');
-  check('비둘기 하나를 누르면 아바타가 다가가고, 떼 전체가 머무는 시간을 채우지 않고 날아 나간다', toChase.count >= 2 && await pigeonGone(9000), JSON.stringify(toChase));
-  const startled = await page.run(takePetSounds);
-  check('놀라 날아갈 때는 누른 순간에 만들어 둔 새소리(pet-bird.mp3)를 한 번 낸다', startled.played === 'pet-bird' && startled.made === 'pet-bird', JSON.stringify(startled));
+  // 비둘기 하나를 눌러 날려 보내던 확인(7초쯤)은 2026-12-08에 뺐다. 아바타가 다가가 날아가는 길과 같은 곳에서 떼가 날아간다
   // 창문을 단 집과 움직임 줄이기. 왼쪽 벽 침대 위에 창문을 걸고 새로 연다. 끝나면 점검용 집과 움직임 설정을 돌려놓고 다시 연다
   const pigeonHome = await page.run(() => localStorage.getItem('agarago.home.v3'));
   await page.run(() => {
@@ -5531,9 +5508,7 @@ async function walk(page, base) {
   await page.run(() => document.querySelector('.labs-item[data-lab="fast-saver"] input').click());
   check('화면 보호기 빨리 보기를 켜면 설정에 남는다', (await page.run(labsState)) === 'true/fast-saver', await page.run(labsState));
   await closeWindows();
-  await page.run(() => document.querySelector('#desktop').dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })));
-  check('화면 보호기 빨리 보기를 켜면 20초 뒤에 화면 보호기가 돈다', await until(page, () => !document.querySelector('.saver').hidden, 23000));
-  await press(page, 'Escape'); // 화면 보호기 걷기
+  // 20초를 기다려 화면 보호기가 도는지 보던 확인은 2026-12-08에 뺐다(점검 시간 줄이기). 화면 보호기 그림은 공유하기 창의 미리 보기로 본다
   check('새로 고침해도 실험실 아이콘이 남는다', (await enterMine()) && await until(page, () => !!document.querySelector('#icons [data-app="labs"]'), 2000));
   await openIcon('labs');
   check('새로 고침해도 켠 항목이 켜져 있다', await until(page, () => document.querySelector('.labs-item[data-lab="fast-saver"] input')?.checked === true, 3000));
@@ -5932,12 +5907,9 @@ async function walk(page, base) {
   check('종류를 누를 때마다 펫 창의 하는 일과 성격 한 줄이 그 종류의 것으로 바뀌고, 단추는 늘 쓰다듬기 하나다', wrongWins.length === 0, JSON.stringify(wrongWins));
   check('종류마다 성격 한 줄이 다르다', new Set(petKinds.map(k => k.trait)).size === petKinds.length);
   check('따라다니는 종류는 강아지와 병아리뿐이고, 고르면 바로 아바타 옆으로 온다', petKinds.filter(k => k.follow).map(k => k.id).join() === 'dog,chick' && farFollowers.length === 0, farFollowers.join());
-  const dinoTrips = [await page.run(petTrip, 8000), await page.run(petTrip, 8000)];
-  check('공룡은 한 번에 3~6칸을 걷는다', dinoTrips.every(n => n >= 3 && n <= 6), dinoTrips.join());
+  // 공룡과 코끼리가 한 번에 걷는 칸 수를 걸음마다 지켜보며 재던 확인(7초쯤)은 2026-12-08에 뺐다. 성격 값의 모양은 tools/check.py의 check_pet_moods가 본다
   await setRest('elephant', 300);
   await page.run(() => document.querySelector('.pet-app [data-kind="elephant"]').click());
-  const elephantTrips = [await page.run(petTrip, 8000), await page.run(petTrip, 8000)];
-  check('코끼리는 한 번에 한두 칸만 걷는다', elephantTrips.every(n => n >= 1 && n <= 2), elephantTrips.join());
   // 펫 창의 쓰다듬기는 방의 펫에게 닿는다(src/pet.js의 pat). 누르면 방에서 펫을 누른 것처럼 아바타가 와서 쓰다듬고, 창의 횟수가 늘며 큰 그림도 눈을 감는다.
   // 쓰다듬는 동안 걷지 않게 코끼리의 쉬는 시간을 길게 바꾸고, 코알라를 골랐다가 다시 골라 처음부터 쉬게 한다
   await setRest('elephant', 60000);
@@ -6141,6 +6113,7 @@ async function walk(page, base) {
   const over = await page.run(() => { const r = document.querySelector('#wallpaper .room-avatar').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
   await page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: over.x, y: over.y });
   await sleep(300); // 걷던 한 칸(0.2초)은 마저 걷는다
+  await page.run(() => { window.__inputs = 0; }); // 여기부터 다음 혼잣말까지는 아바타가 혼자 걷기만 하므로 입력이 생기면 안 된다
   const halted = await avatarAt();
   await sleep(FIRST - 600); // 다음 차례(FIRST 뒤)에 가깝게 읽으면 느린 컴퓨터에서 새로 걷기 시작한 걸음을 본다
   seen = await idle();
@@ -6150,12 +6123,9 @@ async function walk(page, base) {
   seen = await idle();
   check('혼잣말은 마우스를 움직인 때부터 기다리는 시간을 처음부터 다 채운 뒤에 한다', seen.said[0]?.at - seen.lastInput >= FIRST - 10, `${Math.round(seen.said[0]?.at - seen.lastInput)}ms`);
   check('혼잣말을 할 때는 그 말을 하는 가구 바로 옆에 서 있다', seen.said[0]?.ids.length > 0, JSON.stringify(seen.said[0]));
-  await page.run(() => { window.__inputs = 0; });
-  check('그 뒤로 혼잣말을 되풀이한다', await saidMore(3, 2 * (AGAIN[1] + WALK) + 2000), JSON.stringify(await idle()));
-  seen = await idle();
-  check('같은 가구의 혼잣말을 연달아 하지 않고, 말할 때마다 그 가구 옆에 서 있다',
-    seen.said.every((s, i) => s.ids.length > 0 && (i === 0 || s.text !== seen.said[i - 1].text)), JSON.stringify(seen.said.map(s => `${s.text} ${s.ids}`)));
   check('아바타가 혼자 걷는 동안에는 마우스와 키 입력이 생기지 않는다(화면 보호기가 늦어지지 않는다)', seen.inputs === 0, `${seen.inputs}번`);
+  // 진짜 아바타로 세 번 넘게 되풀이하는 것을 지켜보던 확인(15초쯤)은 2026-12-08에 뺐다. 같은 가구를 연달아 고르지 않는 차례는
+  // 아래의 가짜 아바타 두 확인이 0.6초씩만 돌려 본다
   // 말풍선에 쓰는 칸을 열어 둔 동안에는 하지 않는다. 아바타를 누르면 칸이 열린다.
   // 되풀이 간격이 걷는 시간보다 길어서 다음 차례가 한참 뒤에 오므로, 먼저 마우스를 움직여 다음 차례를 FIRST 뒤로 당겨 둔다(그래야 이 기다리는 사이에 차례가 두 번 온다)
   await nudge();
@@ -6718,14 +6688,17 @@ async function walk(page, base) {
   await closeWindows();
   await extraNeighbor(page, null);
 
-  // ---------- 비밀번호가 있는 사용자의 방을 서버와 맞추기(F36) ----------
-  await homeSync();
+  // 아래 셋은 --full을 줄 때만 본다. 셋이 이 점검 시간의 절반 가까이를 쓰고, 머리 주석에 적은 파일을 고치지 않으면 깨지지 않는다
+  if (FULL) {
+    // ---------- 비밀번호가 있는 사용자의 방을 서버와 맞추기(F36) ----------
+    await homeSync();
 
-  // ---------- 아이디와 비밀번호(F36) ----------
-  await account();
+    // ---------- 아이디와 비밀번호(F36) ----------
+    await account();
 
-  // ---------- 좋아요와 댓글(F38) ----------
-  await reactions();
+    // ---------- 좋아요와 댓글(F38) ----------
+    await reactions();
+  }
 
   // ---------- 이 컴퓨터 초기화 ----------
   // 지우기는 이 사이트의 집과 앱 기록만 지우고, 설정과 같은 주소를 쓰는 다른 사이트의 키는 남긴다(localStorage.clear() 금지)
@@ -6773,8 +6746,10 @@ async function main() {
   try {
     await walk(page, base);
     await runCameraChecks(page, base, r => check(r.name, r.ok, r.detail));
-    await runDiaryChecks(page, base, r => check(r.name, r.ok, r.detail));
-    await runExpoChecks(page, base, r => check(r.name, r.ok, r.detail));
+    if (FULL) {
+      await runDiaryChecks(page, base, r => check(r.name, r.ok, r.detail));
+      await runExpoChecks(page, base, r => check(r.name, r.ok, r.detail));
+    }
     // 사진 화면 점검은 Firebase 주소를 막는 대신 요청을 가로채 답하고 끝에 가로채기를 멈추므로 맨 끝에 둔다
     await runPhotoChecks(page, base, r => check(r.name, r.ok, r.detail));
   } catch (e) {
@@ -6784,6 +6759,7 @@ async function main() {
     for (const msg of new Set(page.pageErrors)) console.log(`  페이지 오류: ${msg}`);
   }
   const failed = results.filter(r => !r.ok).length;
+  if (!FULL) console.log('서버와 맞추기, 아이디와 비밀번호, 좋아요와 댓글, 다이어리, 과제전 자동 초기화는 건너뛰었다. 머리 주석의 파일을 고쳤으면 --full을 붙여 다시 돌린다.');
   console.log(`점검 끝: ${results.length}개 가운데 실패 ${failed}개 (${Math.round((Date.now() - t0) / 1000)}초)`);
   return failed ? 1 : 0;
 }

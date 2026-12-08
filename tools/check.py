@@ -3,7 +3,10 @@
 # 파일 지도(docs/file-map.md)와 실제 파일이 어긋나는지도 본다.
 # 오류가 하나라도 있으면 실패(종료 코드 1)한다. 경고는 알려만 준다.
 # 무엇을 보는지는 아래 check_* 함수 이름과 주석을 보면 된다. 새 규칙이 생기면 함수를 하나 더 만든다.
+import concurrent.futures
+import functools
 import math
+import os
 import pathlib
 import re
 import shutil
@@ -26,6 +29,19 @@ SKIP_TOP = ('.git', '.claude')
 def in_repo(p):
     """ROOT 아래의 레포 파일이면 True. .git과 .claude 아래는 False."""
     return p.relative_to(ROOT).parts[0] not in SKIP_TOP
+
+
+@functools.lru_cache(maxsize=None)
+def repo_paths():
+    """레포의 모든 파일과 폴더. 맨 위의 .git과 .claude에는 들어가지 않는다.
+    ROOT.rglob으로 돌면 main 폴더에서는 .claude/worktrees의 작업 폴더까지 통째로 읽고 나서야 걸러져 점검이 몇 초씩 늘었다."""
+    out = []
+    for dirpath, dirnames, filenames in os.walk(ROOT):
+        base = pathlib.Path(dirpath)
+        if base == ROOT:
+            dirnames[:] = [d for d in dirnames if d not in SKIP_TOP]
+        out += [base / d for d in dirnames] + [base / f for f in filenames]
+    return tuple(out)
 
 
 def err(where, msg):
@@ -59,11 +75,11 @@ KEBAB = re.compile(r'^[a-z0-9]+(-[a-z0-9]+)*$')
 
 # ---------- 빌드 도구를 들이지 않는다 ----------
 def check_no_build_tools():
-    for name in ['package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'node_modules',
-                 'vite.config.js', 'webpack.config.js', 'tsconfig.json']:
-        for p in ROOT.rglob(name):
-            if in_repo(p):
-                err(p.relative_to(ROOT).as_posix(), '빌드 도구나 npm 파일은 쓰지 않는다(AGENTS.md "지켜야 할 것")')
+    names = {'package.json', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml', 'node_modules',
+             'vite.config.js', 'webpack.config.js', 'tsconfig.json'}
+    for p in repo_paths():
+        if p.name in names:
+            err(p.relative_to(ROOT).as_posix(), '빌드 도구나 npm 파일은 쓰지 않는다(AGENTS.md "지켜야 할 것")')
 
 
 # ---------- 공간, 앱, 가구 목록 ----------
@@ -1182,8 +1198,8 @@ def check_secrets():
     # Firebase 웹 설정의 API 키는 원래 웹페이지에 공개하는 값이라 src/cloud.js 한 곳에만 둔다(AGENTS.md "공개 레포").
     # 다른 곳에 있는 구글 API 키는 지도나 Gemini처럼 막아 둬야 하는 키일 수 있다.
     google = re.compile(r'AIza[0-9A-Za-z_-]{35}')
-    for p in ROOT.rglob('*'):
-        if not in_repo(p) or not p.is_file() or p.suffix not in ('.js', '.html', '.css', '.md', '.json', '.yml', '.py', '.rules'):
+    for p in repo_paths():
+        if p.suffix not in ('.js', '.html', '.css', '.md', '.json', '.yml', '.py', '.rules') or not p.is_file():
             continue
         text = p.read_text(encoding='utf-8', errors='ignore')
         rel = p.relative_to(ROOT).as_posix()
@@ -1662,10 +1678,14 @@ def check_js_syntax():
                     if 'src=' in (attrs or '') or not body.strip():
                         continue
                     jobs.append((p, '.mjs' if 'module' in (attrs or '') else '.js', body))
-        for n, (p, ext, code) in enumerate(jobs):
-            f = pathlib.Path(tmp) / f'c{n}{ext}'
-            f.write_text(code, encoding='utf-8')
-            r = subprocess.run([node, '--check', str(f)], capture_output=True, encoding='utf-8', errors='replace')
+        def run(n):
+            f = pathlib.Path(tmp) / f'c{n}{jobs[n][1]}'
+            f.write_text(jobs[n][2], encoding='utf-8')
+            return subprocess.run([node, '--check', str(f)], capture_output=True, encoding='utf-8', errors='replace')
+        # 파일이 백 개 가까이라 node를 하나씩 차례로 띄우면 이 검사만 9초쯤 걸렸다. 여러 개를 함께 띄우고, 오류는 파일 차례대로 적는다
+        with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+            runs = list(pool.map(run, range(len(jobs))))
+        for (p, _, _), r in zip(jobs, runs):
             if r.returncode:
                 detail = (r.stderr.strip().splitlines() or [''])
                 err(p.relative_to(ROOT).as_posix(), '자바스크립트 문법 오류: ' + next((l for l in detail if 'Error' in l), detail[0]))
