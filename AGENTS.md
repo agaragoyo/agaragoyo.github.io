@@ -15,9 +15,9 @@ AI 코딩 도구(Claude Code, Codex, Cursor, Copilot 등)가 이 레포에서 �
 
 큰 문서는 통째로 읽지 않는다. 필요한 절을 grep으로 찾아 그 줄 범위만 읽는다.
 
-1. `known-issues.md`는 제목 줄만 본다(`grep -n '^## ' known-issues.md`). 맨 위 표의 영역 태그로 고칠 곳의 항목을 골라 그 항목만 읽는다. 같은 함정이 여러 번 재발했다(hidden과 display, 쌓임 맥락, 캐시)
+1. `known-issues.md`는 고칠 곳의 영역 태그로 제목만 찾고(`grep -n '^## .*\[방\]' known-issues.md`) 고른 항목만 읽는다. 태그는 CSS, 창, 방, 첫화면, 저장, 라디오, 문구, 작업, 도구이고, 무엇을 다루는지는 그 파일 맨 위 표에 있다. 같은 함정이 여러 번 재발했다(hidden과 display, 쌓임 맥락, 캐시)
 2. 고칠 곳과 새 기능을 붙일 자리는 `docs/file-map.md`(파일 지도)의 "자주 찾는 것" 표와 파일 표에서 찾는다. 레포 전체를 검색하지 않는다
-3. 무엇을 만들지는 `docs/requirements.md`, 누가 무엇을 하는지는 `docs/tasks.md`에서 관련된 절만 본다. 요구 사항에 없는 새 기능이면 만들기 전에 사용자에게 묻는다
+3. 새 기능을 만들거나 할 일이 바뀔 때만 `docs/requirements.md`(무엇을 만들지)와 `docs/tasks.md`(누가 무엇을 하는지)의 관련된 절을 본다. 버그를 고칠 때는 보지 않는다. 요구 사항에 없는 새 기능이면 만들기 전에 사용자에게 묻는다
 4. `worklog/`에서 지금 작업과 관련된 최근 일지 한 편의 "남은 일과 알아 둘 것"을 본다
 5. `git fetch` 뒤 `git status`, `git log --oneline -10`으로 지금 브랜치와 진행 상황을 확인한다. 지금 브랜치가 `origin/main`보다 뒤처졌으면 `git merge origin/main`으로 먼저 따라잡는다(known-issues 111)
 
@@ -65,7 +65,8 @@ AI 코딩 도구(Claude Code, Codex, Cursor, Copilot 등)가 이 레포에서 �
 
 | 고친 곳 | 돌릴 도구 |
 | --- | --- |
-| `src/`, `data/`, `style.css`, `index.html` | `node tools/smoke.mjs` (눌러 보기, 1분쯤) |
+| `src/`, `data/`, `style.css`, `index.html` | `node tools/smoke.mjs` (눌러 보기, 7분쯤) |
+| 서버와 계정, 사용자 지우기, 다이어리, 과제전 초기화의 파일(목록은 `tools/smoke.mjs` 머리 주석) | `node tools/smoke.mjs --full` (기본에서 뺀 것까지, 15분쯤) |
 | `src/share.js`, `src/likes.js`, `src/rules.js`, `src/pet-link.js`, `src/room-merge.js`, 가구에 담는 것(likes)의 칸 | `node tools/link-fuzz.mjs` (링크 무작위, 1분쯤) |
 | `style.css`의 색이나 창 화면 | `node tools/night-contrast.mjs` (밤 대비, 15초쯤) |
 | `style.css`의 규칙을 합치거나 옮기거나 지우는 정리 | `node tools/css-diff.mjs` (모양 비교, 5분쯤. 모양이 그대로여야 하면 "다른 곳 0개"이고, "재지 못함"에 나온 선택자는 직접 열어 본다) |
