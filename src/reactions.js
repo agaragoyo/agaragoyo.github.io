@@ -117,7 +117,6 @@ export function createReactions(os, furniture) {
       if (heart) {
         const on = !!mine(s);
         heart.setAttribute('aria-pressed', String(on));
-        heart.title = on ? '좋아요 취소' : '좋아요';
       }
     };
 

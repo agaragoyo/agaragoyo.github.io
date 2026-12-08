@@ -91,7 +91,7 @@ export function createTracks(os, app, { music, width }) {
   const prev = slotOf('이전:');
   const next = slotOf('다음:');
   const lines = h('div', { className: 'radio-player-tracks', hidden: true }, prev.el, next.el);
-  const listBtn = h('button', { type: 'button', className: 'btn radio-list-btn', title: '곡 목록 창 열기', disabled: true, onclick: () => openList() }, '목록 보기');
+  const listBtn = h('button', { type: 'button', className: 'btn radio-list-btn', disabled: true, onclick: () => openList() }, '목록 보기');
 
   // dim은 이름이 아닌 글(…, 없음, 제목 없음)이다. 이름은 긴 것이 줄임표로 잘리므로 풍선 도움말에 다 적는다
   const put = (slot, text, dim = true) => {

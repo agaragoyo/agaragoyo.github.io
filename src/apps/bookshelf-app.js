@@ -87,7 +87,7 @@ export function openBookshelfApp(os, app) {
           onclick: () => go(i),
         }, h('span', {}, b.title)), b));
         if (owner && list.length < LIMIT.books) {
-          spines.push(h('button', { type: 'button', className: 'book-spine add', title: '책 넣기', 'aria-label': '책 넣기', onclick: () => form(-1) }, '+'));
+          spines.push(h('button', { type: 'button', className: 'book-spine add', 'aria-label': '책 넣기', onclick: () => form(-1) }, '+'));
         }
         const row = h('div', { className: 'shelf-row' },
           h('button', { type: 'button', className: 'book-arrow', 'aria-label': '앞 책', disabled: at <= 0, onclick: () => go(at - 1) }, '◀'),

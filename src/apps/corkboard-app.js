@@ -198,7 +198,6 @@ export function openCorkboardApp(os, app) {
         const send = h('button', { type: 'submit', className: 'btn' }, '붙이기');
         const swatches = COLORS.map((c, i) => {
           const b = button('', () => pick(i), 'cork-swatch');
-          b.title = c.name;
           b.setAttribute('aria-label', `${c.name} 쪽지`);
           b.style.setProperty('--note', c.bg);
           return b;

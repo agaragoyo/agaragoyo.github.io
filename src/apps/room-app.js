@@ -124,7 +124,6 @@ export function openRoomApp(os, appInfo) {
           b.type = 'button';
           b.className = `${key}-swatch`;
           b.dataset[key] = p.id;
-          b.title = `${p.name} ${word}`;
           b.setAttribute('aria-label', p.name);
           b.innerHTML = svg(p.id);
           b.addEventListener('click', () => setDecor(key, p.id));

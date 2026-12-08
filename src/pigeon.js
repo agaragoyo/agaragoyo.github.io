@@ -275,7 +275,6 @@ export function visitFlock(host) {
       // 앉은 자리 둘레에서만 걷는다. 아바타 곁과 날아 나갈 때 가구에 가려지는 칸으로는 가지 않는다
       roam: (x, y) => far(me.home, { x, y }) <= PIGEON.roam && !scares(x, y) && visible({ x, y }),
       shy: () => leave(me.bird.spot(), true),
-      title: '눌러서 다가가기',
     });
     flock.push(me);
     if (!me.bird.flyIn({ at: p.a, near: home, ms: p.ms }, () => land(me))) {

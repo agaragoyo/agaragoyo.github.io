@@ -322,14 +322,13 @@ export function petPuppet(box) {
 //   shy()     있으면 눌렀을 때 쓰다듬는 대신, 아바타가 옆 칸까지 다가온 뒤 이것을 부른다(날아온 비둘기가 놀라 날아간다)
 //   menu      있으면 오른쪽 단추로 눌렀을 때 쓰다듬기가 든 메뉴를 띄운다. { root, toStage }: 메뉴를 넣을 무대와 화면 좌표를 무대 좌표로 바꾸는 함수.
 //             가구와 펫이 든 상자(layer)는 쌓임 맥락이 따로라 그 안에 넣으면 창 아래에 깔리므로 무대에 넣는다
-//   title     마우스를 올리면 보이는 글. 없으면 "눌러서 쓰다듬기"다
 // 돌려주는 것: attach(here), restyle(), cells(), claims(), spot(), mode(), pat(), order(at, rect, z), vacate(item), hold(on),
 // flyIn(gate, then), flyOut(gate, then), say(text, ms), destroy().
 // cells와 order는 아바타가 부른다(host.others). vacate는 아바타가 가구를 쓸 때 os.js가 부른다. pat은 펫 창의 쓰다듬기 단추가 부른다.
 // hold, flyIn, flyOut, say는 날아오는 비둘기 떼(src/pigeon.js)가 쓴다.
 // 가구 위에 웅크리고 있는 동안에는 펫 상자(.room-pet)의 data-perch에 그 가구의 id가 있다(눌러 보기 점검이 읽는다)
 export function mountPet(host) {
-  const el = h('div', { className: 'room-pet', title: host.title || '눌러서 쓰다듬기' });
+  const el = h('div', { className: 'room-pet' });
   const puppet = petPuppet(el);
   const heart = h('div', { className: 'room-pet-heart', hidden: true });
   heart.innerHTML = HEART_SVG;

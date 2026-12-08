@@ -30,7 +30,7 @@ export function openWardrobeApp(os) {
         const look = h('span', { className: 'closet-look' });
         look.style.backgroundImage = `url("${a.sheet}")`;
         return h('button', {
-          type: 'button', className: 'closet-slot', title: a.name, 'aria-label': a.name, dataset: { look: a.id },
+          type: 'button', className: 'closet-slot', 'aria-label': a.name, dataset: { look: a.id },
           style: { gridColumn: String(2 + 2 * (i >> 1)), gridRow: String(2 + 2 * (i & 1)) },
           onclick: () => {
             os.setLook(os.look() === a.id ? DEFAULT_LOOK : a.id);

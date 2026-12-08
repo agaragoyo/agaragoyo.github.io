@@ -35,7 +35,8 @@ await runTool(import.meta.url, async () => {
     const b = document.querySelector('.coach-skip'), r = b.getBoundingClientRect(), c = document.querySelector('.coach-card').getBoundingClientRect(), s = getComputedStyle(b);
     return b.textContent === '튜토리얼 건너뛰기' && r.top >= c.bottom && s.color === 'rgb(255, 242, 166)' && s.textDecorationLine.includes('underline') && document.querySelector('.coach-btn').hidden;
   }));
-  check('아바타와 펫에 마우스를 올리면 누를 때 하는 일이 보인다', await page.run(() => document.querySelector('#wallpaper .room-avatar:not(.room-owner)')?.title === '눌러서 말하기' && document.querySelector('#wallpaper .room-pet')?.title === '눌러서 쓰다듬기'));
+  check('아바타와 펫, 머리 위 말하기 표시에는 툴팁이 없다', await page.run(() => ['#wallpaper .room-avatar:not(.room-owner)', '#wallpaper .room-pet'].every(s => document.querySelector(s) && !document.querySelector(s).hasAttribute('title'))
+    && !document.querySelector('#wallpaper .say-cue[title]')));
   await snap('tutorial-start');
   const names = await page.run(async () => (await import(new URL('data/furniture.js', document.baseURI))).TUTORIAL_FURNITURE);
   const place = async (id, preferred) => {

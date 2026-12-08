@@ -169,7 +169,7 @@ export function openTestPaperApp(os, app) {
             h('legend', {}, `${i + 1}번 문제`),
             ask,
             h('div', { className: 'exam-field-choices' }, ...choices.map((c, j) => h('div', { className: 'exam-field-choice' },
-              h('label', { className: 'exam-pick', title: '정답으로 고르기' }, radios[j], num(j + 1)), c))));
+              h('label', { className: 'exam-pick' }, radios[j], num(j + 1)), c))));
           return { box, ask, choices, radios };
         });
         const error = h('p', { className: 'like-error', hidden: true });
