@@ -30,7 +30,7 @@
 //   editOnly true 이면 친구 컴퓨터를 구경할 때는 숨긴다
 //   visitOnly true 이면 친구 컴퓨터를 구경할 때만 보인다(손님에게 자기 컴퓨터를 만드는 길이나 돌아가는 길을 보여 준다)
 //   ownHome  visitOnly 앱에 쓴다. true 이면 이 컴퓨터에 자기 집이 있는 손님에게만, false 이면 없는 손님에게만 보인다
-//   noPractice true 이면 튜토리얼 다시 보기의 연습 방에서는 숨긴다(연습 방에 없는 것을 다루는 앱, 펫)
+//   noPractice true 이면 튜토리얼 다시 보기의 연습 방에서는 숨긴다(연습을 허용하지 않는 앱)
 //   noDesktop true 이면 바탕화면에는 아이콘을 두지 않고 시작 메뉴에만 둔다(게임 폴더. 게임은 방의 게임기로 하고, 게임기를 놓지 않은 방에서는 시작 메뉴로 연다)
 //   labs     true 이면 실험실을 연 브라우저에서만 보인다(말풍선에 암호를 말하면 열린다, src/labs.js)
 const SITE = 'https://soomin007.github.io';
@@ -63,7 +63,7 @@ export const APPS = [
   { id: 'share', title: '공유하기', icon: 'builtin:share', builtin: 'share', editOnly: true },
   { id: 'music', title: '배경음악', icon: 'builtin:music', builtin: 'music' },
   // 내 방의 펫을 돌보는 창(src/apps/pet-app.js). 펫은 내 컴퓨터의 진짜 집에만 살아서 친구 집과 연습 방에서는 숨긴다
-  { id: 'pet', title: '펫', icon: 'builtin:pet', builtin: 'pet', editOnly: true, noPractice: true },
+  { id: 'pet', title: '펫', icon: 'builtin:pet', builtin: 'pet', editOnly: true },
   { id: 'labs', title: '실험실', icon: 'builtin:labs', builtin: 'labs', labs: true },
 
   // 가구 기믹. 아이콘 없이 data/furniture.js의 gimmick: 'app:<id>'로만 열린다. 주인이 가구에 담아 둔 것을 보여 준다(src/likes.js)

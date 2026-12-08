@@ -12,7 +12,7 @@
 //          다른 종류를 고르면 그 종류의 첫 색이 되고 쓰다듬은 횟수(petPats)가 0으로 돌아가므로, 병아리를 다시 고르면 새 병아리부터 시작한다.
 //          병아리는 다 자라면 닭이 되지만 종류 줄에는 병아리 단추 하나만 두고, 지금 펫이 닭이면 그 단추에 닭을 그린다(src/pet.js의 petRoot).
 //          종류 줄 끝의 "없음"을 고르면 방에서 펫이 사라지고(NO_PET) 큰 그림과 단추, 색 묶음이 숨는다. 다시 종류를 누르면 그 펫이 돌아온다.
-// 한 번도 고르지 않았으면 설정이 비어 기본 펫(회색 고양이)이 산다. 펫이 없는 친구 집과 튜토리얼 연습 방에서는 아이콘이 보이지 않는다(editOnly, noPractice).
+// 한 번도 고르지 않았으면 설정이 비어 기본 펫(회색 고양이)이 산다. 친구 집에서는 아이콘이 보이지 않으며, 연습 방에서는 임시 펫을 돌본다.
 // 창을 연 채 방에서 쓰다듬거나 방을 다시 그려도 이 창이 따라 바뀐다(설정 구독과 win.refreshPet).
 import { h, batchim, reduceMotion } from '../util.js';
 import { PET_COLS, PET_ROWS, NO_PET, PET_KINDS, GROW_PATS, petCell, petChoice, petPuppet, petRoot, petSvg } from '../pet.js';
@@ -78,6 +78,7 @@ export function openPetApp(os, app) {
         const b = button(petChoice(s.id), s.name, () => {
           const now = petChoice(settings.get('pet'));
           settings.set(petRoot(now.species) === s ? { pet: now.value } : { pet: petChoice(s.id).value, petPats: 0 });
+          os.tutorial.petSelected();
         });
         b.dataset.kind = s.id;
         return b;
@@ -119,7 +120,10 @@ export function openPetApp(os, app) {
           shownKind = now.species.id;
           tones.replaceChildren(...now.species.colors.map(c => {
             const choice = petChoice(`${now.species.id}/${c.id}`);
-            return button(choice, c.name, () => settings.set({ pet: choice.value }));
+            return button(choice, c.name, () => {
+              settings.set({ pet: choice.value });
+              os.tutorial.petSelected();
+            });
           }));
         }
         // 종류 단추의 그림. 지금 펫이 그 단추의 종류에서 자란 모습이면(병아리 단추와 닭) 자란 모습의 첫 색을 그린다.

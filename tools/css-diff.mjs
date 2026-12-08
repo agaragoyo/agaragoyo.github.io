@@ -559,7 +559,7 @@ async function main() {
   await clickText('#windows .btn', '빈 방에서 연습하기');
   await sleep(600);
   await check('연습 방의 안내 카드');
-  await page.run(() => document.querySelector('.coach-btn').click());
+  await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
   await sleep(500);
   await page.run(() => { const d = document.querySelector('#wallpaper .door-hit'); const c = () => d.dispatchEvent(new MouseEvent('click', { bubbles: true })); c(); c(); });
   for (let i = 0; i < 80; i++) { if (await page.run(() => [...document.querySelectorAll('#windows .btn')].some(b => b.textContent === '놀러 가기'))) break; await sleep(150); }

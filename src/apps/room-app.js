@@ -51,7 +51,7 @@ export function openRoomApp(os, appInfo) {
             <div class="shelf-track"></div>
             <button type="button" class="shelf-arrow" aria-label="뒤 가구">▶</button>
           </div>
-          <p class="rotate-tip"><span class="tip-move">가구를 옮기는 동안 R 키나 마우스 휠로 돌릴 수 있습니다.</span><span class="tip-carry">오른쪽 단추나 Esc 키를 누르면 제자리로 돌아갑니다.</span></p>
+          <p class="rotate-tip"><span class="tip-move">가구를 눌러 가져오고, 다시 눌러 내려놓을 수 있습니다.</span><span class="tip-carry">R키를 눌러 가구를 돌리세요.</span></p>
           <p class="room-hint" hidden></p>
           <div class="hud">
             <span class="owner"></span>

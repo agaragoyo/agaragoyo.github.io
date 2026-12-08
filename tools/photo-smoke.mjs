@@ -146,8 +146,8 @@ export async function runPhotoChecks(page, base, onCheck = () => {}, shots = nul
     }, ROOM));
     qr = 'fake';
     await enter();
-    check('공유하기: QR은 같은 방의 사진 화면 주소(#p=)를 담고, 마우스를 올리면 그 주소가 보인다', await until(() => !!document.querySelector('.share-qr-pic svg'))
-      && await page.run(id => document.querySelector('.share-qr-pic').title.endsWith(`#p=${id}`) && document.querySelector('.share-qr-note').textContent === '휴대폰으로 찍으면 방 사진이 열립니다.', ROOM));
+    check('공유하기: QR은 같은 방의 사진 화면 주소(#p=)를 담고, 그 주소가 접근성 설명으로 남는다', await until(() => !!document.querySelector('.share-qr-pic svg'))
+      && await page.run(id => document.querySelector('.share-qr-pic').getAttribute('aria-description')?.endsWith(`#p=${id}`) && document.querySelector('.share-qr-note').textContent === '휴대폰으로 찍으면 방 사진이 열립니다.', ROOM));
     const sizes = await page.run(() => {
       const r = document.querySelector('.share-qr-pic').getBoundingClientRect();
       const body = document.querySelector('.share-top').closest('.win-body');

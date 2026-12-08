@@ -312,7 +312,7 @@ export function petPuppet(box) {
 //   items()   그 공간의 가구 목록
 //   avatar()  내 아바타(src/avatar.js의 mountAvatar). 그 칸은 피해서 걷고, 쓰다듬을 때 부른다. 없으면 null
 //   look()    고른 펫(src/settings.js의 pet 값). 비었으면 기본 펫이다
-//   pat()     쓰다듬을 때마다 부른다. 쓰다듬은 횟수를 세고 자라는 펫이 다 자라면 펫 설정을 바꾼다(src/os.js의 petPatted). 없어도 된다
+//   pat(direct) 쓰다듬을 때마다 부른다. direct는 방의 펫을 직접 눌렀을 때만 true다. 횟수와 성장, 튜토리얼 진행을 알린다(src/os.js의 petPatted). 없어도 된다
 //   others()  같은 방의 다른 펫 목록(내 펫과 날아온 비둘기들이 서로를 넘긴다). 저마다 claims()(없으면 cells())로 차지한 칸을 알려 주고,
 //             혼자 노는 펫은 그 칸과 둘레 한 칸에, 따라오는 펫은 그 칸에 가지 않는다. 없어도 된다
 //   leader()  따라올 때 뒤를 밟을 앞선 이. spot()으로 선 칸을 알려 주면 된다. 없으면 아바타다.
@@ -353,6 +353,7 @@ export function mountPet(host) {
   let walking = false;
   let waiting = false;  // 쓰다듬으러 오는 아바타를 기다리는 중. 그동안은 걷지 않는다
   let pending = false;  // 걷던 중에 눌렸다. 들어가던 칸까지 마저 걷고 아바타를 부른다
+  let directPat = false; // 아바타가 걸어오는 동안 창을 닫아도, 쓰다듬기를 시작한 곳은 그대로 남긴다
   let blocked = new Set();
   let size = 2;         // 그림 한 칸의 크기(무대 px)
   let base = 0;         // 가구와의 앞뒤로 정한 순서(depthZ)
@@ -949,7 +950,7 @@ export function mountPet(host) {
     if (!cell || !el.isConnected) return;
     waiting = false;
     clearTimeout(callTimer);
-    host.pat?.();
+    host.pat?.(directPat);
     if (species.sound) play(species.sound);
     const s = host.avatar()?.spot();
     if (s) right = s.x - s.y > cell.x - cell.y;
@@ -978,8 +979,9 @@ export function mountPet(host) {
   }
 
   // 누르거나 메뉴에서 "쓰다듬기"를 고르면 쓰다듬는다. 걷던 중이면 들어가던 칸까지 마저 걷고 settle에서 부른다. 나는 동안에는 받지 않는다
-  function pat() {
+  function pat(direct = false) {
     if (!cell || waiting || pending || flying) return;
+    directPat = direct === true;
     // 소리는 아바타가 다 걸어온 뒤에 내지만, 사파리가 막지 않게 누른 지금 만들어 둔다(src/sound.js의 prime).
     // 이번에 자라면 자란 종류의 소리를 내므로 그 소리도 만든다. 날아온 비둘기는 놀라 날아갈 때 이 소리를 낸다(src/pigeon.js)
     prime(...[species, PET_SPECIES.find(s => s.id === species.grow)].map(s => s?.sound).filter(Boolean));
@@ -994,7 +996,7 @@ export function mountPet(host) {
   // 가구처럼 한 번 누르면 쓰다듬는다. 습관처럼 이어 누른 둘째 누르기는 버린다(src/util.js의 dropRepeat)
   el.addEventListener('click', e => {
     dropRepeat(e);
-    pat();
+    pat(true);
   });
 
   // 오른쪽 단추로 누르면 쓰다듬기가 든 메뉴를 띄운다(host.menu가 있는 내 펫만). 나는 동안에는 띄우지 않는다.

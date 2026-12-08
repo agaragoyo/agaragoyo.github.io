@@ -1,4 +1,4 @@
-// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구 세 개를 직접 놓고 써 본 뒤 아바타로 한마디 해 보고 현관문으로
+// 튜토리얼(docs/requirements.md의 F17). 처음 온 사람이 기본 가구를 놓고 옷을 고르고 펫을 돌본 뒤 아바타로 한마디 해 보고 현관문으로
 // 이웃집 목록 창을 열어 보면서 가구 놓기, 가구 쓰기, 말하기, 이웃집 가기를 배운다.
 // 말하기는 숨은 기능(src/secrets.js)의 입구라 2026-11-17에 더했다. 라디오는 누르면 열려서 좋아하는 것을 담는 가구를
 // 놓고 써 보게 하려고 2026-12-06에 더했다(팀원 요청).
@@ -17,10 +17,11 @@
 import { STORAGE_TUTORIAL } from './config.js';
 import { hasPassword } from './cloud.js';
 import { BY_ID, TUTORIAL_FURNITURE } from '../data/furniture.js';
+import { supportOf } from './rules.js';
 import { batchim, h, loadJSON, saveJSON } from './util.js';
 
 const HOME = 'room';
-const LESSONS = ['가구 놓기', '가구 쓰기', '말하기', '이웃집 가기'];
+const LESSONS = ['가구 놓기', '옷 입기', '가구 쓰기', '펫 돌보기', '말하기', '이웃집 가기'];
 const ARROW_H = 56; // 화살표가 차지하는 높이(그림 48px, 튀는 폭 8px). 대상 위쪽에 이만큼 자리가 없으면 아래에 둔다
 const CARD = { left: 860, top: 470, bottom: 628 }; // 안내 카드의 기본 자리(style.css의 .coach-card). 대상이 여기에 걸리면 카드가 왼쪽으로 비킨다
 
@@ -31,7 +32,8 @@ const newState = active => ({ active, passed: {} });
 const loadState = () => ({ ...newState(false), ...loadJSON(STORAGE_TUTORIAL) });
 
 export function createTutorial(os) {
-  const { first, light, music } = TUTORIAL_FURNITURE;
+  const { first, table, light, music, wardrobe } = TUTORIAL_FURNITURE;
+  const basics = [first, table, light, music, wardrobe];
   const lightName = eul(BY_ID[light].name);
   const musicName = eul(BY_ID[music].name);
   const musicApp = BY_ID[music].gimmick.slice(4); // 'app:radio'의 앱 id. 가까이 보기(src/closeup.js)의 key와 같다
@@ -68,7 +70,7 @@ export function createTutorial(os) {
   // lit: 대상 말고도 어둡게 하지 않을 곳(선반 단계의 방, 라디오를 닫는 단계의 CD를 넣는 칸).
   // low: 카드를 오른쪽 아래 작업 표시줄 바로 위로 내린다(style.css의 .coach-card.low). 가까이 보기처럼 화면 가운데를 크게 쓰는 단계에 쓴다.
   //      내린 자리는 CARD로 재지 않으므로 대상이 카드보다 왼쪽에 있을 때만 쓴다
-  // 가구는 끌어서도, 눌러서 집은 뒤 놓을 자리를 눌러서도 놓는다. 처음 놓는 단계(teach)가 두 방법을 함께 알리고(known-issues 99),
+  // 가구는 끌어서도, 눌러서 집은 뒤 한 번 더 눌러서도 놓는다. 처음 놓는 단계(teach)가 누르는 순서를 알리고,
   // 다음 단계는 방법을 되풀이하지 않는다
   const place = (id, lead, teach = false) => ({
     id: `place-${id}`,
@@ -77,26 +79,63 @@ export function createTutorial(os) {
     text: () => {
       const { name, zone } = BY_ID[id];
       const to = zone === 'wall' ? '벽에 거세요' : '바닥에 놓으세요';
+      if (os.stage.querySelector(`.ghost .furn[data-id="${id}"]`)) return '한번 더 눌러 가구를 내려 놓으세요.';
       return teach
-        ? `${lead} ${eul(name)} 끌어다\n${to}.\n한 번 누른 뒤 ${zone === 'wall' ? '벽' : '바닥'}을 눌러도 됩니다.`
-        : `${lead} ${eul(name)}\n${to}.`;
+        ? `${lead} ${eul(name)} 눌러 가져오고, 한번 더 눌러 내려 놓으세요.`
+        : `${lead} ${eul(name)}${id === light || id === wardrobe ? ' ' : '\n'}${to}.`;
     },
     done: () => has(id),
     target: () => cardOrArrow(shelfCard(id)),
     lit: () => roomWin()?.el.querySelector('.room'),
   });
+  const wardrobeOpen = {
+    id: 'wardrobe', lesson: 1, use: true, once: true,
+    text: () => '옷장을 눌러 열어 보세요.\n입고 싶은 옷을 고를 수 있습니다.',
+    done: () => os.closeup?.key === 'wardrobe',
+    target: () => inWallpaper(`.furn[data-id="${wardrobe}"]`),
+  };
+  const petOpen = {
+    id: 'open-pet', lesson: 3, once: true,
+    text: () => '펫 아이콘을 두 번 눌러\n펫을 돌보는 창을 열어 보세요.',
+    done: () => !!os.wm.get('pet'),
+    target: () => os.stage.querySelector('#icons [data-app="pet"]'),
+    side: true,
+  };
+  const petChoose = {
+    id: 'choose-pet', lesson: 3, low: true,
+    text: () => '함께 지낼 펫을 골라 보세요.\n종류와 색을 선택할 수 있습니다.',
+    done: () => false,
+    detour: () => os.wm.get('pet') ? null : petOpen,
+    target: () => os.wm.get('pet')?.el.querySelector('.pet-row button'),
+    lit: () => os.wm.get('pet')?.el.querySelector('.pet-app'),
+  };
+  const petClose = {
+    id: 'close-pet', lesson: 3, once: true,
+    text: () => '× 단추를 눌러 내 방으로 돌아가서\n펫을 쓰다듬어 보세요.',
+    done: () => !os.wm.get('pet'),
+    target: () => os.wm.get('pet')?.el.querySelector('.win-close'),
+  };
   const STEPS = [
     {
       id: 'open',
       lesson: 0,
       text: () => '방 꾸미기 아이콘을 두 번 누르면\n가구를 놓는 창이 열립니다.',
-      done: () => roomWin() || [first, light, music].every(has),
+      done: () => roomWin() || basics.every(has),
       target: () => os.stage.querySelector('#icons [data-app="room"]'),
       side: true, // 첫 아이콘은 위에 자리가 없고 아래에는 다음 아이콘이 있어서 화살표를 옆에 둔다
     },
     place(first, '아래 선반의', true),
     place(light, '이번에는'),
-    place(music, '마지막으로'),
+    place(table, '이번에는'),
+    {
+      ...place(music, ''),
+      text: () => '라디오를 탁자 위에 올려주세요.',
+      done: () => os.home.scenes[HOME].some(it => it.id === music && supportOf(os.home.scenes[HOME], it)?.id === table),
+      target: () => os.stage.querySelector(`.ghost .furn[data-id="${music}"]`)
+        ? roomWin()?.el.querySelector(`.items .furn[data-id="${table}"]`)
+        : roomWin()?.el.querySelector(`.items .furn[data-id="${music}"]`) || cardOrArrow(shelfCard(music)),
+    },
+    place(wardrobe, '마지막으로'),
     {
       id: 'close',
       lesson: 0,
@@ -104,17 +143,33 @@ export function createTutorial(os) {
       done: () => !roomWin(),
       target: () => roomWin()?.el.querySelector('.win-close'),
     },
+    wardrobeOpen,
+    {
+      id: 'dress', lesson: 1, low: true,
+      text: () => '입고 싶은 옷을 눌러 보세요.\n선택한 옷으로 갈아입습니다.',
+      done: () => false,
+      detour: () => os.closeup?.key === 'wardrobe' ? null : wardrobeOpen,
+      target: () => os.closeup?.el.querySelector('.closet-slot[aria-pressed="false"]'),
+      lit: () => [...(os.closeup?.el.querySelectorAll('.closet-slot') || [])],
+    },
+    {
+      id: 'close-wardrobe', lesson: 1, once: true, low: true,
+      text: () => '닫기를 눌러 옷장을 닫으세요.',
+      done: () => os.closeup?.key !== 'wardrobe',
+      target: () => os.closeup?.el.querySelector('.closeup-foot .btn'),
+      lit: () => [...(os.closeup?.el.querySelectorAll('.closet-slot') || [])],
+    },
     {
       id: 'night',
-      lesson: 1,
+      lesson: 2,
       use: true,
-      text: () => `${lightName} 누르면\n바로 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
+      text: () => `${lightName} 누르면 밤으로 바뀝니다.`,
       done: () => false, // 쓰면 used()가 passed에 적는다
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
     {
       id: 'day',
-      lesson: 1,
+      lesson: 2,
       use: true,
       text: () => `${lightName} 다시 누르면\n낮으로 돌아옵니다.`,
       done: () => !os.settings.get('night'),
@@ -125,35 +180,45 @@ export function createTutorial(os) {
     // 다음 말하기 단계의 Enter가 아바타에 가도록 라디오를 닫고 넘어간다(known-issues 99)
     {
       id: 'radio',
-      lesson: 1,
+      lesson: 2,
       use: true,
       once: true, // 열린 것을 한 번 보면 된다. 닫아도 되돌아가지 않는다
-      text: () => `${musicName} 누르면\n좋아하는 음악의 링크를\n넣을 수 있습니다.`,
+      text: () => `${musicName} 누르면 좋아하는 음악의\n링크를 넣을 수 있습니다.`,
       done: () => os.closeup?.key === musicApp,
       target: () => inWallpaper(`.furn[data-id="${music}"]`),
     },
     {
       id: 'cd',
-      lesson: 1,
+      lesson: 2,
       once: true, // 나중에 다른 가구를 열어도 라디오를 닫으라고 하지 않는다
-      text: () => '책장과 TV도 놓고\n좋아하는 것을 담아 보세요.\n닫기를 눌러 라디오를 닫으세요.',
+      text: () => '닫기를 눌러 라디오를 닫으세요.',
       done: () => !os.closeup,
       target: () => os.closeup?.el.querySelector('.closeup-foot .btn'),
       lit: () => os.closeup?.el.querySelector('.like-card'), // 판 전체를 밝히면 판의 빈 곳으로 뒤의 방이 밝은 네모로 보인다
       low: true, // 기본 자리에서는 라디오의 오른쪽 스피커를 덮는다
     },
-    // 말하기는 아바타 누르기와 Enter를 한 단계에서 함께 알린다. 새로 연 창은 키 입력을 가져가서 이웃집 목록 창이 열린 뒤에는
+    petOpen,
+    petChoose,
+    petClose,
+    {
+      id: 'pet', lesson: 3,
+      text: () => '방에 있는 펫을 눌러\n쓰다듬어 보세요.',
+      done: () => false,
+      detour: () => !os.pet() ? (os.wm.get('pet') ? petChoose : petOpen) : os.wm.get('pet') ? petClose : null,
+      target: () => inWallpaper('.room-pet'),
+    },
+    // 말하기는 아바타를 눌러 입력 칸을 연다. 새로 연 창은 키 입력을 가져가서 이웃집 목록 창이 열린 뒤에는
     // Enter가 아바타에 가지 않으므로, 라디오를 닫은 다음이자 현관문 단계 앞에 둔다
     {
       id: 'say',
-      lesson: 2,
-      text: () => '아바타를 누르거나 Enter를 누르면\n말할 칸이 열립니다.\n하고 싶은 말을 쓰고\nEnter를 누르세요.',
+      lesson: 4,
+      text: () => '아바타를 누르면 말풍선이 열립니다.\n하고 싶은 말을 쓰고 Enter를 누르세요',
       done: () => false, // 말하면 said()가 passed에 적는다
       target: sayTarget,
     },
     {
       id: 'neighbor',
-      lesson: 3,
+      lesson: 5,
       use: true,
       once: true, // 목록 창을 닫아도 되돌아가지 않는다
       text: () => '방 벽의 현관문을 누르면\n이웃집 목록 창이 열립니다.',
@@ -161,7 +226,7 @@ export function createTutorial(os) {
       target: () => inWallpaper('.door-hit'),
     },
   ];
-  // 끝 카드에는 말하는 법을 다시 적지 않는다(말하기 단계가 아바타 누르기와 Enter를 함께 알렸다).
+  // 끝 카드에는 말하는 법을 다시 적지 않는다(말하기 단계에서 입력과 전송을 안내했다).
   // 걷는 법과 가구를 사용하는 법은 손님 알림(src/os.js의 showDesktop)과 같은 문장으로 알린다(known-issues 148).
   // 비밀번호가 없는 사용자에게는 비밀번호를 만드는 곳을 한 줄 알린다(F36). 잃을 방이 생긴 뒤에 권하려고 새 사용자를 만들 때는 묻지 않는다
   const again = () => `\n이 안내는 시작 메뉴에서\n다시 볼 수 있습니다.${hasPassword() ? '' : '\n다른 브라우저에서도 고치려면\n시작 메뉴에서 비밀번호를 만드세요.'}`;
@@ -188,12 +253,14 @@ export function createTutorial(os) {
 
   // ---------- 그리기 ----------
   const title = h('span', { className: 'coach-title' });
-  const blocks = h('span', { className: 'coach-blocks', 'aria-hidden': 'true' }, STEPS.map(() => h('i')));
-  const action = h('button', { type: 'button', className: 'btn coach-btn', onclick: () => (shown === END || os.realHome ? close() : skip()) });
+  const fill = h('span', { className: 'coach-fill' });
+  const progress = h('span', { className: 'coach-progress', role: 'progressbar', 'aria-label': '튜토리얼 진행률', 'aria-valuemin': 0, 'aria-valuemax': STEPS.length }, fill);
+  const action = h('button', { type: 'button', className: 'btn coach-btn', onclick: close });
+  const skipAction = h('button', { type: 'button', className: 'coach-skip', onclick: () => os.realHome ? close() : skip() }, '튜토리얼 건너뛰기');
   const text = h('p', { className: 'coach-text' });
   const hint = h('p', { className: 'coach-hint', hidden: true }, '빨갛게 보이는 자리에는 놓을 수 없습니다.');
   const card = h('div', { className: 'coach-card', role: 'status', hidden: true },
-    h('div', { className: 'coach-head' }, title, blocks, action), text, hint);
+    h('div', { className: 'coach-head' }, title, progress, action), text, hint, skipAction);
   const ring = h('div', { className: 'coach-ring', hidden: true });
   const arrow = h('div', { className: 'coach-arrow', hidden: true });
   const shade = h('div', { className: 'coach-shade', hidden: true, 'aria-hidden': 'true' });
@@ -209,12 +276,15 @@ export function createTutorial(os) {
 
   function render(view, index) {
     shown = view;
+    card.dataset.step = view.id;
     aimed = null;
     title.textContent = view.title || LESSONS[STEPS[index].lesson];
     text.textContent = view.text();
-    [...blocks.children].forEach((b, i) => b.classList.toggle('on', i < index));
-    action.textContent = os.realHome ? '내 방으로 돌아가기' : view === END ? '닫기' : '건너뛰기';
-    action.title = os.realHome || view === END ? '' : '튜토리얼을 끝냅니다. 시작 메뉴에서 다시 볼 수 있습니다';
+    fill.style.width = `${index / STEPS.length * 100}%`;
+    progress.setAttribute('aria-valuenow', index);
+    action.textContent = os.realHome ? '내 방으로 돌아가기' : '닫기';
+    action.hidden = view !== END;
+    skipAction.hidden = view === END;
     hint.hidden = true;
     card.classList.toggle('low', !!view.low);
     card.hidden = false;
@@ -248,13 +318,14 @@ export function createTutorial(os) {
   function aim(view) {
     const el = view.target();
     const box = boxOf(el);
-    const lit = boxOf(view.lit?.());
+    const extra = view.lit?.();
+    const lit = (Array.isArray(extra) ? extra : [extra]).map(boxOf).filter(Boolean);
     const key = JSON.stringify([box, lit]);
     if (key === aimed) return;
     aimed = key;
     ring.hidden = arrow.hidden = !box;
     shade.hidden = !box;
-    shade.querySelector('g').innerHTML = [box, lit].filter(Boolean).map(b =>
+    shade.querySelector('g').innerHTML = [box, ...lit].filter(Boolean).map(b =>
       `<rect x="${b.x - 6}" y="${b.y - 6}" width="${b.w + 12}" height="${b.h + 12}" rx="6"/>`).join('');
     if (!box) return;
     Object.assign(ring.style, { left: `${box.x}px`, top: `${box.y}px`, width: `${box.w}px`, height: `${box.h}px` });
@@ -288,6 +359,8 @@ export function createTutorial(os) {
     }
     const view = step.detour?.() || step;
     if (view !== shown) render(view, STEPS.indexOf(step));
+    const message = view.text();
+    if (text.textContent !== message) text.textContent = message;
     aim(view);
     const bad = !!view.card && !!os.stage.querySelector('.ghost[data-state="bad"]');
     if (hint.hidden === bad) hint.hidden = !bad;
@@ -408,6 +481,15 @@ export function createTutorial(os) {
     // 바탕화면에서 가구를 쓴 뒤 부른다.
     used(id) {
       if (state.active && os.mode === 'edit' && id === light) pass('night');
+    },
+    dressed() {
+      if (state.active && os.mode === 'edit') pass('dress');
+    },
+    petSelected() {
+      if (state.active && os.mode === 'edit') pass('choose-pet');
+    },
+    petted(direct) {
+      if (state.active && os.mode === 'edit' && direct && state.passed['choose-pet'] && !os.wm.get('pet')) pass('pet');
     },
     // 바탕화면에서 아바타 말풍선에 말한 뒤 부른다(os.js의 onSay. 빈 말은 넘기지 않는다).
     // 말하기 단계보다 먼저 말했거나 이웃집에 놀러 가서 말했어도 적어 두어, 그 단계에 이르면 건너뛴다(스탠드를 먼저 쓴 것과 같다)

@@ -1832,8 +1832,10 @@ button.user.other:disabled:hover { background: none; }
 }
 [data-mode="visit"] .rotate-tip { display: none; }
 /* 가구를 눌러서 집은 동안(.carrying, src/room.js의 beginDrag)에는 돌리는 법 대신 그만두는 법을 보인다. 가구가 따라오는 것은 보이므로 놓는 법은 적지 않는다 */
-.rotate-tip .tip-carry, .carrying .rotate-tip .tip-move { display: none; }
-.carrying .rotate-tip .tip-carry { display: inline; }
+.rotate-tip .tip-carry, .moving-furniture .rotate-tip .tip-move { display: none; }
+.moving-furniture .rotate-tip .tip-carry { display: inline; }
+.coaching .room-app .rotate-tip { right: auto; left: 24px; }
+.coaching:has(.coach-card.left) .room-app .rotate-tip { left: auto; right: 24px; }
 /* 빈 방 안내. 창 안에 있어서 창을 최소화하거나 다른 창으로 가리면 같이 보이지 않는다 */
 .room-hint {
   position: absolute;
@@ -1878,13 +1880,14 @@ button.user.other:disabled:hover { background: none; }
 /* 가리키는 가구가 카드 자리에 놓여 있으면 왼쪽 빈 귀퉁이로 비킨다(바탕화면 아이콘 줄 오른쪽) */
 .coach-card.left { right: auto; left: 124px; }
 /* 가까이 보기처럼 화면 가운데를 크게 쓰는 단계(src/tutorial.js의 low)는 작업 표시줄(높이 40px) 바로 위로 내린다 */
-.coach-card.low { bottom: 52px; }
+.coach-card.low { bottom: 84px; }
 .coach-head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 14px; }
 .coach-title { flex: none; font-weight: 700; }
-.coach-blocks { flex: 1; display: flex; gap: 2px; }
-.coach-blocks i { flex: 0 1 12px; height: 10px; border: 1px solid #2b2b33; }
-.coach-blocks i.on { background: #2b2b33; }
+.coach-progress { flex: 1; min-width: 0; height: 10px; border: 1px solid #2b2b33; background: #fff; overflow: hidden; }
+.coach-fill { display: block; height: 100%; background: #2b2b33; }
 .coach-btn { flex: none; padding: 2px 8px; font-size: 14px; pointer-events: auto; }
+.coach-head [hidden], .coach-skip[hidden] { display: none; }
+.coach-skip { position: absolute; top: calc(100% + 6px); right: 2px; padding: 0 4px; border: 0; background: none; color: #fff2a6; opacity: .9; font: inherit; font-size: 16px; line-height: 1.5; text-decoration: underline; text-underline-offset: 3px; text-shadow: 0 1px 2px #000; cursor: var(--cur-hand); pointer-events: auto; }
 .coach-text, .coach-hint { margin: 0; }
 .coach-text { white-space: pre-line; }
 .coach-hint { margin-top: 6px; font-size: 15px; color: #b3261e; }

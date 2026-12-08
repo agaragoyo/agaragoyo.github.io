@@ -9,6 +9,7 @@ import { createOS } from './os.js';
 import { fitPixelIcons } from './icons.js';
 import { fitUserPictures } from './user-pictures.js';
 import { play, prime, setPlace } from './sound.js';
+import { disableHoverHints } from './hover-hints.js';
 import { photoId } from './share.js';
 
 const $ = sel => document.querySelector(sel);
@@ -18,6 +19,7 @@ const $ = sel => document.querySelector(sel);
 const photo = photoId(location.hash);
 if (photo) import('./photo-view.js').then(m => m.showPhoto(photo));
 const stage = $('#stage');
+disableHoverHints(document.body);
 
 const mon = {
   scale: 1,
