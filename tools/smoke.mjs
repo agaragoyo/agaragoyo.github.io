@@ -4808,8 +4808,16 @@ async function walk(page, base) {
   const floorSpot = await page.run(roomPoint, 0.55, 0.7);
   await tap(page, bookshelf);
   await hover(page, floorSpot);
-  check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전 안내가 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
-    && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display !== 'none'), await page.run(carrying));
+  check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전과 선반에 내려놓아 치우는 안내가 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
+    && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-lift')).display !== 'none'
+      && getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display === 'none'), await page.run(carrying));
+  // 방에 놓인 가구를 든 동안에만 선반 오른쪽 끝에 휴지통이 뜨고, 든 가구가 선반 위에 오면 밝아지며 놓으면 치워지는 상태가 된다
+  const trashShown = () => getComputedStyle(document.querySelector('.room-app .room-trash')).display !== 'none';
+  check('방에 놓인 가구를 들면 선반 오른쪽 끝에 휴지통이 뜬다', await page.run(trashShown));
+  await hover(page, await page.run(centreOf, '.room-app .room-trash'));
+  check('든 가구를 휴지통 위로 가져가면 휴지통이 밝아지고 놓으면 치워지는 상태가 된다', (await page.run(carrying)) === 'ghost carry:remove'
+    && await page.run(() => document.querySelector('.room-app .room-root').classList.contains('over-shelf')), await page.run(carrying));
+  await hover(page, floorSpot);
   await press(page, 'Escape');
   check('들고 있다가 Esc를 누르면 그만두고 가구는 제자리에 있다', !(await page.run(carrying)) && (await shelfAt()) === shelfStart, await shelfAt());
   await tap(page, bookshelf);
@@ -4884,6 +4892,8 @@ async function walk(page, base) {
   const roomCount = (await page.run(savedHome)).scenes.room.length;
   await tap(page, await page.run(firstShelfCard));
   check('선반 카드를 누르고 떼면 카드가 눌린 모양이 되고, 가구 그림은 방 위로 올라올 때까지 숨는다', (await page.run(carrying)) === 'ghost carry:idle' && await page.run(pickedCard), await page.run(carrying));
+  check('선반에서 꺼낸 가구를 든 동안에는 휴지통이 뜨지 않고 돌리는 안내만 보인다', !(await page.run(trashShown))
+    && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display !== 'none'));
   await tap(page, await page.run(firstShelfCard));
   check('카드를 집은 채 선반을 누르면 선반으로 돌아가고 방의 가구는 늘지 않는다', !(await page.run(carrying)) && !(await page.run(pickedCard)) && (await page.run(savedHome)).scenes.room.length === roomCount);
   // 벽지(F13): 고르면 창과 바탕화면의 벽이 그 무늬가 되고 저장된다. 다음 단계를 위해 기본 벽으로 되돌린다
@@ -4987,6 +4997,16 @@ async function walk(page, base) {
   await step(tut.wardrobeName, '마지막으로 옷장을 놓으라고 한다');
   check('튜토리얼: 옷장을 놓는다', await placeFromShelf(tut.wardrobe, [[0.75, 0.78], [0.25, 0.78], [0.5, 0.45], [0.5, 0.92]], 'click'));
   await step('창을 닫으세요', '기본 가구를 놓으면 창을 닫으라고 한다');
+  // 이 단계는 × 단추만 밝게 남기지만, 방 꾸미기 안내 줄은 그늘에 덮이지 않아야 한다(known-issues 155)
+  check('튜토리얼: 창을 닫으라는 단계에서도 방 꾸미기 안내 줄은 어둡게 덮이지 않는다', await until(page, () => {
+    const tip = document.querySelector('.room-app .rotate-tip');
+    const svg = document.querySelector('.coach-shade svg');
+    if (!tip || !svg || svg.parentElement.hidden) return false;
+    const r = tip.getBoundingClientRect(), b = svg.getBoundingClientRect(), k = b.width / 1280;
+    const x = (r.left + r.width / 2 - b.left) / k, y = (r.top + r.height / 2 - b.top) / k;
+    return [...svg.querySelectorAll('mask g rect')].some(q => x >= +q.getAttribute('x') && x <= +q.getAttribute('x') + +q.getAttribute('width')
+      && y >= +q.getAttribute('y') && y <= +q.getAttribute('y') + +q.getAttribute('height'));
+  }, 2000));
   await closeWindows();
   await step('옷장을 눌러', '먼저 옷장을 사용해 보라고 한다');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.wardrobe}"]`);

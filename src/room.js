@@ -334,6 +334,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   app.roomEl.classList.add('dragging');
   app.root.classList.add('moving-furniture');
   app.root.classList.toggle('carrying', carry); // 누른 채 끌기와 눌러 집기를 구분한다
+  app.root.classList.toggle('lifting', !!item); // 방에 놓인 가구를 든 동안만 선반 오른쪽 끝에 휴지통이 뜬다(style.css의 .room-trash)
   document.body.classList.add('grabbing');
 
   let result = null; // { action: 'place' | 'remove', moved }
@@ -384,11 +385,13 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   const update = (clientX, clientY) => {
     const p = app.toLocal(clientX, clientY);
     if (p.y > ROOM_H) {
-      // 선반 위로 가져가면 치우기
+      // 선반 위로 가져가면 치우기. 선반 어디에 놓아도 치워지고, 그동안 휴지통이 밝아진다(.over-shelf)
       ghost.dataset.state = item ? 'remove' : 'idle';
       result = item ? { action: 'remove' } : null;
+      app.root.classList.toggle('over-shelf', !!item);
       return;
     }
+    app.root.classList.remove('over-shelf');
     const moved = candidate(p);
     if (turned(moved[0]) !== shown) showLead(turned(moved[0]));
     const ok = valid(others, moved);
@@ -453,7 +456,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     window.removeEventListener('wheel', onWheel);
     ghost.remove();
     card?.classList.remove('picked');
-    app.root.classList.remove('carrying');
+    app.root.classList.remove('carrying', 'lifting', 'over-shelf');
     app.roomEl.classList.remove('dragging');
     app.root.classList.remove('moving-furniture');
     document.body.classList.remove('grabbing');
