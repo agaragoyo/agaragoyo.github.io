@@ -79,9 +79,9 @@ export function createTutorial(os) {
     text: () => {
       const { name, zone } = BY_ID[id];
       const to = zone === 'wall' ? '벽에 거세요' : '바닥에 놓으세요';
-      if (os.stage.querySelector(`.ghost .furn[data-id="${id}"]`)) return '한번 더 눌러 가구를 내려 놓으세요.';
+      if (os.stage.querySelector(`.ghost .furn[data-id="${id}"]`)) return '한 번 더 눌러 가구를 내려놓으세요.';
       return teach
-        ? `${lead} ${eul(name)} 눌러 가져오고, 한번 더 눌러 내려 놓으세요.`
+        ? `${lead} ${eul(name)} 눌러 가져오고, 한 번 더 눌러 내려놓으세요.`
         : `${lead} ${eul(name)}${id === light || id === wardrobe ? ' ' : '\n'}${to}.`;
     },
     done: () => has(id),
@@ -111,7 +111,7 @@ export function createTutorial(os) {
   };
   const petClose = {
     id: 'close-pet', lesson: 3, once: true,
-    text: () => '× 단추를 눌러 내 방으로 돌아가서\n펫을 쓰다듬어 보세요.',
+    text: () => '× 단추를 눌러 펫 창을 닫으세요.',
     done: () => !os.wm.get('pet'),
     target: () => os.wm.get('pet')?.el.querySelector('.win-close'),
   };
@@ -129,7 +129,7 @@ export function createTutorial(os) {
     place(table, '이번에는'),
     {
       ...place(music, ''),
-      text: () => '라디오를 탁자 위에 올려주세요.',
+      text: () => `${musicName} ${BY_ID[table].name} 위에 올리세요.`,
       done: () => os.home.scenes[HOME].some(it => it.id === music && supportOf(os.home.scenes[HOME], it)?.id === table),
       target: () => os.stage.querySelector(`.ghost .furn[data-id="${music}"]`)
         ? roomWin()?.el.querySelector(`.items .furn[data-id="${table}"]`)
@@ -163,7 +163,7 @@ export function createTutorial(os) {
       id: 'night',
       lesson: 2,
       use: true,
-      text: () => `${lightName} 누르면 밤으로 바뀝니다.`,
+      text: () => `${lightName} 누르면 ${os.settings.get('night') ? '낮' : '밤'}으로 바뀝니다.`,
       done: () => false, // 쓰면 used()가 passed에 적는다
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
@@ -212,7 +212,7 @@ export function createTutorial(os) {
     {
       id: 'say',
       lesson: 4,
-      text: () => '아바타를 누르면 말풍선이 열립니다.\n하고 싶은 말을 쓰고 Enter를 누르세요',
+      text: () => '아바타를 누르면 말풍선이 열립니다.\n하고 싶은 말을 쓰고 Enter를 누르세요.',
       done: () => false, // 말하면 said()가 passed에 적는다
       target: sayTarget,
     },

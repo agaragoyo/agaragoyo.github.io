@@ -35,8 +35,7 @@ await runTool(import.meta.url, async () => {
     const b = document.querySelector('.coach-skip'), r = b.getBoundingClientRect(), c = document.querySelector('.coach-card').getBoundingClientRect(), s = getComputedStyle(b);
     return b.textContent === '튜토리얼 건너뛰기' && r.top >= c.bottom && s.color === 'rgb(255, 242, 166)' && s.textDecorationLine.includes('underline') && document.querySelector('.coach-btn').hidden;
   }));
-  check('아바타·펫·문을 포함해 마우스 오버 설명이 없다', await page.run(() => !document.body.querySelector('[title], svg title') && !!document.querySelector('.room-avatar[aria-label]')));
-  check('나중에 생기거나 바뀌는 설명도 팝업 없이 접근성 이름으로 남는다', await page.run(async () => { const b = document.createElement('button'); b.title = '첫 설명'; document.body.append(b); await Promise.resolve(); b.title = '바뀐 설명'; await Promise.resolve(); const ok = !b.hasAttribute('title') && b.getAttribute('aria-label') === '바뀐 설명'; b.remove(); return ok; }));
+  check('아바타와 펫에 마우스를 올리면 누를 때 하는 일이 보인다', await page.run(() => document.querySelector('#wallpaper .room-avatar:not(.room-owner)')?.title === '눌러서 말하기' && document.querySelector('#wallpaper .room-pet')?.title === '눌러서 쓰다듬기'));
   await snap('tutorial-start');
   const names = await page.run(async () => (await import(new URL('data/furniture.js', document.baseURI))).TUTORIAL_FURNITURE);
   const place = async (id, preferred) => {
@@ -60,7 +59,7 @@ await runTool(import.meta.url, async () => {
     await place(names.table, [.25, .62]);
     check('탁자를 놓은 뒤에 라디오 단계로 진행한다', await page.run(i => !!document.querySelector(`.room-app .items .furn[data-id="${i}"]`), names.table));
     await place(names.music, [.5, .45]);
-    check('라디오는 바닥에 놓아도 넘어가지 않고 탁자 위로 안내한다', await page.run(() => document.querySelector('.coach-card').dataset.step === 'place-radio' && document.querySelector('.coach-text').textContent === '라디오를 탁자 위에 올려주세요.'));
+    check('라디오는 바닥에 놓아도 넘어가지 않고 탁자 위로 안내한다', await page.run(() => document.querySelector('.coach-card').dataset.step === 'place-radio' && document.querySelector('.coach-text').textContent === '라디오를 커피 테이블 위에 올리세요.'));
     await tap(await page.run(id => { const r = document.querySelector(`.room-app .items .furn[data-id="${id}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, names.music));
     const top = await page.run(async ({ table, music }) => {
       const { BY_ID } = await import(new URL('data/furniture.js', document.baseURI));
@@ -118,7 +117,7 @@ await runTool(import.meta.url, async () => {
       throw new Error('방의 펫을 누를 자리가 없다');
     }));
     await step('say');
-    check('방의 펫을 실제로 눌러야 말풍선 안내로 넘어간다', await page.run(() => document.querySelector('.coach-text').textContent === '아바타를 누르면 말풍선이 열립니다.\n하고 싶은 말을 쓰고 Enter를 누르세요'));
+    check('방의 펫을 실제로 눌러야 말풍선 안내로 넘어간다', await page.run(() => document.querySelector('.coach-text').textContent === '아바타를 누르면 말풍선이 열립니다.\n하고 싶은 말을 쓰고 Enter를 누르세요.'));
     await step('say'); await click('#wallpaper .room-avatar:not(.room-owner)');
     await page.run(() => { const e = document.querySelector('.say-input'); e.value = '엔믹스지우'; e.focus(); });
     await key('Enter'); await step('neighbor');
@@ -143,7 +142,6 @@ await runTool(import.meta.url, async () => {
   await tap(await page.run(() => { const r = document.querySelector('.coach-skip').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
   await sleep(250);
   check('연습 중 건너뛰기도 원래 방과 사용자 설정으로 돌아간다', await page.run(before => document.querySelector('.coach-card').hidden && Object.entries(before).every(([k, v]) => localStorage.getItem(k) === v), saved));
-  check('동적으로 열린 가구·옷장·펫 창에도 마우스 오버 설명이 없다', await page.run(() => !document.body.querySelector('[title], svg title')));
   check('튜토리얼에 페이지 오류가 없다', page.pageErrors.length === 0);
   console.log(`점검 끝: ${total}개 가운데 실패 ${failed}개`);
   return failed ? 1 : 0;
