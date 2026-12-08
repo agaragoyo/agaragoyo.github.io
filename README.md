@@ -10,6 +10,7 @@
 
 사이트가 어떻게 동작하는지, 왜 이렇게 만들었는지는 [docs/guide.md](docs/guide.md)에 정리되어 있습니다.
 어떤 파일이 어디에 있고 무슨 일을 하는지는 [docs/file-map.md](docs/file-map.md)에서 찾으면 됩니다.
+사이트의 글꼴은 이민서(quiple) 님이 만든 갈무리11이고 SIL Open Font License 1.1을 따릅니다. 원본은 https://github.com/quiple/galmuri 에서 받을 수 있고, 사이트에 넣은 작은 글꼴 AgaUI의 설명은 [assets/fonts/README.md](assets/fonts/README.md)에 있습니다.
 
 ## 내 컴퓨터에서 열어 보기
 
