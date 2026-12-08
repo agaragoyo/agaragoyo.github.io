@@ -169,7 +169,7 @@ function doorSVG(door) {
   }));
   const paint = parts => Object.entries(parts).map(([ch, d]) => `<path fill="${colors[ch]}" d="${d.join('')}" />`).join('');
   return `<g class="door-art"><path fill="${colors.L}" d="${under}" />${paint(art)}${paint(grip)}</g>
-    <polygon class="door-hit" points="${quad(0, w, 0, h)}"><title>눌러서 갈 집 고르기</title></polygon>`;
+    <polygon class="door-hit" points="${quad(0, w, 0, h)}"/>`;
 }
 
 // ---------- 벽지 (data/wall-patterns.js) ----------

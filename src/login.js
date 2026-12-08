@@ -82,9 +82,9 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
 
   // 오른쪽 단의 사진 줄(최근에 놀러 간 집, 이웃집). 작은 사진 오른쪽에 이름을 쓰고, 누르면 바로 그 집에 손님으로 들어간다.
   // 이름은 넘치면 말줄임표로 끝내고 전체 이름을 title로 단다(fitName, known-issues 83). 이름 글자는 이름 상자의 첫 글자 마디다(tools/smoke.mjs가 그렇게 읽는다).
-  // onPick이 없으면 받는 중인 칸이다. 사진 자리에 '…'를 두고 누를 수 없으며, 마우스를 올리면 "불러오는 중"이 뜬다.
+  // onPick이 없으면 받는 중인 칸이다. 사진 자리에 '…'를 두고 누를 수 없다.
   function gridTile(kind, name, picture, onPick = null) {
-    return h('button', { type: 'button', className: `user friend-tile ${kind}`, disabled: !onPick, title: onPick ? null : '불러오는 중', onclick: onPick },
+    return h('button', { type: 'button', className: `user friend-tile ${kind}`, disabled: !onPick, onclick: onPick },
       onPick ? avatar(name, picture, 'tile') : h('span', { className: 'avatar' }, '…'),
       h('span', { className: 'user-name' }, name));
   }
@@ -290,7 +290,7 @@ export function createLogin({ os, el, show, enter, toast, clearHash, takeSeat, n
         t.classList.toggle('picked', d === picked);
         t.classList.toggle('dim', !!picked && d !== picked);
         return h('div', { className: 'other-row' },
-          h('button', { type: 'button', className: 'btn other-drop', title: `${d.name} 지우기`, onclick: () => pick(d) }, '지우기'), t);
+          h('button', { type: 'button', className: 'btn other-drop', 'aria-label': `${d.name} 지우기`, onclick: () => pick(d) }, '지우기'), t);
       }));
       if (!picked) foot.replaceChildren(link('완료', idle));
     };

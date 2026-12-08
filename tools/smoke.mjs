@@ -183,6 +183,22 @@ function cutText(scope = '#windows .win, .closeup, #start-menu, #login, #toast')
   return [...out].slice(0, 8);
 }
 
+// 툴팁(title)은 두 가지에만 단다(2026-12-08 사용자 결정). 말줄임표로 잘릴 수 있는 글의 전체 글(title이 그 요소의 글 안에 있다)과
+// 누르면 갈 곳의 안내(새 탭이나 창에 띄우는 사이트의 주소, QR이 여는 주소, 내려받을 파일 이름)다. 그 밖의 title과 SVG의 <title>을 찾는다.
+// iframe의 title은 툴팁이 아니라 틀의 이름이라 보지 않는다
+function strayTips() {
+  const flat = s => s.replace(/\s+/g, ' ').trim();
+  const GOES = /열립니다\(|저장됩니다\(|^https?:\/\//;
+  const name = el => `${el.tagName.toLowerCase()}${typeof el.className === 'string' && el.className.trim() ? `.${el.className.trim().replace(/\s+/g, '.')}` : ''}`;
+  const out = new Set();
+  for (const el of document.querySelectorAll('body [title]:not(iframe)')) {
+    const tip = flat(el.getAttribute('title'));
+    if (tip && !GOES.test(tip) && !flat(el.textContent).includes(tip)) out.add(`${name(el)} "${tip.slice(0, 20)}"`);
+  }
+  for (const t of document.querySelectorAll('body svg title')) out.add(`${name(t.parentElement)}의 <title> "${flat(t.textContent).slice(0, 20)}"`);
+  return [...out].slice(0, 8);
+}
+
 // 집을 링크 글자로 바꾼다. 예전 긴 링크(#r=)의 뒤이고, 짧은 링크의 서버에도 같은 글자가 들어간다
 async function linkOf(home, owner) {
   const { sanitizeHome, encodeHome } = await import(new URL('src/share.js', document.baseURI).href);
@@ -1384,7 +1400,7 @@ async function walk(page, base) {
     return until(page, () => !document.getElementById('login').hidden, 10000);
   };
   const desktop = () => until(page, () => !document.getElementById('desktop').hidden, 8000);
-  // 화면마다 재는 두 가지
+  // 화면마다 재는 것들
   const probe = async where => {
     const shown = await page.run(shownHidden);
     check(`${where}: hidden인데 보이는 요소가 없다`, shown.length === 0, shown.join(', '));
@@ -1392,6 +1408,8 @@ async function walk(page, base) {
     check(`${where}: 가로로 넘친 상자가 없다`, over.length === 0, over.join(' | '));
     const cut = await page.run(cutText);
     check(`${where}: 글이 잘리거나 상자 밖으로 나간 곳이 없다`, cut.length === 0, cut.join(' | '));
+    const tips = await page.run(strayTips);
+    check(`${where}: 잘린 글과 갈 곳 안내 말고는 툴팁이 없다`, tips.length === 0, tips.join(' | '));
   };
   const openIcon = id => page.run(clickTwice, `#icons .desk-icon[data-app="${id}"]`);
   // 게임 폴더는 바탕화면에 아이콘이 없어 시작 메뉴의 게임 줄로 연다(data/apps.js의 noDesktop)
@@ -4495,14 +4513,14 @@ async function walk(page, base) {
   await sleep(100);
   let skip = await page.run(skipState);
   check('재생목록 CD에는 플레이어 아래에 이전 곡, 다음 곡, 목록 보기 단추가 뜬다', skip?.shown && skip.below && skip.texts.join() === '이전 곡,다음 곡,목록 보기', JSON.stringify(skip));
-  check('단추의 툴팁은 명사형 15자 이하다', skip.titles.every(t => t && t.length <= 15 && !/[다요]$/.test(t)), skip.titles.join(' / '));
+  check('곡 넘기기 단추에는 툴팁이 없다', skip.titles.every(t => !t), skip.titles.join(' / '));
   check('단추를 놓아도 플레이어는 200×200px 이상이고 단추는 플레이어에 겹치지 않고 창 안에 들며 안내 줄도 다 보인다', skip.frameW >= 200 && skip.frameH >= 200 && skip.below && skip.inside && skip.noteFits, JSON.stringify(skip));
   check('플레이어가 명령을 받을 수 있기 전에는 쉬는 단추다', skip.disabled.every(Boolean));
   await page.run(() => document.querySelectorAll('#windows .radio-player-skips .btn').forEach(b => b.click()));
   check('쉬는 단추를 눌러도 플레이어에 명령이 가지 않는다', (await page.run(() => window.__yt.at(-1).calls)).length === 0);
   // 이름 두 줄은 곡 정보를 받기 전에도 자리가 있어(…) 준비된 뒤에 창이 움직이지 않는다. 가짜 플레이어에 곡 40개를 정해 두고 준비되었다고 알린다
   let tr = await trackNow();
-  check('준비되기 전에도 이름 두 줄 자리가 있고(…) "목록 보기"는 쉰다', tr.shown && tr.namesH === NAMES_H && tr.names.join('|') === '이전: …|다음: …' && tr.btn?.off === true && tr.btn.text === '목록 보기' && tr.btn.title === '곡 목록 창 열기', JSON.stringify(tr));
+  check('준비되기 전에도 이름 두 줄 자리가 있고(…) "목록 보기"는 쉰다', tr.shown && tr.namesH === NAMES_H && tr.names.join('|') === '이전: …|다음: …' && tr.btn?.off === true && tr.btn.text === '목록 보기' && !tr.btn.title, JSON.stringify(tr));
   check('이름 줄은 20px씩 두 줄이다', tr.lineH.join() === '20,20', tr.lineH.join());
   await probe('재생목록 음악 창');
   await page.run(ids => { const p = window.__yt.at(-1); p.setList(ids, 0); p.ready(); }, TRACKS);
@@ -5179,8 +5197,8 @@ async function walk(page, base) {
     const { NEIGHBOR_LIST } = await import(new URL('src/neighbors.js', document.baseURI).href);
     return [NEIGHBOR_LIST.length, NEIGHBOR_LIST.filter(n => n.link && !n.keep).length];
   });
-  check('link 이웃집은 서버에서 방을 받는 동안 목록의 이름만 보이고 눌리지 않으며 마우스를 올리면 불러오는 중이라고 뜬다', await page.run(linkTile, LINK_NEIGHBOR.name)
-    .then(t => !!t && t.disabled && t.title === '불러오는 중'));
+  check('link 이웃집은 서버에서 방을 받는 동안 목록의 이름만 보이고 눌리지 않는다', await page.run(linkTile, LINK_NEIGHBOR.name)
+    .then(t => !!t && t.disabled && !t.title));
   check('부팅할 때 link 이웃집의 방을 서버에 한 번 묻는다', (await page.run(id => window.__cloudCalls[id], LINK_NEIGHBOR.link)) === 1);
   await probe('이웃집 방을 받는 로그인 화면');
   await page.run(() => window.__cloudAnswer());

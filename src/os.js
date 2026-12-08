@@ -741,13 +741,12 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       ? h('button', {
         type: 'button',
         className: 'start-pic',
-        title: '사진 바꾸기',
         'aria-label': '사진 바꾸기',
         onclick: () => { menu.hidden = true; openPictureWindow(os); },
       }, face)
       : face;
     const name = editable
-      ? h('button', { type: 'button', className: 'start-name', title: '이름 바꾸기', onclick: () => { menu.hidden = true; openNameWindow(os); } }, os.home.owner)
+      ? h('button', { type: 'button', className: 'start-name', onclick: () => { menu.hidden = true; openNameWindow(os); } }, os.home.owner)
       : os.mode === 'visit' ? `${os.home.owner} (손님)` : os.home.owner;
     // 밤과 소리는 누르면 바뀌는 모습을 그림으로 보여 준다(불 끄기는 달, 소리 끄기는 꺼진 스피커)
     const light = item({ title: '밤', icon: lightsOff() ? 'builtin:day' : 'builtin:night' }, lightLabel(), os.toggleNight);

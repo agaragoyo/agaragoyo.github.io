@@ -242,17 +242,16 @@ function openPlayer(os, app, m, auto = false) {
       body.classList.add('radio-player');
       const note = h('p', { className: 'radio-player-note' });
       // 곡 넘기기 단추(맨 위 설명). 재생목록 CD에서만 보이고, 플레이어가 명령을 받을 수 있는 동안만 켠다. 준비하는 중이나 오류가 난 뒤에는 쉬는 단추다
-      const skipBtn = (text, title, go) => h('button', {
+      const skipBtn = (text, go) => h('button', {
         type: 'button',
         className: 'btn',
-        title,
         disabled: true,
         onclick: () => {
           try { go(player?.yt); } catch { /* 이미 떼어진 플레이어 */ }
         },
       }, text);
-      const prevBtn = skipBtn('이전 곡', '재생목록의 이전 곡', yt => yt?.previousVideo());
-      const nextBtn = skipBtn('다음 곡', '재생목록의 다음 곡', yt => yt?.nextVideo());
+      const prevBtn = skipBtn('이전 곡', yt => yt?.previousVideo());
+      const nextBtn = skipBtn('다음 곡', yt => yt?.nextVideo());
       // 이전 곡과 다음 곡의 이름 두 줄과 곡 목록 창(src/apps/radio-tracks.js). "목록 보기" 단추는 같은 단추 줄에, 이름 줄은 그 아래에 둔다
       const tracks = createTracks(os, app, { music: () => player?.win, width: PLAYER_W });
       const skips = h('div', { className: 'radio-player-skips', hidden: true }, prevBtn, nextBtn, tracks.listBtn);
@@ -386,9 +385,9 @@ export function openRadioApp(os, app) {
 
       const slot = h('div', { className: 'radio-slot' });
       const lcd = h('div', { className: 'radio-lcd' });
-      const playKey = h('button', { type: 'button', className: 'radio-key play', 'aria-label': '재생', title: '재생', onclick: () => current && play(current) }, '▶');
-      const stopKey = h('button', { type: 'button', className: 'radio-key stop', 'aria-label': '멈춤', title: '멈춤', onclick: () => player?.win.close() }, '■');
-      const ejectKey = h('button', { type: 'button', className: 'radio-key eject', 'aria-label': '꺼내기', title: '꺼내기', onclick: () => eject() }, h('i', { className: 'radio-eject', 'aria-hidden': 'true' }));
+      const playKey = h('button', { type: 'button', className: 'radio-key play', 'aria-label': '재생', onclick: () => current && play(current) }, '▶');
+      const stopKey = h('button', { type: 'button', className: 'radio-key stop', 'aria-label': '멈춤', onclick: () => player?.win.close() }, '■');
+      const ejectKey = h('button', { type: 'button', className: 'radio-key eject', 'aria-label': '꺼내기', onclick: () => eject() }, h('i', { className: 'radio-eject', 'aria-hidden': 'true' }));
       const fan = h('div', { className: 'radio-fan' });
       const tools = h('div', { className: 'radio-tools' });
       // 몸통과 손잡이, 안테나, 스피커는 틀 그림에 있고, 그 위에 CD 창과 표시창, 단추만 올린다
@@ -546,7 +545,7 @@ export function openRadioApp(os, app) {
         if (old && !old.name) fill(old); // 이름 칸이 생기기 전에 넣은 CD
 
         const swatches = CD_COLORS.map((title, i) => h('button', {
-          type: 'button', className: 'cd-swatch', title, 'aria-label': `${title} CD`, dataset: { color: i }, onclick: () => pick(i),
+          type: 'button', className: 'cd-swatch', 'aria-label': `${title} CD`, dataset: { color: i }, onclick: () => pick(i),
         }));
         const pick = i => {
           color = i;

@@ -209,7 +209,6 @@ export function avatarStill(items, spot, look = DEFAULT_LOOK) {
 // 돌려주는 것: attach(다시 그린 뒤), spot(지금 선 칸), openSay, typing, approachCell, stepsTo, behind, lookAt, halt, restack, setLook, destroy
 export function mountAvatar(host, look = DEFAULT_LOOK) {
   const el = avatarEl(look);
-  el.title = '눌러서 말하기';
   const bubble = h('div', { className: 'room-avatar-say', hidden: true });
   const input = h('input', {
     className: 'say-input', type: 'text', maxLength: 40, hidden: true,
@@ -220,7 +219,7 @@ export function mountAvatar(host, look = DEFAULT_LOOK) {
   // 누르면 아바타를 누른 것처럼 말할 칸이 열리고, 처음 말하면 저장해 두어 다시는 띄우지 않는다(STORAGE_SAID).
   // 말풍선이나 말할 칸이 떠 있는 동안은 숨기고, 튜토리얼 카드가 떠 있는 동안은 style.css가 숨긴다(.stage.coaching)
   let said = !!loadJSON(STORAGE_SAID);
-  const cue = h('div', { className: 'say-cue', title: '눌러서 말하기', hidden: true }, iconEl({ title: '말하기', icon: 'builtin:say' }, 16));
+  const cue = h('div', { className: 'say-cue', hidden: true }, iconEl({ title: '말하기', icon: 'builtin:say' }, 16));
 
   const me = { x: SPAWN.x, y: SPAWN.y }; // 서 있는 칸(걷는 중에는 들어가는 칸)
   let pos = { ...me };                   // 그리는 자리. 걷는 동안은 두 칸 사이의 소수

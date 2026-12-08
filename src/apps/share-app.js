@@ -314,7 +314,7 @@ export function openShareApp(os, app) {
         top,
         handleSlot,
         h('p', { className: 'share-save-tip' }, `인사말은 친구가 놀러 오면 내 아바타가 말하고, 화면 보호기에도 흘러갑니다. 비워 두면 아바타는 "${GREET_DEFAULT}"라고 인사합니다.`),
-        h('div', { className: 'share-row' }, greet, button('화면 보호기 미리 보기', () => os.saver.show(true), '바탕화면을 2분 동안 그냥 두면 뜨는 화면')),
+        h('div', { className: 'share-row' }, greet, button('화면 보호기 미리 보기', () => os.saver.show(true))),
         h('p', { className: 'share-save-tip' }, '그림 한 장으로 보내려면 PNG 파일로 내려받으세요.'),
         h('div', { className: 'share-row share-save' }, ...SCENES.map(saveButton)),
       );

@@ -46,8 +46,8 @@ export function openConsoleApp(os, app) {
       const keep = e => e.preventDefault();
       const pad = (dir, label) => h('button', { type: 'button', className: `console-pad ${dir}`, 'aria-label': label, onmousedown: keep, onclick: () => move(dir) });
       // A와 B: 게임보이처럼 B는 왼쪽 아래, A는 오른쪽 위에 두고 단추 아래에 하는 일을 새긴다. 장식 단추는 무슨 일을 하는지 헷갈리게만 해서 두지 않는다
-      const face = (key, word, keyName, onclick) => h('div', { className: `console-key ${key.toLowerCase()}` },
-        h('button', { type: 'button', className: 'console-face', title: `${word} (${keyName})`, 'aria-label': `${key} ${word}`, onmousedown: keep, onclick }, key),
+      const face = (key, word, onclick) => h('div', { className: `console-key ${key.toLowerCase()}` },
+        h('button', { type: 'button', className: 'console-face', 'aria-label': `${key} ${word}`, onmousedown: keep, onclick }, key),
         h('span', { className: 'console-key-word' }, word));
       const device = h('div', { className: 'console-device' },
         h('div', { className: 'console-left' },
@@ -56,15 +56,15 @@ export function openConsoleApp(os, app) {
         h('div', { className: 'console-bezel' }, screen),
         h('div', { className: 'console-right' },
           h('div', { className: 'console-keys' },
-            face('B', '나가기', 'Backspace', () => pressB()),
-            face('A', '시작', 'Enter', () => pressA()))));
+            face('B', '나가기', () => pressB()),
+            face('A', '시작', () => pressA()))));
       panel.append(device);
       // 게임하는 큰 화면. 아래 줄에 하는 게임의 이름과 B(나가기)를 둔다. 판 밖(가까이 보기 화면)에 두어 바탕화면 가운데에 놓는다
       const playScreen = h('div', { className: 'console-screen play' });
       const barTitle = h('span', { className: 'console-bar-title' });
       const big = h('div', { className: 'console-big', hidden: true },
         h('div', { className: 'console-bezel' }, playScreen),
-        h('div', { className: 'console-bar' }, barTitle, face('B', '나가기', 'Backspace', () => pressB())));
+        h('div', { className: 'console-bar' }, barTitle, face('B', '나가기', () => pressB())));
       cu.el.append(big);
 
       let tiles = [];      // 첫 화면의 게임 단추. 첫 화면이 아니면 비어 있다
@@ -171,7 +171,6 @@ export function openConsoleApp(os, app) {
             type: 'button',
             className: on ? 'console-star on' : 'console-star',
             disabled: !on && full,
-            title: on ? '추천 게임에서 빼기' : full ? `추천 게임은 ${LIMIT.games}개까지` : '추천 게임으로 고르기',
             'aria-label': on ? `${g.title} 추천에서 빼기` : `${g.title} 추천으로 고르기`,
             onclick: () => {
               const now = os.home.likes.console || [];
