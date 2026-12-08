@@ -766,6 +766,15 @@ button { font-family: inherit; }
    한 줄로 쓰고 넘치면 말줄임표로 끝내며, 마우스를 올리면 전체 주소가 보인다(fitHost, known-issues 83) */
 .link-host { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .share-row { display: flex; gap: 8px; }
+/* 공유하기의 링크 단과 QR(F40, src/apps/share-app.js의 refreshQR). QR은 링크가 있을 때만 오른쪽에 붙는다.
+   140px은 1440×900 노트북(무대 배율 0.85)에서 화면 119px이고, 배포 주소의 QR(29칸)과 둘레 4칸이면 칸 하나가 화면 3.2px이다 */
+.share-top { display: flex; gap: 16px; align-items: flex-start; }
+.share-main { flex: 1; min-width: 0; }
+.share-qr { flex: none; width: 140px; }
+.share-qr-pic { width: 140px; height: 140px; background: #fff; box-shadow: 0 0 0 1px #9c9686; }
+.share-qr-pic svg { display: block; width: 100%; height: 100%; }
+.share-qr-pic[hidden] { display: none; }
+.win-body p.share-qr-note { margin: 6px 0 0; font-size: 13px; line-height: 1.4; text-align: center; }
 /* 공유하기의 그림 내려받기: 링크 줄과 떨어뜨리고, 공간이 늘어 단추가 많아지면 줄을 바꾼다 */
 .win-body .share-save-tip { margin-top: 14px; }
 /* 공유하기의 아이디 칸 아래 오류(src/apps/share-app.js의 handleFail). 칸에 붙여 어느 칸의 오류인지 보이게 한다 */
@@ -2987,3 +2996,51 @@ button.exam-choice:focus-visible { outline: 2px dashed #2b2620; outline-offset: 
 .reset-box { display: contents; }
 .reset-box p { margin: 6px 0 0; font-size: 13px; }
 .reset-row { display: flex; gap: 8px; }
+
+/* ---------- 휴대폰 사진 화면 (F40, src/photo-view.js) ---------- */
+/* QR이 담는 주소(#p=)로 열면 모니터를 숨기고 세로 휴대폰 화면에 맞춘 한 단을 보인다. 사이트에서 휴대폰을 기준으로 만든 화면은 이것 하나다.
+   바탕은 창 안과 같은 종이색이고, 단추는 창의 단추(.btn)를 손가락으로 누르기 좋게 44px 높이로 키워 쓴다.
+   좌우 여백은 padding-left와 padding-right로 따로 준다(단축 속성으로 세로만 주면 좌우가 0이 된다) */
+html.photo-mode, html.photo-mode body { height: auto; }
+html.photo-mode body {
+  display: block;
+  overflow: auto;
+  background: var(--win-paper);
+  user-select: auto;
+  -webkit-user-select: auto;
+}
+html.photo-mode .viewport { display: none; }
+.photo {
+  max-width: 640px;
+  margin: 0 auto;
+  padding-top: 20px;
+  padding-bottom: 40px;
+  padding-left: 20px;
+  padding-right: 20px;
+  font-size: 16px;
+  line-height: 1.6;
+  word-break: keep-all;
+}
+.photo p { margin: 0 0 10px; }
+.photo .photo-site { margin: 0; font-size: 14px; color: #6c6457; }
+.photo-title { margin: 0 0 14px; font-size: 24px; line-height: 1.3; }
+.photo h2 { margin: 0 0 8px; font-size: 18px; }
+.photo-img {
+  display: block;
+  width: 100%;
+  height: auto;
+  margin-bottom: 10px;
+  box-shadow: 0 0 0 1px #9c9686;
+  -webkit-touch-callout: default; /* 아이폰에서 길게 누르면 사진 앱에 저장하는 메뉴가 뜨게 둔다 */
+}
+.photo .photo-tip { font-size: 15px; color: #555; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.photo-actions .btn {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  box-sizing: border-box;
+  text-decoration: none;
+}
+.photo-room { margin-top: 28px; padding-top: 20px; border-top: 1px solid #d8d1c0; }
+.photo .photo-url { font-size: 14px; color: #555; word-break: break-all; }

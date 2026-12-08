@@ -7,8 +7,14 @@ import { createOS } from './os.js';
 import { fitPixelIcons } from './icons.js';
 import { fitUserPictures } from './user-pictures.js';
 import { play, prime, setPlace } from './sound.js';
+import { photoId } from './share.js';
 
 const $ = sel => document.querySelector(sel);
+
+// 휴대폰 사진 화면(F40). 공유하기 창의 QR이 담는 주소(#p=방 번호)로 열면 컴퓨터 화면 대신 방 사진 화면을 띄운다(src/photo-view.js).
+// 컴퓨터 화면은 아래에서 그대로 만들되 CSS로 숨기고 켜지 않는다. 사진 화면 모듈은 이 주소로 왔을 때만 받는다
+const photo = photoId(location.hash);
+if (photo) import('./photo-view.js').then(m => m.showPhoto(photo));
 const stage = $('#stage');
 
 const mon = {
