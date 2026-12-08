@@ -233,10 +233,10 @@ export function openShareApp(os, app) {
           cloudTip.replaceChildren('링크의 방은 이웃집에 고정되어 있어 지울 수 없습니다.');
           cloudRow.replaceChildren();
         } else if (id) {
-          cloudTip.replaceChildren('링크의 방은 Firebase(구글) 서버에 저장되어 있습니다.');
+          cloudTip.replaceChildren('링크의 방은 서버에 저장되어 있습니다.');
           cloudRow.replaceChildren(button('링크 지우기', askRemove));
         } else {
-          cloudTip.replaceChildren('링크를 만들면 방이 Firebase(구글) 서버에 저장됩니다.');
+          cloudTip.replaceChildren('링크를 만들면 방이 서버에 저장됩니다.');
           cloudRow.replaceChildren(button('링크 만들기', create));
         }
         refreshHandle(id);
