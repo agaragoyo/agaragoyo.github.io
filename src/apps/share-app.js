@@ -12,7 +12,7 @@ import { SCENES } from '../config.js';
 import { sharedId, share, unshare, syncNow, myHandle, claimHandle, dropHandle, normalHandle, handleFrom, HANDLE_RE, markLostTold, hasPassword } from '../cloud.js';
 import { openAccountWindow } from '../user-account.js';
 import { pinnedHere } from '../neighbors.js';
-import { renderRoomImage, IMAGE_W, IMAGE_H } from '../room-image.js';
+import { renderRoomImage } from '../room-image.js';
 import { qrSVG } from '../qr.js';
 import { greetingField } from '../user-greeting.js';
 import { GREET_DEFAULT } from '../avatar.js';
@@ -59,7 +59,7 @@ export function openShareApp(os, app) {
   const code = () => os.roomCode(home()); // 서버에 올리는 방 글자. 내 사진(F25, 그림 파일로 만든 사진은 F26), 미니게임 최고 기록(F34), 고른 펫(F36)도 담는다(src/os.js)
   const link = id => `${location.origin}${location.pathname}#s=${id}`;
   const photoLink = id => `${location.origin}${location.pathname}#p=${id}`; // QR이 담는 주소. 같은 방을 휴대폰 사진 화면으로 연다(F40)
-  const button = (label, onclick, title) => h('button', { type: 'button', className: 'btn', onclick, title }, label);
+  const button = (label, onclick) => h('button', { type: 'button', className: 'btn', onclick }, label);
   const win = os.wm.open({
     key: app.id,
     app,
@@ -286,7 +286,7 @@ export function openShareApp(os, app) {
       const saveButton = scene => {
         const file = `agarago-${scene.id}.png`;
         const label = `${scene.name} 그림 PNG로 내려받기`;
-        const b = button(label, null, `${file}로 저장됩니다(${IMAGE_W}×${IMAGE_H}px)`);
+        const b = button(label, null);
         b.addEventListener('click', async () => {
           b.style.minWidth = `${b.offsetWidth}px`; // 글자가 바뀌어도 옆 단추가 밀리지 않게
           b.disabled = true;

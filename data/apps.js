@@ -47,13 +47,6 @@ export function groupGames(apps) {
   return GAME_GROUPS.map(g => ({ ...g, apps: apps.filter(a => a.group === g.group) })).filter(g => g.apps.length);
 }
 
-// 아이콘에 마우스를 올렸을 때 보여 줄 말. 다른 사이트의 게임은 어느 사이트에서 도는지 누르기 전에 알 수 있게 한다(known-issues 32). 우리 사이트의 앱은 null
-export function hostTip(app) {
-  if (app.href) return `새 탭에서 열립니다(${new URL(app.href).host})`;
-  if (/^https?:/.test(app.src || '')) return `창에서 열립니다(${new URL(app.src).host})`;
-  return null;
-}
-
 export const APPS = [
   { id: 'room', title: '방 꾸미기', icon: 'builtin:room', builtin: 'room', editOnly: true },
   { id: 'make-mine', title: '나도 만들기', icon: 'builtin:make', builtin: 'mine', visitOnly: true, ownHome: false },

@@ -4,7 +4,7 @@
 // 앱은 src/apps/(기본 앱)와 apps/(팀원 앱, iframe)에 있고, 여기서는 목록대로 열어 주기만 한다.
 import { STORAGE_ROOM, STORAGE_SEAT, SCENES, NEW_ROOM_DECOR } from './config.js';
 import { BY_ID } from '../data/furniture.js';
-import { APPS, APP_BY_ID, hostTip } from '../data/apps.js';
+import { APPS, APP_BY_ID } from '../data/apps.js';
 import { createWM } from './win.js';
 import { iconEl } from './icons.js';
 import { renderStatic, preloadFurniture, staticItem } from './room.js';
@@ -645,7 +645,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       const app = APP_BY_ID[icon.dataset.app];
       if (!app) return null;
       for (const o of (icon.closest('.folder-grid') || icon.parentElement).querySelectorAll('.desk-icon')) o.classList.toggle('selected', o === icon);
-      return { label: `${app.title} 메뉴`, lines: [{ label: '열기', main: true, external: !!app.href, tip: hostTip(app), run: () => os.openApp(app.id) }] };
+      return { label: `${app.title} 메뉴`, lines: [{ label: '열기', main: true, external: !!app.href, run: () => os.openApp(app.id) }] };
     }
     if (!el.desktop.contains(t) || t.closest('.win, .closeup, .closeup-out')) return null;
     // 내 아바타는 누를 때처럼 말하기. 친구 집의 주인 아바타는 누르기를 받지 않아 그 뒤의 가구나 바닥이 눌린다
@@ -687,13 +687,11 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     container.replaceChildren();
     const twice = doubleClick();
     for (const app of apps) {
-      // 새 탭으로 열리는 앱(href)은 누르기 전에 알 수 있게 아이콘에 바깥 화살표를 달고, 마우스를 올리면 열리는 곳을 보여 준다(known-issues 32).
-      // 다른 사이트의 게임을 창에 띄우는 앱(src가 https)도 마우스를 올리면 그 사이트 주소를 보여 준다.
+      // 새 탭으로 열리는 앱(href)은 누르기 전에 알 수 있게 아이콘에 바깥 화살표를 단다(known-issues 32)
       const b = h('button', {
         type: 'button',
         className: app.href ? 'desk-icon external' : 'desk-icon',
         dataset: { app: app.id },
-        title: hostTip(app),
         onclick: () => {
           // 폴더 창은 묶음마다 아이콘 상자가 따로라서, 고른 표시는 창 전체(.folder-grid)에서 하나만 남긴다
           for (const o of (container.closest('.folder-grid') || container).querySelectorAll('.desk-icon')) o.classList.toggle('selected', o === b);
