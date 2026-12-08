@@ -103,7 +103,11 @@ export function prefetchNeighbors(got) {
 // 그 집은 뺀다. 이미 그 집에 있으므로 같은 집으로 가는 줄은 쓸 데가 없다.
 // 견주는 이름은 지금 보일 이름(shownName)이라, 이웃집 주인이 이름을 바꿔도 자기 집 목록 창에 자기 집이 나오지 않는다(known-issues 78).
 // 서버에 방이 없다고 확인된 link 이웃집도 뺀다. 받는 중이거나 받지 못한 집은 넣어 두고, 목록 창을 열 때 다시 받는다.
-export const shownNeighbors = (owner = '') => NEIGHBOR_LIST.filter(n => neighborNow(n) !== null && shownName(n) !== owner);
+// 이 브라우저의 사용자가 올린 방(sharedId)과 같은 link 이웃집도 뺀다. 친구 집에서 열면 맨 위의 "내 집으로 돌아가기"와 같은 집이 한 줄 더 뜬다(known-issues 84와 같은 함정).
+export const shownNeighbors = (owner = '') => {
+  const mine = sharedId();
+  return NEIGHBOR_LIST.filter(n => neighborNow(n) !== null && shownName(n) !== owner && !(mine && n.link === mine));
+};
 
 // 최근에 놀러 간 집. 짧은 링크(#s=)나 아이디로 손님이 되어 들어간 서버의 방을 이 브라우저에만 기억해 로그인 화면 오른쪽 단 맨 위에 보인다(src/login.js의 recentTile).
 // 단추로 고르게 하지 않고 들어갈 때마다 저절로 남긴다(인터넷 익스플로러의 열어 본 페이지 목록). 동물의 숲의 꿈 번지는 다녀온 섬을 기억하지 않아 번지를 다시 쳐야 했다.

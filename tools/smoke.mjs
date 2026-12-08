@@ -5215,6 +5215,15 @@ async function walk(page, base) {
     const has = owner => shownNeighbors(owner).some(g => g.id === id);
     return !has(server) && has(listed);
   }, SERVER_NAME, LINK_NEIGHBOR.name, LINK_NEIGHBOR.id));
+  check('이웃집 목록 창은 이 브라우저가 올린 방과 같은 link 이웃집을 뺀다', await page.run(async (key, room, id) => {
+    const { shownNeighbors } = await import(new URL('src/neighbors.js', document.baseURI).href);
+    const was = localStorage.getItem(key);
+    localStorage.setItem(key, JSON.stringify({ ...JSON.parse(was || '{}'), id: room }));
+    const hidden = !shownNeighbors('').some(n => n.id === id);
+    if (was === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, was);
+    return hidden && shownNeighbors('').some(n => n.id === id);
+  }, 'agarago.cloud', LINK_NEIGHBOR.link, LINK_NEIGHBOR.id));
   check('이웃집 점검: 내 사용자로 들어간다', await toMyRoom());
   const beforeNeighborDoor = await page.run(myCell);
   check('현관문을 누르면 이웃집 목록 창이 뜨고 집마다 한 줄씩 있다', neighbors > 1 && await openList(neighbors));
