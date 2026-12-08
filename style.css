@@ -1798,17 +1798,17 @@ button.user.other:disabled:hover { background: none; }
   .wallpaper .horror-voice { animation: none; }
 }
 
-/* 방 꾸미기: 돌리기와 놓기 안내 */
+/* 방 꾸미기: 돌리기와 놓기 안내. 글씨와 바탕은 빈 방 안내(.room-hint)와 같게 둔다(14px에 옅은 바탕이던 때 잘 안 보인다는 제보가 있었다) */
 .rotate-tip {
   position: absolute;
   right: 18px;
   bottom: 130px;
   z-index: 5;
   margin: 0;
-  padding: 4px 10px;
+  padding: 6px 12px;
   border-radius: 6px;
-  background: #0006;
-  font-size: 14px;
+  background: #000c;
+  font-size: 17px;
   color: #fff;
   pointer-events: none;
 }

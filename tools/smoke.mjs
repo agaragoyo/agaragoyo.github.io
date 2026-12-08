@@ -2062,7 +2062,7 @@ async function walk(page, base) {
     check('아이디와 비밀번호를 누르면 창이 뜬다', await openAccount());
     const made = await page.run(accountWindow);
     check('비밀번호가 없으면 아이디와 비밀번호와 확인 칸이 있고 아이디에 닉네임이 들어 있다', made.title === '아이디와 비밀번호' && made.labels === '아이디,비밀번호,비밀번호 확인' && made.id === '민지' && !made.fixed && made.buttons === '비밀번호 만들기,취소', JSON.stringify(made));
-    check('만들기 전에 다른 브라우저에서 로그인한다는 것과 잊으면 되찾을 수 없다는 것, 서버에 저장된다는 것을 알린다', made.notes === '다른 브라우저에서도 로그인해 이 방을 고칠 수 있습니다.|비밀번호를 잊으면 되찾을 수 없습니다.|다른 곳에서 쓰지 않는 비밀번호로 정해 주세요.|만들면 방이 Firebase(구글) 서버에 저장됩니다.', made.notes);
+    check('만들기 전에 다른 브라우저에서 로그인한다는 것과 잊으면 되찾을 수 없다는 것, 서버에 저장된다는 것을 알린다', made.notes === '다른 브라우저에서도 로그인해 이 방을 고칠 수 있습니다.|비밀번호를 잊으면 되찾을 수 없습니다.|다른 곳에서 쓰지 않는 비밀번호로 정해 주세요.|만들면 방이 서버에 저장됩니다.', made.notes);
     check('비밀번호 저장이 돌게 칸에 autocomplete를 단다', made.auto === 'username,new-password,new-password', made.auto);
     check('창이 스크롤되지 않는다', await noScroll());
     await probe('아이디와 비밀번호 창');
@@ -2160,7 +2160,7 @@ async function walk(page, base) {
     await boot({ store: mineStore(linked), server: serverWith(null, { accounts: { 'evil-uid': { email: emailOf('fake-uid'), password: 'evil-pass', gen: 0 } } }) });
     await enterOwn();
     await openAccount();
-    check('링크가 있으면 서버에 저장된다는 줄은 보이지 않고 아이디는 정한 것 그대로다', (({ notes, id, fixed }) => !notes.includes('Firebase') && id === '민지' && fixed)(await page.run(accountWindow)), JSON.stringify(await page.run(accountWindow)));
+    check('링크가 있으면 서버에 저장된다는 줄은 보이지 않고 아이디는 정한 것 그대로다', (({ notes, id, fixed }) => !notes.includes('서버에 저장') && id === '민지' && fixed)(await page.run(accountWindow)), JSON.stringify(await page.run(accountWindow)));
     await submitAccount(PASS, PASS);
     check('남이 먼저 등록한 주소(EMAIL_EXISTS)면 표시를 지우고 알린다', await errorIs('비밀번호를 만들지 못했습니다.잠시 후 다시 시도해 주세요.') && JSON.stringify(await cloudState()) === JSON.stringify(linked), JSON.stringify(await cloudState()));
 
@@ -2228,7 +2228,7 @@ async function walk(page, base) {
     await enterOwn();
     await openAccount();
     const pub = await page.run(accountWindow);
-    check('링크를 지웠으면 다시 올리고 아이디를 정하는 길만 있다', pub.labels === '아이디' && pub.buttons === '방 올리고 아이디 정하기,취소' && pub.notes.startsWith('링크가 없으면 다른 브라우저에서 로그인할 수 없습니다.') && pub.notes.includes('Firebase'), JSON.stringify(pub));
+    check('링크를 지웠으면 다시 올리고 아이디를 정하는 길만 있다', pub.labels === '아이디' && pub.buttons === '방 올리고 아이디 정하기,취소' && pub.notes.startsWith('링크가 없으면 다른 브라우저에서 로그인할 수 없습니다.') && pub.notes.includes('방은 서버에 저장됩니다.'), JSON.stringify(pub));
     await probe('다시 올리는 아이디와 비밀번호 창');
     await submitAccount('이웃집');
     check('다시 올릴 때도 남이 쓰는 아이디면 방을 올리지 않는다', await errorIs('이미 사용 중인 아이디입니다.다른 아이디를 입력해 주세요.') && (await page.run(() => window.__cloudRooms().join())) === NARI);
@@ -3606,7 +3606,7 @@ async function walk(page, base) {
       check('공유하기 창에는 링크 만들기 단추가 있고 긴 링크와 링크 칸은 보이지 않는다', await page.run(() => {
         const win = document.querySelector('#windows .win');
         return [...win.querySelectorAll('.btn')].some(b => b.textContent === '링크 만들기') && !win.querySelector('input[aria-label="공유 링크"]')
-          && !win.textContent.includes('긴 링크') && !win.textContent.includes('짧은 링크') && win.textContent.includes('Firebase(구글) 서버에 저장됩니다');
+          && !win.textContent.includes('긴 링크') && !win.textContent.includes('짧은 링크') && win.textContent.includes('서버에 저장됩니다');
       }));
       await page.run(fakeCloud, 'offline');
       await page.run(clickText, '#windows .win .btn', '링크 만들기');

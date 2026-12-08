@@ -108,7 +108,7 @@ export function openAccountWindow(os, { auto = false } = {}) {
         '다른 브라우저에서도 로그인해 이 방을 고칠 수 있습니다.',
         '비밀번호를 잊으면 되찾을 수 없습니다.',
         '다른 곳에서 쓰지 않는 비밀번호로 정해 주세요.',
-        ...(sharedId() ? [] : ['만들면 방이 Firebase(구글) 서버에 저장됩니다.']),
+        ...(sharedId() ? [] : ['만들면 방이 서버에 저장됩니다.']),
       ];
       const row = (label, later = '취소') => h('div', { className: 'link-row' },
         h('button', { type: 'submit', className: 'btn' }, label),
@@ -250,7 +250,7 @@ export function openAccountWindow(os, { auto = false } = {}) {
           };
           const lines = shared
             ? ['아이디가 없으면 다른 브라우저에서 로그인할 수 없습니다.', '아이디를 정하면 같은 비밀번호로 로그인합니다.']
-            : ['링크가 없으면 다른 브라우저에서 로그인할 수 없습니다.', '아이디를 정하면 같은 비밀번호로 로그인합니다.', '방은 Firebase(구글) 서버에 저장됩니다.'];
+            : ['링크가 없으면 다른 브라우저에서 로그인할 수 없습니다.', '아이디를 정하면 같은 비밀번호로 로그인합니다.', '방은 서버에 저장됩니다.'];
           return form('정하는 중', work, () => os.toast('아이디를 정했습니다.', 4000),
             idField(), error, meta(...lines),
             row(shared ? '아이디 정하기' : '방 올리고 아이디 정하기'));
