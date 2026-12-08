@@ -154,6 +154,7 @@ export function sanitizeHome(raw) {
 // 새 가구는 끝에만 더한다. 여기 없는 가구도 링크에 담기지만 id 글자를 그대로 넣어 조금 길어진다(tools/check.py가 알린다).
 // 'sandbox'부터 'streetlight'까지 일곱 개는 2026-11-17에 뺀 놀이터의 가구다. 자리를 지키려고 남겨 두었고, 예전 링크에 든 이 가구는 풀 때 버린다.
 // 'desk'는 칸을 줄이기 전의 책상이다(OLD_DESK). 이것도 자리를 지키고, 예전 링크에 든 것은 풀 때 새 책상(study-desk)으로 바꾼다.
+// 'frame'은 2026-12-08에 뺀 액자다(그림 없이 이름표로만 보였다). 놀이터 가구처럼 자리만 지키고, 예전 링크와 저장본에 든 액자는 풀 때 버린다.
 export const LINK_CODES = [
   'desk', 'dining-table', 'bed', 'sofa', 'bookshelf', 'wardrobe', 'armchair', 'fridge', 'lamp', 'audio',
   'big-plant', 'computer', 'tv', 'console', 'camera', 'diary', 'desk-lamp', 'desk-lamp-2', 'mug', 'plant',
