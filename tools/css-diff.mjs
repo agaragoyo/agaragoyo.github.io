@@ -5,8 +5,8 @@
 //
 // 필요한 것: Node 22 이상, 크롬이나 엣지, 파이썬, git. 서버와 크롬을 띄우는 부분은 tools/headless.mjs에 있다.
 //
-// 하는 일: 화면 없는 크롬으로 사이트의 화면 182가지(꺼진 화면, 부팅, 로그인, 바탕화면, 창과 시작 메뉴와 오른쪽 단추 메뉴,
-// 가구 화면과 넣는 칸, 튜토리얼 카드, 손님 화면, 단추에 마우스를 올리거나 누른 상태)를 차례로 연다. 화면마다 같은 페이지에서 스타일시트만
+// 하는 일: 화면 없는 크롬으로 사이트의 화면 183가지(꺼진 화면, 부팅, 로그인, 바탕화면, 창과 시작 메뉴와 오른쪽 단추 메뉴,
+// 가구 화면과 넣는 칸, 튜토리얼 카드, 손님 화면, 휴대폰 사진 화면, 단추에 마우스를 올리거나 누른 상태)를 차례로 연다. 화면마다 같은 페이지에서 스타일시트만
 // 옛것으로 바꿔 끼워, 모든 요소(::before, ::after 포함)의 계산된 속성을 낮과 밤에서 견주고 다른 요소와 속성을 적는다.
 // 모양을 바꾸지 않는 정리(규칙 합치기, 순서 바꾸기, 쓰지 않는 규칙 지우기)라면 "다른 곳 0개"가 나와야 한다.
 // 모양을 일부러 바꾼 것이라면 바뀐 요소와 속성의 목록이 나오므로, 뜻한 곳만 바뀌었는지 보는 데 쓴다.
@@ -20,6 +20,7 @@
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { Stop, sleep, startServer, launchChrome, runTool, TEST_HOME, plantHome, plantCloud, openTwoRoomsWindow, openLoginNewsWindow } from './headless.mjs';
+import { fakePhotoServer } from './photo-smoke.mjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const BASE = process.argv.slice(2).find(a => a.startsWith('--base='))?.slice(7) || 'HEAD';
@@ -123,7 +124,8 @@ function compare(watch) {
   const nowSheet = document.querySelector('link[rel="stylesheet"]').sheet;
   const oldSheet = document.getElementById('css-diff-old')?.sheet;
   if (!oldSheet) throw new Error('옛 스타일시트를 끼운 페이지가 아니다');
-  const els = [document.documentElement, document.body, ...document.querySelectorAll('.viewport, .viewport *, #page-loader, #page-loader *')];
+  // 휴대폰 사진 화면(.photo, F40)은 모니터 밖 body에 바로 붙는다
+  const els = [document.documentElement, document.body, ...document.querySelectorAll('.viewport, .viewport *, #page-loader, #page-loader *, .photo, .photo *')];
   const times = new Map(); // 애니메이션마다 재기 전의 시각
   // 애니메이션은 첫 장면을, 전환(transition)은 다 바뀐 모습을 잰다.
   // 바꿔 끼우면 다른 곳마다 전환이 시작되는데, 그 첫 장면은 바꿔 끼우기 전의 값이라 다른 곳이 가려진다
@@ -570,6 +572,21 @@ async function main() {
   await check('끄는 중', false);
   await sleep(700);
   await check('꺼진 뒤', false);
+
+  // 휴대폰 사진 화면(F40). 공유하기 창의 QR이 여는 주소(#p=)로 375px 휴대폰 폭에서 연다. 서버의 방은 요청 가로채기로 대신 답한다(tools/photo-smoke.mjs).
+  // 모니터 밖의 화면이라 밤 모드가 없어 낮에만 잰다
+  const photoCode = await page.run(async home => {
+    const { sanitizeHome, encodeHome } = await import(new URL('src/share.js', document.baseURI).href);
+    return encodeHome(sanitizeHome(home));
+  }, TEST_HOME);
+  const stopPhoto = await fakePhotoServer(page, 'CssDiff1', photoCode);
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 375, height: 812, deviceScaleFactor: 2, mobile: true });
+  await open('#p=CssDiff1');
+  for (let i = 0; i < 100; i++) { if (await page.run(() => !!document.querySelector('.photo-room'))) break; await sleep(100); }
+  if (!(await page.run(() => !!document.querySelector('.photo-room')))) lost('휴대폰 사진 화면');
+  await check('휴대폰 사진 화면', false);
+  await stopPhoto();
+  await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
 
   // 시험지를 푸는 손님. 점검용 집을 예전 긴 링크(#r=)로 열면 서버 없이 친구 집에 들어간다
   const quiz = TEST_HOME.likes['test-paper'];

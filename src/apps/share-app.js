@@ -6,11 +6,14 @@
 // 링크를 만든 뒤에는 방에 아이디를 달 수 있다. 친구는 이웃집 목록 창에서 아이디를 쳐서 링크 없이 찾아온다(src/cloud.js의 "아이디", src/neighbors.js).
 // 아이디를 정한 사람에게는 비밀번호를 만들기를 한 줄 권한다. 만들면 다른 브라우저에서 그 아이디로 로그인한다(F36, src/user-account.js).
 // 내려받기는 누르기 전에 결과를 알 수 있게 단추 이름이 "무엇을 PNG로 내려받기"인 것으로 둔다(known-issues 32).
+// 링크가 있으면 링크 줄 오른쪽에 QR 코드를 보인다(F40). 휴대폰으로 찍으면 방 사진을 저장하고 방 링크를 가져가는 화면(#p=, src/photo-view.js)이 열린다.
+// QR 라이브러리는 이때 처음 받는다(src/qr.js). 받지 못해도 링크 복사는 그대로 된다.
 import { SCENES } from '../config.js';
 import { sharedId, share, unshare, syncNow, myHandle, claimHandle, dropHandle, normalHandle, handleFrom, HANDLE_RE, markLostTold, hasPassword } from '../cloud.js';
 import { openAccountWindow } from '../user-account.js';
 import { pinnedHere } from '../neighbors.js';
 import { renderRoomImage, IMAGE_W, IMAGE_H } from '../room-image.js';
+import { qrSVG } from '../qr.js';
 import { greetingField } from '../user-greeting.js';
 import { GREET_DEFAULT } from '../avatar.js';
 import { h } from '../util.js';
@@ -55,13 +58,15 @@ export function openShareApp(os, app) {
   const home = () => os.realHome || os.home; // 튜토리얼 연습 방은 공유하지 않는다(known-issues 40)
   const code = () => os.roomCode(home()); // 서버에 올리는 방 글자. 내 사진(F25, 그림 파일로 만든 사진은 F26), 미니게임 최고 기록(F34), 고른 펫(F36)도 담는다(src/os.js)
   const link = id => `${location.origin}${location.pathname}#s=${id}`;
+  const photoLink = id => `${location.origin}${location.pathname}#p=${id}`; // QR이 담는 주소. 같은 방을 휴대폰 사진 화면으로 연다(F40)
   const button = (label, onclick, title) => h('button', { type: 'button', className: 'btn', onclick, title }, label);
   const win = os.wm.open({
     key: app.id,
     app,
     title: '공유하기',
     width: 540,
-    height: 568, // 링크와 아이디 줄, 비밀번호 줄이 있을 때 맨 아래 단추 밑에 30px쯤 남고, 아이디 칸 아래에 오류가 한 줄 떠도 스크롤되지 않는다(known-issues 73)
+    height: 600, // 링크와 아이디 줄, 비밀번호 줄이 있을 때 맨 아래 단추 밑에 30px쯤 남고, 아이디 칸 아래에 오류가 한 줄 떠도 스크롤되지 않는다(known-issues 73).
+    // 링크 옆에 QR(F40)이 붙어 좁아진 단에서 비밀번호가 있는 사용자의 링크 지우기 확인이 세 줄로 길어져 568px에서 600px로 늘렸다(tools/photo-smoke.mjs가 잰다)
 
     build(body, w) {
       const intro = h('p', {});
@@ -72,10 +77,42 @@ export function openShareApp(os, app) {
         if (sharedId()) copy(input.value, '링크를 복사했습니다.');
       }));
       const linkSlot = h('div', {});
-      // 인사말 칸은 시작 메뉴의 인사말 바꾸기 창과 같이 쓴다(src/user-greeting.js). 연 채로 이름이나 인사말을 다른 창에서 바꾸면 따라 바뀐다
-      const greet = greetingField(os, w);
       const cloudTip = h('p', { className: 'share-save-tip' });
       const cloudRow = h('div', { className: 'share-row' });
+      // 링크 설명과 링크 줄, 만들기(지우기) 단추는 왼쪽 단에 두고, 링크가 있으면 오른쪽에 QR 코드를 붙인다(F40)
+      const linkMain = h('div', { className: 'share-main' }, intro, linkSlot, cloudTip, cloudRow);
+      const top = h('div', { className: 'share-top' }, linkMain);
+      // QR은 사진 화면의 주소(#p=)를 담는다. 노트북 화면을 휴대폰으로 찍어 읽히게 창 안에서 140px로 둔다(style.css의 .share-qr).
+      // 링크 번호가 그대로면 다시 그리지 않는다. 라이브러리를 받지 못하면 그 일과 할 일을 QR 자리 아래에 적는다
+      const qrPic = h('div', { className: 'share-qr-pic' });
+      const qrNote = h('p', { className: 'share-qr-note' });
+      const qrBox = h('div', { className: 'share-qr' }, qrPic, qrNote);
+      let qrFor = null;
+      const refreshQR = id => {
+        if (!id) {
+          qrBox.remove();
+          qrFor = null;
+          return;
+        }
+        if (!qrBox.isConnected) top.append(qrBox);
+        if (id === qrFor) return;
+        qrFor = id;
+        const url = photoLink(id);
+        qrPic.title = url; // 마우스를 올리면 QR이 여는 주소가 보인다
+        qrPic.replaceChildren();
+        qrPic.hidden = false;
+        qrNote.replaceChildren(nw('휴대폰으로 찍으면'), ' ', nw('방 사진이 열립니다.'));
+        qrSVG(url).then(svg => {
+          if (qrFor === id) qrPic.replaceChildren(svg);
+        }, err => {
+          console.warn('QR 라이브러리를 받지 못했다', err);
+          if (qrFor !== id) return;
+          qrPic.hidden = true; // 빈 흰 칸을 남기지 않는다
+          qrNote.replaceChildren('QR 코드를 불러오지 못했습니다. ', nw('링크를 복사해'), ' 보내 주세요.');
+        });
+      };
+      // 인사말 칸은 시작 메뉴의 인사말 바꾸기 창과 같이 쓴다(src/user-greeting.js). 연 채로 이름이나 인사말을 다른 창에서 바꾸면 따라 바뀐다
+      const greet = greetingField(os, w);
 
       // 클립보드에 바로 넣지 못하면 링크 칸에 넣고 골라 둔 뒤 브라우저의 복사 명령을 쓴다. 그것도 안 되면 골라 둔 채로 둔다.
       const copy = async (text, done) => {
@@ -240,6 +277,7 @@ export function openShareApp(os, app) {
           cloudRow.replaceChildren(button('링크 만들기', create));
         }
         refreshHandle(id);
+        refreshQR(id);
       };
 
       // 공간마다 그림이 한 장씩이다. 그림은 누르는 순간의 방으로 만든다(창을 열어 둔 사이에 방을 고쳐도 최신이다).
@@ -271,12 +309,9 @@ export function openShareApp(os, app) {
         return b;
       };
 
-      // 링크를 설명한 바로 아래에 링크 줄과 만들기(지우기) 단추, 아이디를 두고, 인사말과 그림 내려받기는 그 아래에 둔다
+      // 링크를 설명한 바로 아래에 링크 줄과 만들기(지우기) 단추와 QR, 아이디를 두고, 인사말과 그림 내려받기는 그 아래에 둔다
       body.append(
-        intro,
-        linkSlot,
-        cloudTip,
-        cloudRow,
+        top,
         handleSlot,
         h('p', { className: 'share-save-tip' }, `인사말은 친구가 놀러 오면 내 아바타가 말하고, 화면 보호기에도 흘러갑니다. 비워 두면 아바타는 "${GREET_DEFAULT}"라고 인사합니다.`),
         h('div', { className: 'share-row' }, greet, button('화면 보호기 미리 보기', () => os.saver.show(true), '바탕화면을 2분 동안 그냥 두면 뜨는 화면')),
