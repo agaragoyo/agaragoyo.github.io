@@ -126,7 +126,6 @@ export function picturePicker(current, onPick, toast) {
   const buttons = USER_PICTURES.map(p => h('button', {
     type: 'button',
     className: 'pic-choice',
-    title: p.name,
     'aria-label': p.name,
     onclick: () => {
       turn++;

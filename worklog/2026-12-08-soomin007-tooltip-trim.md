@@ -8,6 +8,7 @@
 ## 바꾼 파일
 - `src/avatar.js`, `src/pet.js`, `src/pigeon.js`: 아바타와 머리 위 말하기 표시, 펫, 비둘기의 "눌러서 ~" 툴팁
 - `src/os.js`, `index.html`: 시작 메뉴의 내 사진과 이름, 모니터의 소리 단추
+- `src/user-pictures.js`: 사진 고르기 칸의 그림 이름(검색으로 놓친 것을 `strayTips`가 잡았다)
 - `src/login.js`: 받는 중인 이웃집 칸의 "불러오는 중", 다른 사용자 지우기 단추(`aria-label`로 옮김)
 - `src/iso.js`: 현관문 SVG의 `<title>`
 - `src/reactions.js`, `src/context-menu.js`(주석): 좋아요 단추, 메뉴 줄의 툴팁은 주소에만 단다는 주석
