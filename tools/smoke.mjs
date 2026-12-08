@@ -2396,7 +2396,7 @@ async function walk(page, base) {
       await boot({ store: mineStore(cloud), server: serverWith(cloud?.pw ? minjiAccount : null) });
       await page.run(async () => {
         const { TUTORIAL_FURNITURE: t } = await import(new URL('data/furniture.js', document.baseURI).href);
-        const passed = Object.fromEntries(['open', ...Object.values(t).map(id => `place-${id}`), 'close', 'wardrobe', 'dress', 'close-wardrobe', 'night', 'day', 'radio', 'cd', 'open-pet', 'choose-pet', 'pet', 'close-pet', 'say', 'neighbor'].map(k => [k, true]));
+        const passed = Object.fromEntries(['open', ...Object.values(t).map(id => `place-${id}`), 'close', 'wardrobe', 'dress', 'close-wardrobe', 'night', 'day', 'radio', 'cd', 'open-pet', 'choose-pet', 'pet', 'close-pet', 'say', 'neighbor', 'share'].map(k => [k, true]));
         localStorage.setItem('agarago.tutorial', JSON.stringify({ active: true, passed }));
       });
       await boot();
@@ -5035,8 +5035,13 @@ async function walk(page, base) {
   await probe('튜토리얼 라디오 단계');
   await page.run(clickOnce, '.closeup-foot .btn');
   await step('펫 아이콘', '펫 창을 열어 보라고 한다');
+  check('튜토리얼: 펫으로 넘어가기 전에 다른 가구도 누르면 하는 일이 있다고 알린다', await page.run(() => document.querySelector('.coach-text').textContent.startsWith('다른 가구도 누르면')));
   await openIcon('pet');
   await step('펫을 골라', '펫을 먼저 고르라고 한다');
+  await closeWindows();
+  check('튜토리얼: 펫을 고르기 전에 펫 창을 닫으면 창을 여는 법만 다시 알린다', await until(page, () => document.querySelector('.coach-text')?.textContent.startsWith('펫 아이콘을 두 번 눌러'), 3000));
+  await openIcon('pet');
+  await step('펫을 골라', '다시 연 펫 창에서 펫을 고르라고 한다');
   await page.run(clickOnce, '.pet-choice[data-kind="cat"]');
   await step('펫 창을 닫으세요', '펫을 고르면 펫 창을 닫으라고 한다');
   await closeWindows();
@@ -5063,7 +5068,14 @@ async function walk(page, base) {
   check('튜토리얼: 이웃집 목록을 보는 동안 안내와 어둠이 숨는다', await until(page, () => !!document.querySelector('#windows .neighbor-app')
     && document.querySelector('.coach-card').hidden && document.querySelector('.coach-shade').hidden, 1000));
   await closeWindows();
-  check('튜토리얼: 내 방에서 목록 창을 닫은 뒤 끝 카드를 보인다', await until(page, () => document.querySelector('.coach-title')?.textContent === '튜토리얼 끝' && !document.querySelector('.coach-card').hidden, 2000));
+  await step('공유하기 아이콘', '목록 창을 닫으면 공유하기 창을 열어 보라고 한다');
+  check('튜토리얼: 공유하기 단계는 화살표와 테두리로 공유하기 아이콘을 가리킨다', await until(page, ringOn, 3000, '#icons [data-app="share"]'));
+  await probe('튜토리얼 공유하기 단계');
+  await openIcon('share');
+  check('튜토리얼: 공유하기 창을 보는 동안에는 끝 카드와 어둠을 띄우지 않는다', await until(page, () => document.querySelectorAll('#windows .win').length === 1
+    && document.querySelector('.coach-card').hidden && document.querySelector('.coach-shade').hidden, 1500));
+  await closeWindows();
+  check('튜토리얼: 공유하기 창을 닫은 뒤 끝 카드를 보인다', await until(page, () => document.querySelector('.coach-title')?.textContent === '튜토리얼 끝' && !document.querySelector('.coach-card').hidden, 2000));
   check('튜토리얼: 끝 카드는 말하기를 되풀이하지 않고 격자 방향을 알린다', await page.run(() => !document.querySelector('.coach-text').textContent.includes('Enter')
     && document.querySelector('.coach-text').textContent.includes('W ↗  A ↖  S ↙  D ↘')));
   await probe('튜토리얼 끝 카드');
