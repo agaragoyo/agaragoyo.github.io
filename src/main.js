@@ -1,4 +1,6 @@
 // 시작점. 모니터(크기 맞추기, 테두리 버튼, 화면 효과, 전원)를 맡고, 화면 안쪽은 os.js에 넘긴다.
+// 과제전 자동 초기화(src/expo.js)는 맨 먼저 부른다. 초기화한 뒤 다시 연 페이지에서 다른 모듈이 저장소를 읽기 전에 지워야 한다
+import './expo.js';
 import { STAGE_W, STAGE_H } from './config.js';
 import { settings } from './settings.js';
 import { reduceMotion } from './util.js';
