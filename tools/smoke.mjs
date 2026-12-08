@@ -20,7 +20,7 @@
 // 지워진 링크, 닿지 못하는 서버, 연습 방, 펫과 기록 합치기, 두 곳에서 고친 방 창),
 // 아이디와 비밀번호(비밀번호 만들기와 바꾸기, 거절되거나 답을 잃은 요청, 토큰이 끊긴 뒤의 다시 로그인, 로그인 화면의 로그인 칸과 오류, 다른 사용자가 있을 때의 지우고 로그인 두 가지,
 // 이 컴퓨터에서 지우기와 지우지 않는 경우, 예전 사용자에게 한 번 뜨는 새 기능 안내, 다른 탭에서 사용자가 바뀐 경우, 비밀번호가 저장소와 콘솔에 남지 않는지, 비밀번호가 없는 사용자의 요청이 그대로인지),
-// 이 컴퓨터 초기화의 지우기를 차례로 본다. 끝에 디카(tools/camera-smoke.mjs), 다이어리(tools/diary-smoke.mjs), 과제전 자동 초기화(tools/expo-smoke.mjs)를 따로 본다.
+// 이 컴퓨터 초기화의 지우기를 차례로 본다. 끝에 디카(tools/camera-smoke.mjs), 다이어리(tools/diary-smoke.mjs), 과제전 자동 초기화(tools/expo-smoke.mjs), 공유하기 창의 QR과 휴대폰 사진 화면(tools/photo-smoke.mjs)을 따로 본다.
 // 화면을 바꿀 때마다 되풀이된 함정 세 가지도 같이 잰다: hidden인데 보이는 요소(known-issues 10, 13), 창 안에서 가로로 넘친 상자,
 // 상자 밖으로 나가거나 말없이 잘린 글(83).
 // 서버(Firebase)와 다른 사이트에는 요청을 보내지 않는다. 짧은 링크의 방, 공유하기 창의 링크 만들기와 지우기, link 이웃집의 방은 페이지 안의 fetch를 바꿔 껴서
@@ -37,6 +37,7 @@ import { sleep, startServer, launchChrome, runTool, TEST_HOME as HOME, plantHome
 import { runCameraChecks } from './camera-smoke.mjs';
 import { runDiaryChecks } from './diary-smoke.mjs';
 import { runExpoChecks } from './expo-smoke.mjs';
+import { runPhotoChecks } from './photo-smoke.mjs';
 
 const SHOW_ALL = process.argv.includes('--all');
 // 그림 파일 찾아보기(내 그림, src/custom-picture.js)에 넣는 파일. 레포의 가구 그림(투명한 바탕의 PNG)과 그림이 아닌 파일이다
@@ -6709,8 +6710,9 @@ async function main() {
   // 유튜브 CD의 플레이어(iframe)와 IFrame Player API 스크립트는 받지 않는다. 음악 창이 열리고 화면 효과가 꺼지는 것까지만 본다
   // Firebase 주소도 막는다. 서버 대신 답하는 fakeCloud는 페이지 안에서 fetch를 가로채므로 막아도 그대로 돈다
   // 긴 글 점검의 CD(애플 뮤직 플레이리스트)를 라디오에 넣으면 뜨는 플레이어도 막는다
+  // 공유하기 창의 QR 라이브러리(src/qr.js)도 막는다. 받지 못한 때와 받은 때는 tools/photo-smoke.mjs가 요청을 가로채 따로 본다
   const BLOCKED = ['*youtube.com/*', '*youtube-nocookie.com/*', '*ytimg.com/*', '*googlevideo.com/*', '*music.apple.com/*',
-    '*firestore.googleapis.com/*', '*identitytoolkit.googleapis.com/*', '*securetoken.googleapis.com/*'];
+    '*firestore.googleapis.com/*', '*identitytoolkit.googleapis.com/*', '*securetoken.googleapis.com/*', '*cdn.jsdelivr.net/*'];
   await page.send('Network.enable');
   await page.send('Network.setBlockedURLs', { urls: BLOCKED });
   await page.send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
@@ -6719,6 +6721,8 @@ async function main() {
     await runCameraChecks(page, base, r => check(r.name, r.ok, r.detail));
     await runDiaryChecks(page, base, r => check(r.name, r.ok, r.detail));
     await runExpoChecks(page, base, r => check(r.name, r.ok, r.detail));
+    // 사진 화면 점검은 Firebase 주소를 막는 대신 요청을 가로채 답하고 끝에 가로채기를 멈추므로 맨 끝에 둔다
+    await runPhotoChecks(page, base, r => check(r.name, r.ok, r.detail));
   } catch (e) {
     const last = results.at(-1)?.name || '처음';
     const why = String(e.message).split(/\r?\n/)[0];

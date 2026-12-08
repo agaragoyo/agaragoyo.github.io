@@ -177,6 +177,12 @@ export function linkId(hash) {
   return m ? m[1] : null;
 }
 
+// 휴대폰 사진 화면(#p=)의 방 번호(F40). 공유하기 창의 QR이 담는 주소이고, 번호는 짧은 링크와 같은 방이다(src/photo-view.js). 없으면 null
+export function photoId(hash) {
+  const m = String(hash || '').match(/^#p=([0-9A-Za-z]{8})$/);
+  return m ? m[1] : null;
+}
+
 const utf8 = str => new TextEncoder().encode(str);
 const fromUtf8 = bytes => new TextDecoder().decode(bytes);
 const toB64 = bytes => {
