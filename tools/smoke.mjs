@@ -4999,7 +4999,7 @@ async function walk(page, base) {
   await page.run(clickOnce, '.closet-slot[aria-pressed="false"]');
   await step('옷장을 닫으세요', '옷을 고르면 닫으라고 한다');
   await page.run(clickOnce, '.closeup-foot .btn');
-  await step('바로 방을', '창을 닫으면 놓은 가구를 바로 써 보라고 한다');
+  await step('누르면 밤으로 바뀝니다.', '창을 닫으면 스탠드의 밤 전환을 안내한다');
   await page.run(clickOnce, `#wallpaper .furn[data-id="${tut.light}"]`);
   await step('다시 누르면', '가구를 쓰면 밤이 되고 한 번 더 써 보라고 한다');
   check('튜토리얼: 연습 방이 밤이 된다', (await page.run(theme)) === 'night');
@@ -5023,7 +5023,7 @@ async function walk(page, base) {
   await openIcon('pet');
   await step('펫을 골라', '펫을 먼저 고르라고 한다');
   await page.run(clickOnce, '.pet-choice[data-kind="cat"]');
-  await step('× 단추를 눌러 내 방으로 돌아가고', '펫을 고르면 창을 닫고 방으로 돌아가라고 한다');
+  await step('× 단추를 눌러 내 방으로 돌아가서', '펫을 고르면 창을 닫고 방으로 돌아가라고 한다');
   await closeWindows();
   await step('방에 있는 펫을 눌러', '방 화면의 펫을 직접 쓰다듬어 보라고 한다');
   check('튜토리얼: 방의 펫을 강조한다', await until(page, ringOn, 3000, '#wallpaper .room-pet'));

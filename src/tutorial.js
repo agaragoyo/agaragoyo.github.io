@@ -82,7 +82,7 @@ export function createTutorial(os) {
       if (os.stage.querySelector(`.ghost .furn[data-id="${id}"]`)) return '한번 더 눌러 가구를 내려 놓으세요.';
       return teach
         ? `${lead} ${eul(name)} 눌러 가져오고, 한번 더 눌러 내려 놓으세요.`
-        : `${lead} ${eul(name)}${id === table || id === wardrobe ? ' ' : '\n'}${to}.`;
+        : `${lead} ${eul(name)}${id === light || id === wardrobe ? ' ' : '\n'}${to}.`;
     },
     done: () => has(id),
     target: () => cardOrArrow(shelfCard(id)),
@@ -111,7 +111,7 @@ export function createTutorial(os) {
   };
   const petClose = {
     id: 'close-pet', lesson: 3, once: true,
-    text: () => '× 단추를 눌러 내 방으로 돌아가고,\n펫을 쓰다듬어 보세요.',
+    text: () => '× 단추를 눌러 내 방으로 돌아가서\n펫을 쓰다듬어 보세요.',
     done: () => !os.wm.get('pet'),
     target: () => os.wm.get('pet')?.el.querySelector('.win-close'),
   };
@@ -163,7 +163,7 @@ export function createTutorial(os) {
       id: 'night',
       lesson: 2,
       use: true,
-      text: () => `${lightName} 누르면\n바로 방을 ${os.settings.get('night') ? '낮' : '밤'}으로 바꿉니다.`,
+      text: () => `${lightName} 누르면 밤으로 바뀝니다.`,
       done: () => false, // 쓰면 used()가 passed에 적는다
       target: () => inWallpaper(`.furn[data-id="${light}"]`),
     },
