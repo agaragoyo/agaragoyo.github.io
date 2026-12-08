@@ -5,7 +5,7 @@
 //
 // scene: 이 가구를 놓을 수 있는 공간 (src/config.js 의 SCENES)
 // zone: 'wall'  벽에만 건다. size: [벽을 따라 칸 수, 높이 줄 수]. 그림은 정면에서 본 모습이고 사이트가 벽 각도로 기울여 건다(src/iso.js의 placeEl)
-//       drawnOn: 그림이 이미 벽에 걸린 모습으로 그려져 있으면 그 벽('R' 오른쪽, 'L' 왼쪽). 비스듬히 그린 코르크 보드, 오른쪽 옆면이 보이게 그린 벽시계와 창문 넷이 'R'이다.
+//       drawnOn: 그림이 이미 벽에 걸린 모습으로 그려져 있으면 그 벽('R' 오른쪽, 'L' 왼쪽). 비스듬히 그린 코르크 보드와 액자, 오른쪽 옆면이 보이게 그린 벽시계와 창문 넷이 'R'이다.
 //              사이트는 벽 각도로 기울이지 않고(기울이면 점이 찌그러지고 벽에 그려 넣은 것처럼 보인다), 그린 벽에는 그대로 건다. 맞은편 벽에서는 돌린 모습이라
 //              바닥 가구를 돌려 놓을 때처럼 <id>-r.png가 있으면 그 그림을, 없으면 원래 그림을 좌우로 뒤집어 건다(src/rules.js의 turned).
 //              벽시계의 -r 그림은 몸통과 판, 눈금을 뒤집고 바늘만 원래 방향으로 다시 얹은 것이다(같은 시각으로 보이게).
@@ -53,6 +53,8 @@ export const FURNITURE = [
   { id: 'dining-table', scene: 'room', name: '식탁', zone: 'floor', size: [2, 2], height: 32, surface: true, tabletop: [0.19, 0.39, 1.83, 1.67], perch: 32, perchAt: [1.4, 1.3], color: '#efe7cf', say: '슬슬 밥 먹을까.', placeSound: 'furniture-wood' },
   { id: 'dining-chair', scene: 'room', name: '식탁 의자', zone: 'floor', size: [1, 1], height: 44, color: '#e5b487', say: '잠깐 앉았다 갈까.', placeSound: 'furniture-wood' },
   { id: 'bed',       scene: 'room', name: '침대',     zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#c4b094', say: '눕자마자 잠들겠다.', placeSound: 'furniture-wood' },
+  { id: 'check-bed', scene: 'room', name: '파란 체크 침대', zone: 'floor', size: [2, 3], height: 62, perch: 22, perchAt: [0.75, 1.5], color: '#b9cdf1', say: '낮잠 자기 딱 좋다.', placeSound: 'furniture-wood' },
+  { id: 'hotel-bed', scene: 'room', name: '호텔 침대', zone: 'floor', size: [2, 3], height: 54, perch: 22, perchAt: [0.75, 1.5], color: '#e9e2d6', say: '호텔에 온 것 같아.' },
   { id: 'nightstand', scene: 'room', name: '협탁',    zone: 'floor', size: [1, 1], height: 56, surface: true, perch: 56, color: '#fdf3ed', say: '서랍에 뭐가 있더라.', placeSound: 'furniture-wood' },
   { id: 'sofa',      scene: 'room', name: '소파',     zone: 'floor', size: [3, 2], height: 32, perch: 28, perchAt: [1.64, 1.66], color: '#c9766a', say: '푹 파묻히고 싶다.' },
   { id: 'coffee-table', scene: 'room', name: '커피 테이블', zone: 'floor', size: [2, 1], height: 28, surface: true, perch: 28, color: '#fdf0e9', say: '여기서 간식 먹어야지.', placeSound: 'furniture-wood' },
@@ -87,6 +89,7 @@ export const FURNITURE = [
   { id: 'wide-window', scene: 'room', name: '긴 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#c7e3fa', say: '햇살이 잘 들어온다.', sound: 'use-window' },
   { id: 'beads-window', scene: 'room', name: '커튼 창문', zone: 'wall', size: [3, 3], drawnOn: 'R', color: '#f2a199', say: '밖에 나가 놀고 싶다.', sound: 'use-window' },
   { id: 'wide-beads-window', scene: 'room', name: '긴 커튼 창문', zone: 'wall', size: [2, 3], drawnOn: 'R', color: '#f2a199', say: '구름이 몽글몽글하네.', sound: 'use-window' },
+  { id: 'frame',     scene: 'room', name: '액자',     zone: 'wall', size: [2, 2], drawnOn: 'R', color: '#efc28c', say: '사진 잘 나왔네.' },
   { id: 'poster',    scene: 'room', name: '포스터',   zone: 'wall', size: [2, 3], color: '#8e9490', say: '볼수록 멋있어.' },
   // 벽시계는 2026-12-01에 그림에 맞춰 1×1칸에서 2×2칸이 됐다. 예전 방에서 벽 밖으로 나가거나 옆 가구와 겹치면 src/share.js의 GREW_WALL이 옮긴다
   { id: 'wall-clock', scene: 'room', name: '벽시계',  zone: 'wall', size: [2, 2], drawnOn: 'R', color: '#cb9de7', say: '{시각}이구나.' },
