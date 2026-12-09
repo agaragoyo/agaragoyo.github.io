@@ -38,7 +38,7 @@ import { createHomeSync } from './home-sync.js';
 import { openNameWindow } from './user-name.js';
 import { openGreetingWindow } from './user-greeting.js';
 import { openAccountWindow, openLoginNews, newsDue } from './user-account.js';
-import { h, wait, reduceMotion, saveJSON, doubleClick, isField } from './util.js';
+import { h, wait, reduceMotion, saveJSON, doubleClick, isField, batchim } from './util.js';
 import { furnitureLine } from './furniture-line.js';
 import { play, prime, setPlace } from './sound.js';
 import { openMenu, closeMenu } from './context-menu.js';
@@ -419,9 +419,10 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     // 친구 집도 바탕화면에서 시작한다. 친구 방이 배경이 되고, 손님은 내 아바타로 걸으며 가구를 써 본다.
     if (os.mode === 'visit') {
       toast(`${os.home.owner}의 집에 놀러 왔습니다. 바닥을 눌러 걷고, 가구를 눌러 사용해 보세요.`, 6000);
-    } else if (!walkTipShown && !os.tutorial.active) { // 튜토리얼을 하는 동안에는 걷는 법을 튜토리얼 끝에서 알려 준다
+      guestTips();
+    } else if (!walkTipShown && !os.tutorial.active) { // 튜토리얼을 하는 동안에는 걷는 법을 튜토리얼 끝에서 알려 주고, 건너뛰면 그때 알린다(os.walkTip)
       walkTipShown = true;
-      toast('방 바닥을 누르거나 방향키/WASD로 걷고, Enter로 말할 수 있습니다.', 5000);
+      toast(WALK_TIP, 5000);
     }
     renderDesktopIcons();
     tick();
@@ -578,7 +579,36 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     walker?.halt();
     openNeighbors(os);
   };
+  const WALK_TIP = '방 바닥을 누르거나 방향키/WASD로 걷고, Enter로 말할 수 있습니다.';
   let walkTipShown = false; // 걷는 법 안내는 페이지를 열고 처음 바탕화면에 왔을 때 한 번만
+  // 튜토리얼을 건너뛰면(src/tutorial.js의 skip) 건너뛰기 알림이 사라진 뒤에 걷는 법을 알린다.
+  // 튜토리얼을 하는 동안 바탕화면에 들어와 걷는 법 안내가 빠졌기 때문이다
+  os.walkTip = () => {
+    if (!walkTipShown) tipLater(WALK_TIP, 5000, () => { walkTipShown = true; });
+  };
+
+  // 손님 알림 뒤에 차례로 알리는 것. 반짝이는 가구(markLiked)는 주인이 무언가 담아 둔 가구라는 것과,
+  // 손님이 남길 수 있는 쪽지(F22)와 좋아요, 댓글(F38)이 어디에 남는지다. 페이지를 열고 한 번씩만 알린다.
+  // 쪽지와 좋아요, 댓글은 서버에 있는 방(boardId, 주인이 링크를 만든 방)에서만 되므로 그때만 알린다.
+  // 그 밖의 방에서 코르크 보드나 댓글 단추를 누르면 그 화면이 남길 수 없다고 안내한다
+  let sparkleTold = false;
+  let leaveTold = false;
+  function guestTips() {
+    if (!sparkleTold && el.wallpaper.querySelector('.furn.has-like')) {
+      tipLater('반짝이는 가구를 눌러 주인이 담아 둔 것을 구경해 보세요.', 5000, () => { sparkleTold = true; });
+    }
+    const text = leaveTip();
+    if (!leaveTold && text) tipLater(text, 6000, () => { leaveTold = true; });
+  }
+  // 좋아요와 댓글은 책장의 책, 라디오의 CD, TV의 작품에 남긴다(src/reactions.js). 담아 둔 것이 있는(반짝이는) 가구만 적는다
+  const REACTS = ['bookshelf', 'radio', 'tv'];
+  function leaveTip() {
+    if (!os.boardId) return '';
+    const names = REACTS.filter(id => el.wallpaper.querySelector(`.furn.has-like[data-id="${id}"]`)).map(id => BY_ID[id].name);
+    const where = names.length > 1 ? `${names[0]}${batchim(names[0]) ? '과' : '와'} ${names.slice(1).join(', ')}` : names[0];
+    if (os.canNote()) return where ? `코르크 보드에 쪽지를, ${where}에 좋아요와 댓글을 남길 수 있습니다.` : '코르크 보드에 쪽지를 남길 수 있습니다.';
+    return where ? `${where}에 좋아요와 댓글을 남길 수 있습니다.` : '';
+  }
 
   // 튜토리얼 다시 보기의 연습 방(src/tutorial.js). 저장된 집을 realHome에 두고 빈 집으로 바꿔 낀다.
   // 화면과 창은 모두 os.home을 읽으므로 바꿔 끼우기만 하면 따라온다. 저장(os.saveHome)만 막고, 공유는 realHome을 읽는다.
@@ -920,6 +950,13 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   // ---------- 알림 ----------
   let toastTimer = 0;
   let toastEnds = 0; // 지금 알림이 사라지는 시각. 기다릴 수 있는 알림(새 쪽지)은 앞의 알림을 덮지 않고 이 뒤에 띄운다
+  // 앞의 알림이 사라진 뒤에 차례로 띄우는 안내(건너뛴 튜토리얼 뒤의 걷는 법, 손님에게 알리는 반짝임과 쪽지).
+  // 알림은 하나씩만 뜨고 새 알림이 앞의 알림을 바로 덮으므로, 앞의 알림이 사라질 때까지 기다렸다가 넣은 차례대로 띄운다.
+  // 가구를 가까이 보거나 창을 앞에 두고 있으면 그 화면을 가리지 않게 닫을 때까지 기다린다(known-issues 63).
+  // 가까이 보기가 앞의 알림을 걷었으면(hideToast) 그 알림의 남은 시간은 기다리지 않는다.
+  // 그사이에 다른 집으로 갔거나 전원을 껐으면(run) 버린다. shown은 실제로 띄웠을 때 부른다
+  const tips = [];
+  let tipTimer = 0;
   function toast(msg, ms = 2400) {
     el.toast.textContent = msg;
     el.toast.classList.add('show');
@@ -929,6 +966,26 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
   }
   function hideToast() {
     el.toast.classList.remove('show');
+    if (tips.length) { // 앞의 알림이 흐려지는 0.25초(style.css의 .toast)가 지난 뒤에 다음 안내를 띄운다
+      clearTimeout(tipTimer);
+      tipTimer = setTimeout(nextTip, 400);
+    }
+  }
+  function tipLater(text, ms, shown) {
+    tips.push({ text, ms, shown, my: run });
+    nextTip();
+  }
+  function nextTip() {
+    clearTimeout(tipTimer);
+    while (tips.length && (tips[0].my !== run || el.desktop.hidden)) tips.shift();
+    if (!tips.length) return;
+    if (el.toast.classList.contains('show') || os.closeup || os.wm.focusedWin()) {
+      tipTimer = setTimeout(nextTip, 500);
+      return;
+    }
+    const tip = tips.shift();
+    toast(tip.text, tip.ms);
+    tip.shown?.();
   }
   os.toast = toast;
   os.hideToast = hideToast; // 가구를 가까이 보는 화면이 열릴 때 앞의 알림을 걷는다(src/closeup.js)

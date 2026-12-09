@@ -43,7 +43,7 @@ await runTool(import.meta.url, async () => {
     await step(`place-${id}`); await sleep(400);
     const p = await page.run(i => { const e = document.querySelector(`.card .furn[data-id="${i}"]`).closest('.card'), r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, id);
     await tap(p); await sleep(120);
-    check(`${id}를 집으면 R키 회전 안내가 보인다`, await page.run(() => document.querySelector('.room-root').classList.contains('moving-furniture') && getComputedStyle(document.querySelector('.tip-carry')).display !== 'none' && document.querySelector('.tip-carry').textContent === 'R키를 눌러 가구를 돌리세요.'));
+    check(`${id}를 집으면 R키 회전과 Esc 취소 안내가 한 줄로 보인다`, await page.run(() => document.querySelector('.room-root').classList.contains('moving-furniture') && getComputedStyle(document.querySelector('.tip-carry')).display !== 'none' && document.querySelector('.tip-carry').textContent === 'R키로 돌리고, 취소하려면 Esc키를 누르세요.' && document.querySelector('.tip-carry').getClientRects().length === 1));
     if (id === names.first) await snap('tutorial-carry');
     for (const [fx, fy] of [preferred, [.5, .68], [.25, .62], [.75, .62], [.5, .45], [.25, .78], [.75, .78], [.5, .9], [.38, .55], [.62, .55]]) {
       const to = await page.run(([x, y]) => { const r = document.querySelector('.room-app .room').getBoundingClientRect(); return { x: r.left + r.width * x, y: r.top + r.height * y }; }, [fx, fy]);

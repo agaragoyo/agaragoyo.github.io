@@ -138,6 +138,12 @@ function overflowing() {
 // 글이 상자 밖으로 나가거나 말없이 잘린 곳(known-issues 83). 글 조각마다 그 글을 자르는 가장 가까운 조상(overflow가 visible이 아닌 상자, 무대 포함)을 찾는다.
 // 크기가 정해진 자리에서 말줄임표(text-overflow, -webkit-line-clamp)로 끝난 글은 그 글이나 조상의 title에 전체 글이 있어야 하고,
 // 스크롤되는 칸에서 가려진 글은 스크롤하면 보이므로 괜찮다. 기울인 CD와 쪽지는 재는 동안만 기울기를 푼다(overflowing과 같다)
+// 알림 줄에 이 글이 떠 있는지(src/os.js의 toast)
+function toastShows(text) {
+  const t = document.getElementById('toast');
+  return t.classList.contains('show') && t.textContent === text;
+}
+
 function cutText(scope = '#windows .win, .closeup, #start-menu, #login, #toast') {
   const flat = document.head.appendChild(document.createElement('style'));
   flat.textContent = '.cd-pick, .cork-note { transform: none !important; transition: none !important; animation: none !important; }';
@@ -3396,6 +3402,9 @@ async function walk(page, base) {
   await page.run(() => (document.querySelector('.coach-skip:not([hidden])') || document.querySelector('.coach-btn')).click());
   check('건너뛰기를 누르면 안내 카드가 사라진다', await page.run(() => document.querySelector('.coach-card').hidden));
   check('튜토리얼을 건너뛰면 아직 말해 보지 않은 아바타의 머리 위에 말하기 표시가 뜬다', await until(page, sayCue, 2000, '머리 위'), await page.run(sayCue));
+  // 건너뛴 사람은 끝 카드의 걷는 법을 보지 못하므로 건너뛰기 알림(4초)이 사라진 뒤에 걷고 말하는 법을 알린다
+  check('튜토리얼을 건너뛰면 건너뛰기 알림 뒤에 걷고 말하는 법을 알린다', (await page.run(() => document.getElementById('toast').textContent)) === '튜토리얼은 시작 메뉴에서 다시 볼 수 있습니다.'
+    && await until(page, toastShows, 6000, '방 바닥을 누르거나 방향키/WASD로 걷고, Enter로 말할 수 있습니다.'), await page.run(() => document.getElementById('toast').textContent));
 
   // ---------- 가구가 놓인 내 집 ----------
   check('점검용 집의 가구가 모두 검사를 통과한다', (await page.run(plantHome, HOME)) === HOME.scenes.room.length);
@@ -4808,9 +4817,11 @@ async function walk(page, base) {
   const floorSpot = await page.run(roomPoint, 0.55, 0.7);
   await tap(page, bookshelf);
   await hover(page, floorSpot);
-  check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전과 선반에 내려놓아 치우는 안내가 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
-    && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-lift')).display !== 'none'
-      && getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display === 'none'), await page.run(carrying));
+  // 안내 줄의 글은 한 줄에 든다(줄 상자마다 사각형이 하나씩 나온다)
+  const tipLine = cls => { const s = document.querySelector(`.room-app .rotate-tip .${cls}`); return getComputedStyle(s).display === 'none' ? 0 : s.getClientRects().length; };
+  check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전, 선반에 내려놓아 치우기, Esc 취소 안내가 한 줄로 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
+    && (await page.run(tipLine, 'tip-lift')) === 1 && (await page.run(tipLine, 'tip-carry')) === 0
+    && (await page.run(() => document.querySelector('.room-app .rotate-tip .tip-lift').textContent)).includes('Esc키'), await page.run(carrying));
   // 방에 놓인 가구를 든 동안에만 선반 오른쪽 끝에 휴지통이 뜨고, 든 가구가 선반 위에 오면 밝아지며 놓으면 치워지는 상태가 된다
   const trashShown = () => getComputedStyle(document.querySelector('.room-app .room-trash')).display !== 'none';
   check('방에 놓인 가구를 들면 선반 오른쪽 끝에 휴지통이 뜬다', await page.run(trashShown));
@@ -4892,8 +4903,8 @@ async function walk(page, base) {
   const roomCount = (await page.run(savedHome)).scenes.room.length;
   await tap(page, await page.run(firstShelfCard));
   check('선반 카드를 누르고 떼면 카드가 눌린 모양이 되고, 가구 그림은 방 위로 올라올 때까지 숨는다', (await page.run(carrying)) === 'ghost carry:idle' && await page.run(pickedCard), await page.run(carrying));
-  check('선반에서 꺼낸 가구를 든 동안에는 휴지통이 뜨지 않고 돌리는 안내만 보인다', !(await page.run(trashShown))
-    && await page.run(() => getComputedStyle(document.querySelector('.room-app .rotate-tip .tip-carry')).display !== 'none'));
+  check('선반에서 꺼낸 가구를 든 동안에는 휴지통이 뜨지 않고 돌리기와 Esc 취소 안내만 한 줄로 보인다', !(await page.run(trashShown))
+    && (await page.run(tipLine, 'tip-carry')) === 1 && (await page.run(tipLine, 'tip-lift')) === 0);
   await tap(page, await page.run(firstShelfCard));
   check('카드를 집은 채 선반을 누르면 선반으로 돌아가고 방의 가구는 늘지 않는다', !(await page.run(carrying)) && !(await page.run(pickedCard)) && (await page.run(savedHome)).scenes.room.length === roomCount);
   // 벽지(F13): 고르면 창과 바탕화면의 벽이 그 무늬가 되고 저장된다. 다음 단계를 위해 기본 벽으로 되돌린다
@@ -5131,6 +5142,10 @@ async function walk(page, base) {
   check('가구 화면이 열리면 앞의 알림이 걷힌다(아래쪽 단추 줄을 가리지 않게)', await page.run(() => !document.getElementById('toast').classList.contains('show')));
   check('손님에게는 넣기, 고치기, 빼기 단추가 없다', await page.run(() => !document.querySelector('.closeup .shelf-tools, .closeup .book-spine.add')));
   await press(page, 'Escape');
+  // 손님 알림 뒤에는 반짝이는 가구가 무엇인지 알린다. 가까이 보기가 손님 알림을 걷었으므로 닫으면 곧 뜬다.
+  // 긴 링크로 온 방은 서버에 없어 쪽지와 좋아요, 댓글은 알리지 않는다(아래 서버에서 받은 이웃집에서 본다)
+  check('손님이 가까이 보기를 닫으면 반짝이는 가구를 눌러 보라고 알린다', await until(page, toastShows, 3000, '반짝이는 가구를 눌러 주인이 담아 둔 것을 구경해 보세요.'),
+    await page.run(() => document.getElementById('toast').textContent));
   // 시험지: 손님은 정답 표시 없이 풀고, 다 고르지 않고 채점하기를 누르면 알린다. 채점하면 맞힌 문제와 틀린 문제에 표시가 그어지고 점수가 적힌다.
   // 채점한 시험지는 이 브라우저에 남아 다시 열어도 그대로다. 긴 링크로 온 손님에게는 쪽지를 붙일 서버의 방이 없어 점수 쪽지 단추가 없다
   await use('test-paper', () => !!document.querySelector('.closeup .exam-paper.solve'), '손님에게는 풀 수 있는 시험지가 열린다');
@@ -5261,6 +5276,14 @@ async function walk(page, base) {
   await use('corkboard', () => [...document.querySelectorAll('.closeup .btn')].some(b => b.textContent === '쪽지 남기기'), '이웃집 손님에게도 쪽지 남기기 단추가 보인다');
   check('이웃집의 코르크 보드는 그 집의 링크 번호로 쪽지를 찾는다', (await page.run(() => window.__noteBoards.at(-1))) === LINK_NEIGHBOR.link);
   await press(page, 'Escape');
+  // 서버에 있는 방에서는 반짝이는 가구에 이어 쪽지와 좋아요, 댓글을 남기는 곳을 차례로 알린다. 가까이 보기를 열면 떠 있던 안내가 걷히고
+  // 닫으면 다음 안내가 뜬다. 좋아요와 댓글은 담아 둔 것이 있는 책장, 라디오, TV만 적는다(점검용 집의 라디오는 비어 있다)
+  check('서버에서 받은 이웃집에서 가까이 보기를 닫으면 반짝이는 가구를 눌러 보라고 알린다', await until(page, toastShows, 3000, '반짝이는 가구를 눌러 주인이 담아 둔 것을 구경해 보세요.'),
+    await page.run(() => document.getElementById('toast').textContent));
+  await use('bookshelf', () => !!document.querySelector('.closeup .book-cover'), '이웃집 손님도 책장을 연다');
+  await press(page, 'Escape');
+  check('이어서 코르크 보드에 쪽지를, 책장과 TV에 좋아요와 댓글을 남길 수 있다고 알린다', await until(page, toastShows, 3000, '코르크 보드에 쪽지를, 책장과 TV에 좋아요와 댓글을 남길 수 있습니다.'),
+    await page.run(() => document.getElementById('toast').textContent));
   // 친구 집의 주인 기록과 겨루기(F34): 이웃집 방에 담긴 주인 기록(짐 정리 2점, 파일 정리 10 1개)이 두 미니게임의 시작 카드에 뜨고,
   // 짐 정리에서 주인 기록을 넘어 끝난 판의 쪽지 단추를 누르면 게임 창이 닫히고 그 집의 코르크 보드가 쪽지 칸에 기록을 넣은 채 열린다
   await openGames();
