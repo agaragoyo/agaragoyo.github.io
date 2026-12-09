@@ -83,6 +83,10 @@ export const STORAGE_TUTORIAL = 'agarago.tutorial'; // 튜토리얼 진행 상�
 // 이 브라우저에서 아바타 말풍선에 한 번이라도 말했는지(src/avatar.js). 말하기 전까지 아바타 머리 위에 말하기 표시를 띄운다.
 // 설정과 달리 이 컴퓨터 초기화가 지워서, 초기화한 뒤 새로 온 사람에게 다시 뜬다
 export const STORAGE_SAID = 'agarago.said';
+// 이 사용자가 바탕화면이나 폴더 창의 아이콘을 한 번이라도 열었는지(src/os.js의 iconHint). 열기 전에는 아이콘을 한 번만 누르고
+// ICON_HINT_MS 동안 기다리면 두 번 누르면 열린다고 알린다. STORAGE_SAID처럼 이 컴퓨터 초기화가 지워 새로 온 사람에게 다시 알린다
+export const STORAGE_ICON_OPENED = 'agarago.iconOpened';
+export const ICON_HINT_MS = 1000;
 export const STORAGE_CLOUD = 'agarago.cloud'; // 서버에 올린 방의 번호와 익명 로그인(src/cloud.js)
 export const STORAGE_PICTURE = 'agarago.picture'; // 내 사용자 사진의 id(data/user-pictures.js, src/user-pictures.js)
 export const STORAGE_RECENT = 'agarago.recent'; // 최근에 놀러 간 집(로그인 화면 오른쪽 단 맨 위, src/neighbors.js의 recentVisits)

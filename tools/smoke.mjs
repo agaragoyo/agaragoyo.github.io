@@ -4822,6 +4822,12 @@ async function walk(page, base) {
   check('방 꾸미기에서 가구를 집으면 그림이 따라오고 R키 회전, 선반에 내려놓아 치우기, Esc 취소 안내가 한 줄로 보인다', (await until(page, carrying, 2000)) === 'ghost carry:ok'
     && (await page.run(tipLine, 'tip-lift')) === 1 && (await page.run(tipLine, 'tip-carry')) === 0
     && (await page.run(() => document.querySelector('.room-app .rotate-tip .tip-lift').textContent)).includes('Esc키'), await page.run(carrying));
+  // 빨간 자리에서는 안내 줄이 돌리는 법 대신 무엇과 겹치는지만 한 줄로 알린다(known-issues 157)
+  await hover(page, await page.run(centreOf, '.room-app .items .furn[data-id="bed"] .hit'));
+  const why = () => { const s = document.querySelector('.room-app .rotate-tip .tip-bad'); return getComputedStyle(s).display === 'none' ? '' : s.textContent; };
+  check('빨간 자리에서는 안내 줄이 무엇과 겹치는지만 한 줄로 알린다', (await page.run(carrying)) === 'ghost carry:bad' && /[와과] 겹칩니다\.$/.test(await page.run(why))
+    && (await page.run(tipLine, 'tip-bad')) === 1 && (await page.run(tipLine, 'tip-lift')) === 0, `${await page.run(carrying)} ${await page.run(why)}`);
+  await hover(page, floorSpot);
   // 방에 놓인 가구를 든 동안에만 선반 오른쪽 끝에 휴지통이 뜨고, 든 가구가 선반 위에 오면 밝아지며 놓으면 치워지는 상태가 된다
   const trashShown = () => getComputedStyle(document.querySelector('.room-app .room-trash')).display !== 'none';
   check('방에 놓인 가구를 들면 선반 오른쪽 끝에 휴지통이 뜬다', await page.run(trashShown));

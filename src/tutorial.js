@@ -272,9 +272,8 @@ export function createTutorial(os) {
   const action = h('button', { type: 'button', className: 'btn coach-btn', onclick: close });
   const skipAction = h('button', { type: 'button', className: 'coach-skip', onclick: () => os.realHome ? close() : skip() }, '튜토리얼 건너뛰기');
   const text = h('p', { className: 'coach-text' });
-  const hint = h('p', { className: 'coach-hint', hidden: true }, '빨갛게 보이는 자리에는 놓을 수 없습니다.');
   const card = h('div', { className: 'coach-card', role: 'status', hidden: true },
-    h('div', { className: 'coach-head' }, title, progress, action), text, hint, skipAction);
+    h('div', { className: 'coach-head' }, title, progress, action), text, skipAction);
   const ring = h('div', { className: 'coach-ring', hidden: true });
   const arrow = h('div', { className: 'coach-arrow', hidden: true });
   const shade = h('div', { className: 'coach-shade', hidden: true, 'aria-hidden': 'true' });
@@ -299,7 +298,6 @@ export function createTutorial(os) {
     action.textContent = os.realHome ? '내 방으로 돌아가기' : '닫기';
     action.hidden = view !== END;
     skipAction.hidden = view === END;
-    hint.hidden = true;
     card.classList.toggle('low', !!view.low);
     card.hidden = false;
     // 가구를 쓰고 나면 아바타가 그 옆에 서 있어서, 다시 쓰라고 할 때 가구 대신 아바타(말하기)가 눌리지 않게 한다.
@@ -382,8 +380,6 @@ export function createTutorial(os) {
     const message = view.text();
     if (text.textContent !== message) text.textContent = message;
     aim(view);
-    const bad = !!view.card && !!os.stage.querySelector('.ghost[data-state="bad"]');
-    if (hint.hidden === bad) hint.hidden = !bad;
   }
 
   // 안내를 잠시 치운다. 단계는 그대로 두어 다음 화면에서 다시 고른다
@@ -423,6 +419,7 @@ export function createTutorial(os) {
     stop();
     state = newState(false);
     save();
+    if (!os.realHome) os.passwordTold(); // 끝 카드(again)가 비밀번호를 만드는 곳을 알렸다. 방을 고칠 때 같은 알림을 또 띄우지 않는다
     render(END, STEPS.length);
   }
 

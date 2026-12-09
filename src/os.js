@@ -2,7 +2,7 @@
 //   mode: 'edit'  내 컴퓨터 (방을 꾸미고 저장한다)
 //         'visit' 공유 링크로 들어온 친구 컴퓨터 (가구는 옮기지 못하고, 바탕화면에서 아바타로 걸으며 써 본다)
 // 앱은 src/apps/(기본 앱)와 apps/(팀원 앱, iframe)에 있고, 여기서는 목록대로 열어 주기만 한다.
-import { STORAGE_ROOM, STORAGE_SEAT, SCENES, NEW_ROOM_DECOR } from './config.js';
+import { STORAGE_ROOM, STORAGE_SEAT, STORAGE_ICON_OPENED, ICON_HINT_MS, SCENES, NEW_ROOM_DECOR } from './config.js';
 import { BY_ID } from '../data/furniture.js';
 import { APPS, APP_BY_ID } from '../data/apps.js';
 import { createWM } from './win.js';
@@ -22,7 +22,7 @@ import { labsOpen } from './labs.js';
 import { trySecret } from './secrets.js';
 import { createHorror, CLOCK as HORROR_CLOCK } from './horror.js';
 import { sanitizeHome, encodeHome, linkCode, linkId } from './share.js';
-import { sharedId, syncLater, latestNoteAt, notesSeenAt, lostRoom, onLost, markEdited, signedOut, onSignedOut, onMoved, dropUploads } from './cloud.js';
+import { sharedId, syncLater, latestNoteAt, notesSeenAt, lostRoom, onLost, markEdited, signedOut, onSignedOut, onMoved, dropUploads, hasPassword } from './cloud.js';
 import { sit, moved } from './seat.js';
 import { resumeSwap } from './user-drawers.js';
 import { createTutorial } from './tutorial.js';
@@ -38,7 +38,7 @@ import { createHomeSync } from './home-sync.js';
 import { openNameWindow } from './user-name.js';
 import { openGreetingWindow } from './user-greeting.js';
 import { openAccountWindow, openLoginNews, newsDue } from './user-account.js';
-import { h, wait, reduceMotion, saveJSON, doubleClick, isField, batchim } from './util.js';
+import { h, wait, reduceMotion, loadJSON, saveJSON, doubleClick, isField, batchim } from './util.js';
 import { furnitureLine } from './furniture-line.js';
 import { play, prime, setPlace } from './sound.js';
 import { openMenu, closeMenu } from './context-menu.js';
@@ -587,6 +587,18 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     if (!walkTipShown) tipLater(WALK_TIP, 5000, () => { walkTipShown = true; });
   };
 
+  // 비밀번호가 없는 사용자가 방을 처음 고치면 방이 이 브라우저에만 있다는 것과 비밀번호를 만드는 곳을 알린다(F36).
+  // 새 사용자를 만들 때 묻지 않고 잃을 방이 생긴 뒤에 권한다. 방 꾸미기 창을 닫은 뒤에 뜨도록 tipLater로 넣고, 페이지를 열고 한 번만 알린다.
+  // 튜토리얼 끝 카드가 같은 것을 알리므로 튜토리얼을 하는 동안에는 넣지 않고, 끝 카드를 띄우면 알린 것으로 둔다(os.passwordTold)
+  const PASSWORD_TIP = '방은 이 브라우저에만 저장됩니다. 다른 브라우저에서도 고치려면 시작 메뉴에서 비밀번호를 만드세요.';
+  let passwordTold = false;
+  function passwordTip() {
+    if (passwordTold || hasPassword() || signedOut() || os.tutorial?.active) return;
+    passwordTold = true;
+    tipLater(PASSWORD_TIP, 7000);
+  }
+  os.passwordTold = () => { passwordTold = true; };
+
   // 손님 알림 뒤에 차례로 알리는 것. 반짝이는 가구(markLiked)는 주인이 무언가 담아 둔 가구라는 것과,
   // 손님이 남길 수 있는 쪽지(F22)와 좋아요, 댓글(F38)이 어디에 남는지다. 페이지를 열고 한 번씩만 알린다.
   // 쪽지와 좋아요, 댓글은 서버에 있는 방(boardId, 주인이 링크를 만든 방)에서만 되므로 그때만 알린다.
@@ -675,7 +687,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       const app = APP_BY_ID[icon.dataset.app];
       if (!app) return null;
       for (const o of (icon.closest('.folder-grid') || icon.parentElement).querySelectorAll('.desk-icon')) o.classList.toggle('selected', o === icon);
-      return { label: `${app.title} 메뉴`, lines: [{ label: '열기', main: true, external: !!app.href, run: () => os.openApp(app.id) }] };
+      return { label: `${app.title} 메뉴`, lines: [{ label: '열기', main: true, external: !!app.href, run: () => { iconOpened(); os.openApp(app.id); } }] };
     }
     if (!el.desktop.contains(t) || t.closest('.win, .closeup, .closeup-out')) return null;
     // 내 아바타는 누를 때처럼 말하기. 친구 집의 주인 아바타는 누르기를 받지 않아 그 뒤의 가구나 바닥이 눌린다
@@ -712,6 +724,22 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
     settings.set({ night: !settings.get('night') });
   };
 
+  // 아이콘을 한 번만 누르고 기다리면 두 번 눌러야 열린다는 것을 알린다. 윈도우처럼 한 번 누르면 고르기만 해서(requirements F3)
+  // 아무 일도 없는 것처럼 보인다. 이 브라우저에서 아이콘을 한 번이라도 열었으면(두 번 누르기, Enter, 오른쪽 단추 메뉴) 다시 알리지 않는다.
+  // 튜토리얼은 아이콘을 두 번 누르라고 카드에 적으므로 그동안에는 알리지 않는다
+  let iconHintTimer = 0;
+  const iconOpened = () => {
+    clearTimeout(iconHintTimer);
+    if (!loadJSON(STORAGE_ICON_OPENED)) saveJSON(STORAGE_ICON_OPENED, true);
+  };
+  const iconHint = () => {
+    clearTimeout(iconHintTimer);
+    if (loadJSON(STORAGE_ICON_OPENED) || os.tutorial?.active) return;
+    iconHintTimer = setTimeout(() => {
+      if (!os.tutorial?.active) toast('아이콘을 두 번 누르면 열립니다.', 3000);
+    }, ICON_HINT_MS);
+  };
+
   // 아이콘 묶음(바탕화면, 폴더 창). 한 번 누르면 고르고, 두 번 누르면 연다.
   os.renderIcons = (container, apps) => {
     container.replaceChildren();
@@ -725,12 +753,16 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
         onclick: () => {
           // 폴더 창은 묶음마다 아이콘 상자가 따로라서, 고른 표시는 창 전체(.folder-grid)에서 하나만 남긴다
           for (const o of (container.closest('.folder-grid') || container).querySelectorAll('.desk-icon')) o.classList.toggle('selected', o === b);
-          if (twice(app.id)) os.openApp(app.id);
+          if (twice(app.id)) {
+            iconOpened();
+            os.openApp(app.id);
+          } else iconHint();
         },
         onkeydown: e => {
           if (e.key !== 'Enter') return;
           e.preventDefault();
           e.stopPropagation(); // 고른 아이콘의 Enter는 아이콘을 여는 것이다. 아바타 말하기까지 같이 열리지 않게 한다
+          iconOpened();
           os.openApp(app.id);
         },
       }, iconEl(app, 48), h('span', {}, app.title));
@@ -874,6 +906,7 @@ export function createOS({ stage, toStage, requestPowerOff, settings }) {
       saveJSON(STORAGE_ROOM, os.home);
       markEdited(); // 두 곳에서 고친 방 창이 보일 시각(F36). 비밀번호가 있는 사용자만 남는다
       upHome();
+      passwordTip();
     }
     if (redraw) renderWallpaper();
     else markLiked(); // 담아 둔 것만 바뀌었으면 방은 그대로 두고 반짝임만 고친다

@@ -1,9 +1,9 @@
 // 방 그리기와 가구 옮기기(끌어 놓기, 눌러서 집고 놓기).
 import { N, WALL_ROWS, ROOM_H, DRAG_THRESHOLD, DOUBLE_CLICK_MS } from './config.js';
 import { BY_ID } from '../data/furniture.js';
-import { canPlace, coversDoor, dims, supportOf, drawnAt, fromTop, headroom, isWall, turned } from './rules.js';
+import { canPlace, blockerOf, coversDoor, dims, supportOf, drawnAt, fromTop, headroom, isWall, turned } from './rules.js';
 import { toTile, fromWall, boxSize, placeEl, placeholderSVG, depthOf, sceneSVG, lightPoint } from './iso.js';
-import { clamp, dropRepeat } from './util.js';
+import { clamp, dropRepeat, batchim } from './util.js';
 import { play } from './sound.js';
 
 // 가구 id마다 이미지가 있는지 한 번만 물어본다. 없으면 콘솔에 404가 가구당 한 줄 찍히는데 정상이다.
@@ -381,6 +381,24 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
   // 현관문 자리(config.js의 SCENES door)에는 벽 가구를 새로 걸 수 없다. 불러올 때는 막지 않으므로 여기서만 본다(src/rules.js의 coversDoor)
   const valid = (base, moved) =>
     moved.every((m, i) => canPlace([...base, ...moved.filter((_, j) => j !== i)], m) && !coversDoor(app.scene, m));
+  // 가구 그림이 빨개진(놓을 수 없는) 까닭. 안내 줄(src/apps/room-app.js의 .rotate-tip)의 tip-bad에 적는다(style.css의 .blocked).
+  // 빨간색이 놓을 수 없다는 것을 이미 보여 주므로 무엇과 겹치는지만 짧게 쓴다. 칸이 방이나 벽 밖으로 나가는 일은 candidate가 막아 적지 않는다
+  const tipBad = app.root.querySelector('.tip-bad');
+  const reason = (base, moved) => {
+    for (const [i, m] of moved.entries()) {
+      if (coversDoor(app.scene, m)) return '현관문을 가립니다.';
+      const b = blockerOf([...base, ...moved.filter((_, j) => j !== i)], m);
+      if (b && b !== 'out') {
+        const { name } = BY_ID[b.id];
+        return `${name}${batchim(name) ? '과' : '와'} 겹칩니다.`;
+      }
+    }
+    return '';
+  };
+  const tellWhy = why => {
+    if (tipBad && tipBad.textContent !== why) tipBad.textContent = why;
+    app.root.classList.toggle('blocked', !!why);
+  };
 
   const update = (clientX, clientY) => {
     const p = app.toLocal(clientX, clientY);
@@ -389,6 +407,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
       ghost.dataset.state = item ? 'remove' : 'idle';
       result = item ? { action: 'remove' } : null;
       app.root.classList.toggle('over-shelf', !!item);
+      tellWhy('');
       return;
     }
     app.root.classList.remove('over-shelf');
@@ -398,6 +417,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     const all = [...others, ...moved];
     moved.forEach((m, i) => placeEl(ghostEls[i], all, m));
     ghost.dataset.state = ok ? 'ok' : 'bad';
+    tellWhy(ok ? '' : reason(others, moved));
     result = ok ? { action: 'place', moved } : null;
   };
 
@@ -456,7 +476,7 @@ export function beginDrag(app, { id, item = null, grab, ev, carry = false, card 
     window.removeEventListener('wheel', onWheel);
     ghost.remove();
     card?.classList.remove('picked');
-    app.root.classList.remove('carrying', 'lifting', 'over-shelf');
+    app.root.classList.remove('carrying', 'lifting', 'over-shelf', 'blocked');
     app.roomEl.classList.remove('dragging');
     app.root.classList.remove('moving-furniture');
     document.body.classList.remove('grabbing');
