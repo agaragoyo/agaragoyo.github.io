@@ -52,7 +52,7 @@ export function openRoomApp(os, appInfo) {
             <button type="button" class="shelf-arrow" aria-label="뒤 가구">▶</button>
             <div class="room-trash" aria-hidden="true"><img src="assets/ui/trash.png" alt=""><span>치우기</span></div>
           </div>
-          <p class="rotate-tip"><span class="tip-move">가구를 눌러 가져오고, 다시 눌러 내려놓을 수 있습니다.</span><span class="tip-carry">R키를 눌러 가구를 돌리세요.</span><span class="tip-lift">R키로 돌리고, 선반에 내려놓으면 치워집니다.</span></p>
+          <p class="rotate-tip"><span class="tip-move">가구를 눌러 가져오고, 다시 눌러 내려놓을 수 있습니다.</span><span class="tip-carry">R키로 돌리고, 취소하려면 Esc키를 누르세요.</span><span class="tip-lift">R키로 돌리고, 선반에 내려놓으면 치워집니다. 취소하려면 Esc키를 누르세요.</span></p>
           <p class="room-hint" hidden></p>
           <div class="hud">
             <span class="owner"></span>

@@ -426,11 +426,14 @@ export function createTutorial(os) {
     render(END, STEPS.length);
   }
 
+  // 건너뛴 사람은 끝 카드의 걷는 법을 보지 못하고, 걷는 법 안내(src/os.js의 walkTip)도 튜토리얼이 켜져 있어 빠졌다.
+  // 그래서 건너뛰기 알림이 사라진 뒤에 걷고 말하는 법을 이어서 알린다
   function skip() {
     hide();
     state = newState(false);
     save();
     os.toast('튜토리얼은 시작 메뉴에서 다시 볼 수 있습니다.', 4000);
+    os.walkTip();
   }
 
   function startPractice() {

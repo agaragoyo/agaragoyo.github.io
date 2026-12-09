@@ -1868,6 +1868,8 @@ button.user.other:disabled:hover { background: none; }
 [data-mode="visit"] .rotate-tip { display: none; }
 /* 가구를 든 동안(.moving-furniture, src/room.js의 beginDrag)에는 놓는 법 대신 돌리는 법을 보인다. 가구가 따라오는 것은 보이므로 놓는 법은 적지 않는다.
    방에 놓인 가구를 든 동안(.lifting)에는 선반에 내려놓아 치우는 법도 같이 보인다(휴지통 .room-trash와 같은 때).
+   둘 다 끝에 Esc로 취소하는 법을 붙인다. Esc는 누른 채 끄는 동안과 눌러서 집은 동안에 모두 되는 방법이라서다(오른쪽 단추와 창 밖 누르기는 집은 동안에만 된다).
+   두 글은 1280px 무대에서 한 줄에 든다(node tools/smoke.mjs가 잰다).
    튜토리얼의 그늘은 어느 단계에서나 이 줄을 덮지 않는다(src/tutorial.js의 aim, known-issues 155) */
 .rotate-tip .tip-carry, .rotate-tip .tip-lift, .moving-furniture .rotate-tip .tip-move { display: none; }
 .moving-furniture:not(.lifting) .rotate-tip .tip-carry, .lifting .rotate-tip .tip-lift { display: inline; }
