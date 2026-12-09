@@ -127,22 +127,28 @@ export const headroom = def => Math.ceil((def.rise || 0) / WH);
 
 // others: 이미 놓여 있는 가구들. item 을 그 사이에 놓을 수 있는지.
 export function canPlace(others, item) {
+  return !blockerOf(others, item);
+}
+
+// item을 others 사이에 놓지 못하게 하는 것. 겹치는 가구가 있으면 그 가구, 방이나 벽 밖으로 나가면 'out', 놓을 수 있으면 null.
+// 방 꾸미기에서 가구 그림이 빨개진 동안 안내 줄에 이유를 적을 때 쓴다(src/room.js의 beginDrag)
+export function blockerOf(others, item) {
   const def = BY_ID[item.id];
   const [w, h] = dims(item);
-  if (item.x < 0 || item.y < 0) return false;
+  if (item.x < 0 || item.y < 0) return 'out';
   if (def.zone === 'wall') {
-    if (item.wall !== 'L' && item.wall !== 'R') return false;
-    if (item.x + w > N || item.y + h + headroom(def) > WALL_ROWS) return false;
-    return !others.some(o => isWall(o) && o.wall === item.wall && overlaps(o, item));
+    if (item.wall !== 'L' && item.wall !== 'R') return 'out';
+    if (item.x + w > N || item.y + h + headroom(def) > WALL_ROWS) return 'out';
+    return others.find(o => isWall(o) && o.wall === item.wall && overlaps(o, item)) || null;
   }
-  if (item.x + w > N || item.y + h > N) return false;
+  if (item.x + w > N || item.y + h > N) return 'out';
   const support = supportOf(others, item);
-  return !others.some(o => {
+  return others.find(o => {
     if (isWall(o) || !overlaps(o, item)) return false;
     if (o === support) return false; // 책상 위에 올라감
     if (def.surface && BY_ID[o.id].zone === 'top' && inside(o, item)) return false; // 책상 위의 물건
     return true;
-  });
+  }) || null;
 }
 
 // 바닥 쪽 가구 item을 others 사이에 놓을 수 있는 가장 가까운 자리. box(칸 네모)를 주면 그 안에서만 찾는다. 같은 방향으로 놓을 곳이 없을 때만 돌려 놓고,
